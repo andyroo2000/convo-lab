@@ -1,3 +1,4 @@
+export { prepareAssets } from '/browser/prewarm.mjs';
 import { toHiragana } from '../vendor/wanakana.js';
 import { InlineEditor } from '../web/inline-editor.mjs';
 import { getRuntime } from './transport.mjs';

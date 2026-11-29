@@ -1,4 +1,5 @@
 export interface KeyboardRuntime {
+  prepareAssets?: () => Promise<unknown>;
   readiness: () => { state: string; error?: string };
   retry: () => Promise<void>;
   attach: (field: HTMLTextAreaElement, list: HTMLElement) => { dispose: () => void };

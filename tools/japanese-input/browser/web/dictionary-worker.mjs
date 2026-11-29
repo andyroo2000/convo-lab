@@ -96,19 +96,27 @@ function convert(request) {
     if (result) instance.exports.release_buffer(result);
   }
 }
+// Storage conflicts/quota failures affect learning only; the converter is still usable.
+async function persistConversion(data, result) {
+  if (!['learn', 'resetLearning'].includes(data.op) || result.error) return result;
+  try {
+    revision = await saveLearning(
+      [...memory.contents].map(([name, file]) => [name, file.data.slice()]),
+      data.op === 'resetLearning' ? null : revision
+    );
+    return result;
+  } catch (error) {
+    return { ...result, error: error.message };
+  }
+}
+
 async function handle(data) {
   try {
     if (data.op === 'init') {
       await initialize(data.buffer);
       postMessage({ ready: true });
     } else {
-      const result = convert(data);
-      if (['learn', 'resetLearning'].includes(data.op) && !result.error) {
-        revision = await saveLearning(
-          [...memory.contents].map(([name, file]) => [name, file.data.slice()]),
-          data.op === 'resetLearning' ? null : revision
-        );
-      }
+      const result = await persistConversion(data, convert(data));
       postMessage({ id: data.id, result });
     }
   } catch (error) {

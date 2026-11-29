@@ -81,3 +81,62 @@ test('restarting during parallel initialization ignores the old workers', async 
   await restarted;
   assert.equal(model.state, 'ready');
 });
+
+async function readyRuntime(t) {
+  t.mock.method(console, 'warn', () => {});
+  const model = setup(t);
+  WorkerStub.workers.forEach((worker) => worker.ready());
+  await settle();
+  return model;
+}
+
+test('learning persistence errors reject the save without disabling conversion', async (t) => {
+  const model = await readyRuntime(t);
+  const dictionary = WorkerStub.workers[1];
+  const save = model.learn({ reading: 'あめ', text: '雨' });
+  const rejected = assert.rejects(save, /Learning changed in another tab/);
+  dictionary.onmessage({ data: { id: dictionary.message.id, result: { error: 'Learning changed in another tab' } } });
+  await rejected;
+  assert.equal(model.state, 'ready');
+  const next = model.convert({ reading: 'あめ' });
+  dictionary.onmessage({ data: { id: dictionary.message.id, result: { candidates: [{ text: '雨' }] } } });
+  assert.equal((await next).candidates[0].text, '雨');
+  assert.equal(WorkerStub.workers.length, 2);
+});
+
+test('recovers a stopped worker once, ignores late old-worker failures, and allows explicit retry', async (t) => {
+  const model = await readyRuntime(t);
+  const old = [...WorkerStub.workers];
+  const pending = model.convert({ reading: 'あめ' });
+  const rejected = assert.rejects(pending, /restarted/);
+  old[0].onerror({ message: 'GPU device lost' });
+  await rejected;
+  assert.equal(model.state, 'recovering');
+  assert.equal(WorkerStub.workers.length, 4);
+  old[1].onerror({ message: 'Late failure' });
+  assert.equal(model.state, 'recovering');
+  WorkerStub.workers.slice(2).forEach((worker) => worker.ready());
+  await settle();
+  assert.equal(model.state, 'ready');
+  WorkerStub.workers[3].onmessage({ data: { error: 'Worker interrupted again' } });
+  assert.equal(model.state, 'error');
+  assert.equal(WorkerStub.workers.length, 4);
+  const retry = model.preload();
+  WorkerStub.workers.slice(4).forEach((worker) => worker.ready());
+  await retry;
+  assert.equal(model.state, 'ready');
+  assert.equal(model.error, undefined);
+});
+
+test('a conversion exception starts recovery instead of permanently locking the runtime', async (t) => {
+  const model = await readyRuntime(t);
+  const dictionary = WorkerStub.workers[1];
+  const pending = model.convert({ reading: 'あめ' });
+  const rejected = assert.rejects(pending, /Neural model timed out/);
+  dictionary.onmessage({ data: { id: dictionary.message.id, error: 'Neural model timed out' } });
+  await rejected;
+  assert.equal(model.state, 'recovering');
+  WorkerStub.workers.slice(2).forEach((worker) => worker.ready());
+  await settle();
+  assert.equal(model.state, 'ready');
+});
