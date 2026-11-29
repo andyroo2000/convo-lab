@@ -50,7 +50,8 @@ export default function usePracticeSession(ownerId: string, id: string) {
   }
   async function send(action: PracticeAction, extra: { text?: string; topicIds?: string[] } = {}) {
     if (!session) return null;
-    if (sending || session.busy || pending.current) return null;
+    if (sending || session.busy) return null;
+    if (pending.current) return null;
     const input = {
       action,
       ...extra,
