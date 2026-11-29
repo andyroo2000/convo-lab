@@ -122,36 +122,19 @@ test('a stale tab cannot restore history cleared in another tab', async () => {
     });
     await other.evaluate(() => browserEngine.convert({ reading: 'あめ', expanded: true }));
     await page.evaluate(() => browserEngine.resetLearning());
-    const error = await other.evaluate(async () => {
-      try {
-        await browserEngine.learn({ reading: 'あめ', text: '飴', start: 0, end: 2 });
-        return null;
-      } catch (error) {
-        return error.message;
-      }
+    // Reset propagates without restarting either worker or restoring the old snapshot.
+    const synced = await other.evaluate(async () => {
+      const result = await browserEngine.convert({ reading: 'あめ', expanded: true });
+      return { first: result.candidates[0].text, state: browserEngine.state };
     });
-    assert.match(error, /another tab/);
-    assert.equal(await other.evaluate(() => browserEngine.state), 'error');
-    assert.equal(
-      await other.evaluate(async () => {
-        try {
-          await browserEngine.convert({ reading: 'あめ' });
-          return false;
-        } catch {
-          return true;
-        }
-      }),
-      true
+    assert.notEqual(synced.first, '飴');
+    assert.equal(synced.state, 'ready');
+    // A new explicit choice after reset may be learned again.
+    const recovered = await other.evaluate(() =>
+      browserEngine.learn({ reading: 'あめ', text: '飴', start: 0, end: 2 })
     );
-    await page.reload();
-    await ready();
-    assert.notEqual((await texts('あめ'))[0], '飴');
-    await other.evaluate(() => browserEngine.preload());
-    const recovered = await other.evaluate(async () => {
-      await browserEngine.convert({ reading: 'あめ', expanded: true });
-      return browserEngine.learn({ reading: 'あめ', text: '飴', start: 0, end: 2 });
-    });
     assert.equal(recovered.learned, true);
+    assert.equal((await texts('あめ'))[0], '飴');
     await other.evaluate(() => browserEngine.resetLearning());
     await page.reload();
     await ready();

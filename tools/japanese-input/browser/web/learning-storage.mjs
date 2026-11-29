@@ -31,7 +31,9 @@ export async function saveLearning(files, expectedRevision) {
       current.onsuccess = () => {
         const previous = current.result?.revision ?? 0;
         if (expectedRevision !== null && previous !== expectedRevision) {
-          conflict = Error('Learning changed in another tab. Retry the keyboard to refresh it.');
+          conflict = Object.assign(Error('Learning changed in another tab.'), {
+            code: 'LEARNING_CONFLICT',
+          });
           transaction.abort();
           return;
         }
