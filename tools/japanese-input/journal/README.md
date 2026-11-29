@@ -35,8 +35,15 @@ these downloads in other workspaces without starting isolation-dependent workers
 Journal initializes the shared runtime immediately on arrival, before focusing an editor.
 Input waits for initial preparation, but remains editable with the device keyboard during
 recovery or failure. A worker crash gets one automatic restart; repeated failures offer
-manual retry. Learning-save conflicts or storage errors reject that save without disabling
-conversion or overwriting another tab’s persisted history. A first visit still
+manual retry. Learned choices are shared across tabs in this browser profile. Workers broadcast committed
+revisions and refresh between requests, retaining the neural model and current writing.
+Every conversion also checks IndexedDB so missed notifications or resumed tabs catch up.
+Writes use Web Locks where available plus the existing atomic revision check. On a race
+with an older client, the worker reloads the latest engine snapshot and retries only the
+current explicit choice, at most three times. Resets share the same serialization; a
+later choice cannot restore unrelated cleared history. Storage failures reject that save
+without disabling conversion. Previously displayed candidate queries are replayed as
+needed after refresh so clicking a choice still receives normal engine validation. A first visit still
 downloads the assets, and each new document still initializes its workers. Learning
 remains local to this browser. Future incompatible binary releases must use a new release tag, checksum,
 and URL version; source modules use a one-hour HTTP cache.
@@ -57,3 +64,10 @@ a prepared runtime, and a running frontend. They mock only Journal API responses
 not the conversion engine. They cover all three editors, local autosave, final saves,
 settings, punctuation, section adjustments, full alternatives, undo, and deletion.
 The component tests additionally cover preparation failure/retry and late async cleanup.
+
+Cross-tab integration regression (real packaged engine, isolated test browser): after
+`node tools/japanese-input/journal/package.mjs` and starting the frontend, run
+`BASE_URL=http://127.0.0.1:5184 node --test tools/japanese-input/browser/test/journal-learning-sync.test.mjs`.
+This checks live ranking, simultaneous choices, reload persistence, reset propagation,
+and unchanged worker generation. The `journal-keyboard-learning.test.mjs` deployment
+suite also covers missing notifications, unavailable locks, revision races, and storage failures.

@@ -8,7 +8,11 @@ import {
 } from '/vendor/wasi/index.js';
 import { loadLearning, saveLearning } from './learning-storage.mjs';
 import { cachedAsset } from './asset-cache.mjs';
-let instance, shared, memory, revision;
+import { LearningSession, withLearningLock } from './learning-session.mjs';
+import { LearningQueries } from './learning-queries.mjs';
+import { learningNotifications } from './learning-notifications.mjs';
+let instance, shared, memory, resources, module, learning;
+const queries = new LearningQueries();
 const encoder = new TextEncoder(),
   decoder = new TextDecoder();
 function neural(input, length, output, capacity) {
@@ -27,7 +31,7 @@ function neural(input, length, output, capacity) {
   new Uint8Array(instance.exports.memory.buffer, output, size).set(bytes);
   return size;
 }
-async function filesystem() {
+async function dictionaryFiles() {
   const [entries, response] = await Promise.all([
     cachedAsset('/assets/dictionary.json').then((r) => r.json()),
     cachedAsset('/assets/dictionary.bin'),
@@ -46,8 +50,11 @@ async function filesystem() {
       new File(bytes.subarray(start, start + size), { readonly: true })
     );
   }
-  const saved = await loadLearning();
-  revision = saved.revision;
+  return root;
+}
+async function filesystem(saved) {
+  resources ??= dictionaryFiles();
+  const root = await resources;
   memory = new Directory(new Map(saved.files.map(([name, data]) => [name, new File(data)])));
   return new PreopenDirectory(
     '/',
@@ -58,12 +65,10 @@ async function filesystem() {
     ])
   );
 }
-async function initialize(buffer) {
+async function initialize(buffer, saved) {
   shared = buffer;
-  const [files, wasm] = await Promise.all([
-    filesystem(),
-    WebAssembly.compileStreaming(cachedAsset('/assets/engine.wasm')),
-  ]);
+  module ??= WebAssembly.compileStreaming(cachedAsset('/assets/engine.wasm'));
+  const [files, wasm] = await Promise.all([filesystem(saved), module]);
   const wasi = new WASI(
     ['BrowserInput'],
     ['TMPDIR=/tmp'],
@@ -80,6 +85,7 @@ async function initialize(buffer) {
   });
   wasi.initialize(instance);
   instance.exports.__main_argc_argv(0, 0);
+  queries.refreshed();
 }
 function convert(request) {
   const input = encoder.encode(JSON.stringify(request));
@@ -96,27 +102,28 @@ function convert(request) {
     if (result) instance.exports.release_buffer(result);
   }
 }
-// Storage conflicts/quota failures affect learning only; the converter is still usable.
-async function persistConversion(data, result) {
-  if (!['learn', 'resetLearning'].includes(data.op) || result.error) return result;
-  try {
-    revision = await saveLearning(
-      [...memory.contents].map(([name, file]) => [name, file.data.slice()]),
-      data.op === 'resetLearning' ? null : revision
-    );
-    return result;
-  } catch (error) {
-    return { ...result, error: error.message };
-  }
+async function start(buffer) {
+  const saved = await loadLearning();
+  await initialize(buffer, saved);
+  learning = new LearningSession({
+    revision: saved.revision,
+    load: loadLearning,
+    save: saveLearning,
+    lock: withLearningLock,
+    replace: (next) => initialize(shared, next),
+    convert: (request) => queries.run(request, convert),
+    snapshot: () => [...memory.contents].map(([name, file]) => [name, file.data.slice()]),
+    notify,
+  });
 }
 
 async function handle(data) {
   try {
     if (data.op === 'init') {
-      await initialize(data.buffer);
+      await start(data.buffer);
       postMessage({ ready: true });
     } else {
-      const result = await persistConversion(data, convert(data));
+      const result = await learning.run(data);
       postMessage({ id: data.id, result });
     }
   } catch (error) {
@@ -129,3 +136,17 @@ let queue = Promise.resolve();
 self.onmessage = ({ data }) => {
   queue = queue.then(() => handle(data));
 };
+
+// Refresh between requests only, keeping the current composition and neural model alive.
+const notify = learningNotifications((revision) => {
+  queue = queue.then(async () => {
+    if (!learning || revision <= learning.revision) return;
+    try {
+      await learning.sync();
+    } catch (error) {
+      if (error.code === 'LEARNING_STORAGE')
+        console.warn('Could not refresh learned choices:', error);
+      else postMessage({ error: error.message });
+    }
+  });
+});
