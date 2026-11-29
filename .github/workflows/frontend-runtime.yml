@@ -38,6 +38,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Verify keyboard caching and startup recovery
+        run: node --test .github/scripts/journal-keyboard-*.test.mjs tools/japanese-input/test/journal-packaging.test.mjs
+
       - name: Prepare verified Japanese keyboard runtime
         run: node tools/japanese-input/journal/package.mjs
         env:
