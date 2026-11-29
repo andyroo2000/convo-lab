@@ -299,6 +299,7 @@ const renderProtectedRoutes = () => (
       <Route path="learn/:lessonId" element={<LearnPage />} />
     </Route>
     <Route path="journal/:entryId" element={<JournalPage />} />
+    <Route path="journal/:entryId/practice/:practiceId" element={<JournalPage />} />
     <Route element={<SectionFeatureBoundary feature="readingsEnabled" />}>
       <Route path="readings" element={<ReadingsPage />} />
       <Route path="readings/:readingId" element={<ReadingsPage />} />
