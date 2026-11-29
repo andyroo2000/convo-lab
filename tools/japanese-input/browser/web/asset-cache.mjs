@@ -12,11 +12,9 @@ export async function cachedAsset(url) {
   const response = await fetch(url);
   if (!response.ok) throw Error(`Could not download conversion asset (${response.status})`);
   if (cache) {
-    try {
-      await cache.put(url, response.clone());
-    } catch {
-      /* Quota does not disable typing. */
-    }
+    // Let streaming compilation/model loading consume the response while persistence finishes.
+    // A quota/storage failure must not hold up typing or become an unhandled rejection.
+    void cache.put(url, response.clone()).catch(() => {});
   }
   return response;
 }

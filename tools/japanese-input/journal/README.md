@@ -25,8 +25,14 @@ boundary candidate pool remains 160. Runtime licenses are served under
 
 The assets are roughly 194 MB uncompressed and fetched only after choosing built-in
 input. They are excluded from service-worker precaching. The dictionary/model runtime
-uses persistent browser storage as in the playground. Learning remains local to this
-browser. Future incompatible binary releases must use a new release tag, checksum,
+stores the model, dictionary manifest/data, and dictionary WASM in Cache Storage,
+keyed by their versioned asset URLs. Repeat startup does not depend on those large
+downloads remaining in the HTTP cache. Cache writes are optional and run alongside
+loading; storage denial or quota exhaustion falls back to downloading. The model and
+dictionary workers initialize together, with dictionary loading and WASM compilation
+also overlapping. Input stays gated until both workers are ready. A first visit still
+downloads the assets, and each new document still initializes its workers. Learning
+remains local to this browser. Future incompatible binary releases must use a new release tag, checksum,
 and URL version; source modules use a one-hour HTTP cache.
 
 ## Hosting and checks
