@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { JsonRequestError } from '../../lib/apiClient';
+import usePracticeEvents from './usePracticeEvents';
 import { getPractice, retryPractice, sendPractice } from './practiceApi';
 import { readPracticeDraft, savePracticeDraft } from './practiceDraft';
 import type { PracticeAction, PracticeRequest, PracticeSession } from './types';
@@ -20,9 +21,9 @@ export default function usePracticeSession(ownerId: string, id: string) {
       return current && current.version > response.version ? current : response;
     },
     retry: false,
-    refetchInterval: (result) => (result.state.data?.busy ? 1500 : false),
   });
   const session = query.data;
+  usePracticeEvents(ownerId, id, session?.busy ? session.version : undefined);
   const remember = (input: PracticeRequest | null) => {
     pending.current = input;
     savePracticeDraft(storageKey, input);
