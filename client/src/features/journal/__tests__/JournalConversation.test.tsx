@@ -26,6 +26,9 @@ vi.mock('../journalConversationApi', () => ({
 vi.mock('../journalApi', () => ({ getJournalEntry: vi.fn(), submitJournalEntry: vi.fn() }));
 vi.mock('../JournalTeacher', () => ({ default: () => <p>Saved tutor question</p> }));
 vi.mock('../JournalConversationComposer', () => ({ default: () => <div>Answer composer</div> }));
+vi.mock('../../journal-practice/PracticeInvitation', () => ({
+  default: () => <div>Practice invitation</div>,
+}));
 vi.mock('../JournalAudioPlayer', () => ({ default: () => <div>Audio</div> }));
 const entry: JournalEntry = {
   id: '01m78r7b8rv4c2719e742qp1me',
@@ -105,7 +108,7 @@ it('keeps independent Draft/Final controls without appending the child to the ro
   expect(screen.getByRole('article', { name: 'Your reply' })).toContainElement(replySection);
   expect(replySection).toContainElement(screen.getByText('Saved tutor question'));
   expect(replySection).toContainElement(screen.getByText('友達と見ました。'));
-  expect(replySection).not.toContainElement(screen.getByText('Answer composer'));
+  expect(replySection).not.toContainElement(screen.getByText('Practice invitation'));
   expect(within(replySection).queryByRole('heading')).not.toBeInTheDocument();
   expect(within(replySection).queryByText('2026.11.13')).not.toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: 'Draft' })).toHaveLength(2);
@@ -138,7 +141,7 @@ it('keeps independent Draft/Final controls without appending the child to the ro
   fireEvent.click(screen.getAllByRole('button', { name: 'Final' })[1]);
   expect(screen.getAllByRole('region', { name: 'Corrected Version' })).toHaveLength(2);
   expect(getJournalEntry).not.toHaveBeenCalled();
-  expect(screen.getAllByText('Answer composer')).toHaveLength(1);
+  expect(screen.getAllByText('Practice invitation')).toHaveLength(1);
 });
 it('retries the exact saved request after an uncertain network failure', async () => {
   vi.mocked(createConversationAnswer)

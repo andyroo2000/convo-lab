@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import JournalEditor from './JournalEditor';
 import JournalFeedback from './JournalFeedback';
 import JournalTeacher from './JournalTeacher';
-import JournalConversationComposer from './JournalConversationComposer';
+import PracticeEntry from '../journal-practice/PracticeEntry';
 import { getJournalConversation, type JournalConversationNode } from './journalConversationApi';
 import type { JournalAnalysis } from './types';
 
@@ -62,11 +62,11 @@ const ConversationReply = ({
             </div>
           </section>
           {last && (
-            <JournalConversationComposer
+            <PracticeEntry
               ownerId={ownerId}
-              rootId={entryId}
               entryId={node.entry.id}
               analysis={childAnalysis}
+              rootId={entryId}
               onSaved={refresh}
             />
           )}
@@ -136,12 +136,12 @@ const JournalConversation = ({
         />
       ))}
       {thread.isSuccess && nodes.length === 0 && (
-        <JournalConversationComposer
+        <PracticeEntry
           key={analysis.id}
           ownerId={ownerId}
-          rootId={entryId}
           entryId={entryId}
           analysis={analysis}
+          rootId={entryId}
           onSaved={refresh}
         />
       )}

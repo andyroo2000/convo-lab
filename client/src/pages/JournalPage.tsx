@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  type ComponentProps,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import PracticeWorkspace from '../features/journal-practice/PracticeWorkspace';
 import JournalEntriesDrawer from '../features/journal/JournalEntriesDrawer';
 import JournalNavigationSlots from '../features/journal/JournalNavigationSlots';
 import JournalPreferences from '../features/journal/JournalPreferences';
@@ -37,8 +46,25 @@ function useBlankNotebook() {
   return { requested, open };
 }
 
+function typographyStyle(typography: ReturnType<typeof readTypography>): CSSProperties {
+  return {
+    '--journal-font': journalFonts[typography.font],
+    '--journal-size': `${typography.size}px`,
+    '--journal-weight': typography.font === 'klee' ? 600 : 400,
+  } as CSSProperties;
+}
+
+const SelectedJournalEntry = ({
+  practiceId,
+  ...props
+}: ComponentProps<typeof JournalEntryContent> & { practiceId?: string }) => {
+  if (practiceId)
+    return <PracticeWorkspace ownerId={props.ownerId} id={practiceId} entryId={props.entryId} />;
+  return <JournalEntryContent {...props} />;
+};
+
 const JournalWorkspace = ({ ownerId }: { ownerId: string }) => {
-  const { entryId } = useParams();
+  const { entryId, practiceId } = useParams();
   useJournalActivity(ownerId);
   const [typography, setTypography] = useState(readTypography);
   const [appearanceSaved, setAppearanceSaved] = useState(true);
@@ -112,19 +138,10 @@ const JournalWorkspace = ({ ownerId }: { ownerId: string }) => {
           contents={contents}
           settings={<JournalPreferences ownerId={ownerId} appearance={appearance} />}
         />
-        <section
-          aria-label="Journal entry"
-          style={
-            {
-              '--journal-font': journalFonts[typography.font],
-              '--journal-size': `${typography.size}px`,
-              '--journal-weight': typography.font === 'klee' ? 600 : 400,
-            } as CSSProperties
-          }
-          className="min-w-0"
-        >
+        <section aria-label="Journal entry" style={typographyStyle(typography)} className="min-w-0">
           {entryId ? (
-            <JournalEntryContent
+            <SelectedJournalEntry
+              practiceId={practiceId}
               key={`${ownerId}:${entryId}:${editorRevision}`}
               ownerId={ownerId}
               entryId={entryId}
@@ -133,7 +150,8 @@ const JournalWorkspace = ({ ownerId }: { ownerId: string }) => {
               onOpen={open}
               onClose={close}
             />
-          ) : (
+          ) : null}
+          {!entryId && (
             <JournalLanding
               key={location.key}
               ownerId={ownerId}

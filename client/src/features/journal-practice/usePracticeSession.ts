@@ -1,0 +1,77 @@
+import { useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { JsonRequestError } from '../../lib/apiClient';
+import { getPractice, retryPractice, sendPractice } from './practiceApi';
+import { readPracticeDraft, savePracticeDraft } from './practiceDraft';
+import type { PracticeAction, PracticeRequest, PracticeSession } from './types';
+
+export default function usePracticeSession(ownerId: string, id: string) {
+  const client = useQueryClient();
+  const queryKey = ['journal-practice', ownerId, id];
+  const storageKey = `convolab:journal-practice:${ownerId}:${id}:pending`;
+  const pending = useRef(readPracticeDraft<PracticeRequest | null>(storageKey, null));
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const query = useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => {
+      const response = await getPractice(id, signal);
+      const current = client.getQueryData<PracticeSession>(queryKey);
+      return current && current.version > response.version ? current : response;
+    },
+    retry: false,
+    refetchInterval: (result) => (result.state.data?.busy ? 1500 : false),
+  });
+  const session = query.data;
+  const remember = (input: PracticeRequest | null) => {
+    pending.current = input;
+    savePracticeDraft(storageKey, input);
+  };
+  async function run(work: () => Promise<PracticeSession>) {
+    setSending(true);
+    setError(null);
+    try {
+      const result = await work();
+      client.setQueryData(queryKey, result);
+      remember(null);
+      return result;
+    } catch (failure) {
+      if (failure instanceof JsonRequestError && [409, 422].includes(failure.status)) {
+        remember(null);
+        await query.refetch();
+      }
+      setError(
+        failure instanceof Error ? failure.message : 'Could not reach your tutor. Please retry.'
+      );
+      return null;
+    } finally {
+      setSending(false);
+    }
+  }
+  async function send(action: PracticeAction, extra: { text?: string; topicIds?: string[] } = {}) {
+    if (!session || sending || session.busy || pending.current) return null;
+    const input = {
+      action,
+      ...extra,
+      requestId: crypto.randomUUID(),
+      expectedVersion: session.version,
+    };
+    remember(input);
+    return run(() => sendPractice(id, input));
+  }
+  function retry() {
+    if (sending) return;
+    const input = pending.current;
+    run(() => (input ? sendPractice(id, input) : retryPractice(id))).catch(() => undefined);
+  }
+  return {
+    session,
+    send,
+    retry,
+    refresh: query.refetch,
+    loading: query.isPending,
+    busy: sending || Boolean(session?.busy) || Boolean(pending.current),
+    error: error ?? session?.error ?? (query.error ? 'Practice could not be loaded.' : null),
+    interrupted: Boolean(pending.current),
+  };
+}

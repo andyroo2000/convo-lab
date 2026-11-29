@@ -1,0 +1,371 @@
+/* Journal practice shares the writing desk's type preferences and paper palette. */
+.journal-practice {
+  --practice-blue: #e5effc;
+  --practice-blue-line: #d4e3f8;
+  --practice-green: #edf3e4;
+  --practice-green-line: #cbdcbc;
+  --practice-ink: #502007;
+  color: var(--practice-ink);
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 12px 64px;
+}
+.journal-practice h1 {
+  font:
+    600 40px/1.2 'Crimson Pro',
+    Georgia,
+    serif;
+  margin: 0;
+}
+.journal-practice h2 {
+  font:
+    600 32px/1.3 'Crimson Pro',
+    'Noto Serif JP',
+    serif;
+  margin: 0 0 16px;
+}
+.practice-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-left: 4px solid #477f35;
+  padding-left: 20px;
+  margin: 24px 0 36px;
+}
+.practice-back,
+.practice-text-button {
+  color: #477f35;
+  font:
+    500 16px/1.4 Inter,
+    system-ui,
+    sans-serif;
+  text-decoration: none;
+}
+.practice-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  margin: 28px 0;
+}
+.practice-person {
+  flex: 0 0 84px;
+  width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.practice-avatar {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 1px solid var(--practice-blue-line);
+  background: #fff;
+}
+.practice-person > span {
+  font:
+    400 18px/1.3 'Noto Serif JP',
+    serif;
+  color: #80756a;
+}
+.practice-bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 26px;
+  border: 1px solid var(--practice-blue-line);
+  border-radius: 20px;
+  background: var(--practice-blue);
+}
+.practice-bubble::before {
+  content: '';
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  top: 30px;
+  left: -9px;
+  transform: rotate(45deg);
+  background: var(--practice-blue);
+  border-left: 1px solid var(--practice-blue-line);
+  border-bottom: 1px solid var(--practice-blue-line);
+}
+.practice-row--learner {
+  flex-direction: row-reverse;
+  margin-left: 108px;
+}
+.practice-row--learner .practice-bubble {
+  background: var(--practice-green);
+  border-color: var(--practice-green-line);
+  color: #39582d;
+}
+.practice-row--learner .practice-bubble::before {
+  left: auto;
+  right: -9px;
+  background: var(--practice-green);
+  border: 0;
+  border-top: 1px solid var(--practice-green-line);
+  border-right: 1px solid var(--practice-green-line);
+}
+.practice-row--learner .practice-avatar {
+  border-color: var(--practice-green-line);
+}
+.practice-speech {
+  font:
+    400 26px/1.55 'Crimson Pro',
+    'Noto Serif JP',
+    serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.practice-examples {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+}
+.practice-example {
+  background: #fffef9;
+  border: 1px solid #c9d8e5;
+  border-radius: 12px;
+  padding: 22px;
+}
+.practice-japanese {
+  font:
+    400 var(--journal-size, 26px)/1.9 'Noto Serif JP',
+    serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.practice-translation {
+  font:
+    400 24px/1.45 'Crimson Pro',
+    'Noto Serif JP',
+    serif;
+  margin: 16px 0 0;
+}
+.practice-teaching {
+  background: var(--practice-green);
+  border-left: 3px solid #477f35;
+  border-radius: 0 16px 16px 0;
+  padding: 28px;
+  margin: 28px 0;
+}
+.practice-answer,
+.practice-reply {
+  font-family: var(--journal-font, 'Klee One', 'Yu Mincho', serif);
+  font-size: var(--journal-size, 26px);
+  font-weight: var(--journal-weight, 600);
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.practice-highlight {
+  background: #fae7e9;
+  color: #773b32;
+  padding: 3px 1px;
+  border-bottom: 2px solid #cc6a7d;
+  border-radius: 4px 4px 0 0;
+}
+.practice-highlight--optional {
+  background: #f8efd1;
+  border-color: #bd9655;
+}
+.practice-reply textarea,
+.practice-reply textarea:focus,
+.practice-reply textarea:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  min-height: 0;
+  caret-color: #39582d;
+}
+.practice-row--learner .practice-bubble:focus-within {
+  border-color: #8aa676;
+}
+.practice-compose-actions,
+.practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+.practice-compose-actions {
+  justify-content: flex-end;
+}
+.practice-actions {
+  margin-left: 108px;
+}
+.practice-primary,
+.practice-secondary {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid #477f35;
+  padding: 12px 22px;
+  font:
+    500 17px/1.4 Inter,
+    system-ui,
+    sans-serif;
+  text-decoration: none;
+  min-height: 48px;
+}
+.practice-primary {
+  background: #477f35;
+  color: #fff;
+}
+.practice-secondary {
+  background: #fffef9;
+  color: #477f35;
+}
+.journal-practice button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.journal-practice button:focus-visible,
+.journal-practice a:focus-visible,
+.practice-topic input:focus-visible {
+  outline: 2px solid #477f35;
+  outline-offset: 4px;
+}
+.practice-topics {
+  margin: 28px 0 0 108px;
+}
+.practice-topics legend {
+  font:
+    500 18px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  margin-bottom: 16px;
+}
+.practice-topic {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  border: 1px solid #d9d7ca;
+  border-left: 3px solid #477f35;
+  border-radius: 0 10px 10px 0;
+  padding: 20px;
+  margin-bottom: 16px;
+  background: #fffef9;
+  cursor: pointer;
+}
+.practice-topic input {
+  width: 20px;
+  height: 20px;
+  margin-top: 8px;
+  accent-color: #477f35;
+  flex-shrink: 0;
+}
+.practice-topic strong {
+  display: block;
+  font:
+    600 27px/1.4 'Crimson Pro',
+    'Noto Serif JP',
+    serif;
+}
+.practice-topic small {
+  display: block;
+  color: #7c6854;
+  font:
+    500 13px/1.6 Inter,
+    system-ui,
+    sans-serif;
+}
+.practice-topic span > span {
+  display: block;
+  font:
+    400 21px/1.5 'Crimson Pro',
+    'Noto Serif JP',
+    serif;
+  margin-top: 8px;
+}
+.practice-invitation {
+  padding: 0;
+}
+.practice-invitation .practice-primary {
+  margin-top: 18px;
+}
+.practice-status,
+.practice-error {
+  margin: 24px 0 0 108px;
+  font:
+    400 16px/1.6 Inter,
+    system-ui,
+    sans-serif;
+}
+.practice-error button {
+  margin: 12px 16px 0 0;
+}
+.journal-practice rt {
+  font-size: 0.48em;
+}
+@media (max-width: 600px) {
+  .journal-practice {
+    padding-inline: 0;
+  }
+  .practice-row {
+    gap: 14px;
+  }
+  .practice-person,
+  .practice-avatar {
+    width: 72px;
+    flex-basis: 72px;
+  }
+  .practice-avatar {
+    height: 72px;
+  }
+  .practice-bubble {
+    padding: 18px 16px;
+  }
+  .practice-row--learner {
+    margin-left: 0;
+  }
+  .practice-actions,
+  .practice-topics,
+  .practice-status,
+  .practice-error {
+    margin-left: 0;
+  }
+  .practice-speech {
+    font-size: 23px;
+  }
+  .practice-example {
+    padding: 16px 12px;
+  }
+  .practice-teaching {
+    padding: 22px 18px;
+  }
+  .practice-heading {
+    align-items: flex-start;
+  }
+  .journal-practice h1 {
+    font-size: 34px;
+  }
+  .practice-primary,
+  .practice-secondary {
+    font-size: 15px;
+    padding: 12px 18px;
+  }
+}
+.dark .journal-practice {
+  --practice-blue: #24374b;
+  --practice-blue-line: #425d78;
+  --practice-green: #2b3c2b;
+  --practice-green-line: #52684a;
+  --practice-ink: #f1ddcb;
+}
+.dark .practice-example,
+.dark .practice-topic,
+.dark .practice-secondary {
+  background: #242a29;
+  color: #ecdfcf;
+  border-color: #53615d;
+}
+.dark .practice-row--learner .practice-bubble {
+  color: #d5e8c7;
+}
