@@ -7,6 +7,7 @@ import {
   Directory,
 } from '/vendor/wasi/index.js';
 import { loadLearning, saveLearning } from './learning-storage.mjs';
+import { cachedAsset } from './asset-cache.mjs';
 let instance, shared, memory, revision;
 const encoder = new TextEncoder(),
   decoder = new TextDecoder();
@@ -28,8 +29,8 @@ function neural(input, length, output, capacity) {
 }
 async function filesystem() {
   const [entries, response] = await Promise.all([
-    fetch('/assets/dictionary.json').then((r) => r.json()),
-    fetch('/assets/dictionary.bin'),
+    cachedAsset('/assets/dictionary.json').then((r) => r.json()),
+    cachedAsset('/assets/dictionary.bin'),
   ]);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const root = new Directory(new Map());
@@ -59,6 +60,10 @@ async function filesystem() {
 }
 async function initialize(buffer) {
   shared = buffer;
+  const [files, wasm] = await Promise.all([
+    filesystem(),
+    WebAssembly.compileStreaming(cachedAsset('/assets/engine.wasm')),
+  ]);
   const wasi = new WASI(
     ['BrowserInput'],
     ['TMPDIR=/tmp'],
@@ -66,10 +71,9 @@ async function initialize(buffer) {
       new OpenFile(new File([])),
       ConsoleStdout.lineBuffered(console.log),
       ConsoleStdout.lineBuffered(console.warn),
-      await filesystem(),
+      files,
     ]
   );
-  const wasm = await WebAssembly.compileStreaming(fetch('/assets/engine.wasm'));
   instance = await WebAssembly.instantiate(wasm, {
     wasi_snapshot_preview1: wasi.wasiImport,
     neural: { request: neural },

@@ -18,10 +18,12 @@ export class BrowserRuntime {
         throw Error('This browser needs cross-origin isolation for the conversion workers.');
       const shared = new SharedArrayBuffer(65544);
       this.neural = new Worker('/browser/neural-worker.mjs', { type: 'module' });
-      await this.initialize(this.neural, shared);
-      if (generation !== this.generation) return;
       this.dictionary = new Worker('/browser/dictionary-worker.mjs', { type: 'module' });
-      await this.initialize(this.dictionary, shared);
+      // Neither worker needs the other until conversion; accept input only after both are ready.
+      await Promise.all([
+        this.initialize(this.neural, shared),
+        this.initialize(this.dictionary, shared),
+      ]);
       if (generation === this.generation) this.state = 'ready';
     } catch (error) {
       if (generation !== this.generation) return;
