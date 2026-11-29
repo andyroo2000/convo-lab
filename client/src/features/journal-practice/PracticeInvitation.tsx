@@ -13,10 +13,12 @@ const Selection = ({ ownerId, id, entryId }: { ownerId: string; id: string; entr
   const navigate = useNavigate();
   const open = () => navigate(`/app/journal/${entryId}/practice/${id}`);
   const { session } = workflow;
-  if (workflow.error)
+  if (workflow.error || workflow.interrupted)
     return (
       <div role="alert">
-        <p>{workflow.error}</p>
+        <p>
+          {workflow.error ?? 'Sending was interrupted. Retry to continue with the same topics.'}
+        </p>
         <button type="button" className="practice-secondary" onClick={workflow.retry}>
           Retry
         </button>

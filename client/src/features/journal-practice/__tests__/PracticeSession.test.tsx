@@ -57,3 +57,27 @@ it('persists an uncertain request and retries the same ID and exact answer after
   expect(request.text).toBe('答え。\n');
   expect(utils.result.current.session?.version).toBe(5);
 });
+
+it('does not call an active submission interrupted or permit a duplicate send', async () => {
+  let finish!: (value: PracticeSession) => void;
+  vi.mocked(sendPractice).mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    })
+  );
+  const view = renderHook(() => usePracticeSession('owner', 'session'), { wrapper });
+  await waitFor(() => expect(view.result.current.loading).toBe(false));
+  let sending!: Promise<PracticeSession | null>;
+  act(() => {
+    sending = view.result.current.send('select', { topicIds: ['topic'] });
+  });
+  expect(view.result.current.busy).toBe(true);
+  expect(view.result.current.interrupted).toBe(false);
+  await act(() => view.result.current.send('select', { topicIds: ['topic'] }));
+  expect(sendPractice).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    finish({ ...session, version: 5 });
+    await sending;
+  });
+  expect(view.result.current.busy).toBe(false);
+});

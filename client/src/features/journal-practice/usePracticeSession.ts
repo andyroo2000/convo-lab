@@ -74,6 +74,6 @@ export default function usePracticeSession(ownerId: string, id: string) {
     loading: query.isPending,
     busy: sending || Boolean(session?.busy) || Boolean(pending.current),
     error: error ?? session?.error ?? (query.error ? 'Practice could not be loaded.' : null),
-    interrupted: Boolean(pending.current),
+    interrupted: Boolean(pending.current) && !sending,
   };
 }

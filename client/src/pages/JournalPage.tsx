@@ -59,7 +59,14 @@ const SelectedJournalEntry = ({
   ...props
 }: ComponentProps<typeof JournalEntryContent> & { practiceId?: string }) => {
   if (practiceId)
-    return <PracticeWorkspace ownerId={props.ownerId} id={practiceId} entryId={props.entryId} />;
+    return (
+      <PracticeWorkspace
+        key={`${props.ownerId}:${practiceId}`}
+        ownerId={props.ownerId}
+        id={practiceId}
+        entryId={props.entryId}
+      />
+    );
   return <JournalEntryContent {...props} />;
 };
 
