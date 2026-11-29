@@ -2,11 +2,13 @@ import type { PracticeAction, PracticeSession } from './types';
 
 const PracticeControls = ({
   phase,
+  hasReviewedMatch,
   busy,
   send,
   onMessage,
 }: {
   phase: PracticeSession['state']['phase'];
+  hasReviewedMatch: boolean;
   busy: boolean;
   send: (action: PracticeAction) => void;
   onMessage: () => void;
@@ -23,24 +25,24 @@ const PracticeControls = ({
       </button>
     )}
     {phase === 'feedback' && (
-      <>
-        <button
-          type="button"
-          className="practice-primary"
-          disabled={busy}
-          onClick={() => send('another')}
-        >
-          Another example, please
-        </button>
-        <button
-          type="button"
-          className="practice-secondary"
-          disabled={busy}
-          onClick={() => send('next')}
-        >
-          Let’s move on
-        </button>
-      </>
+      <button
+        type="button"
+        className="practice-primary"
+        disabled={busy}
+        onClick={() => send('another')}
+      >
+        Another example, please
+      </button>
+    )}
+    {(phase === 'feedback' || (phase === 'exercise' && hasReviewedMatch)) && (
+      <button
+        type="button"
+        className="practice-secondary"
+        disabled={busy}
+        onClick={() => send('next')}
+      >
+        Let’s move on
+      </button>
     )}
     <button type="button" className="practice-secondary" disabled={busy} onClick={onMessage}>
       Say something else

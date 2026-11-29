@@ -37,7 +37,11 @@ const PracticeTranscript = ({
   <div className="practice-transcript">
     {turns.map((turn) => (
       <PracticeBubble key={turn.id} speaker={turn.role} portraits={portraits}>
-        <p className={turn.role === 'learner' ? 'practice-answer' : 'practice-speech'}>
+        <p
+          role={turn.kind === 'correct' ? 'status' : undefined}
+          id={turn.kind === 'correct' ? turn.id : undefined}
+          className={turn.role === 'learner' ? 'practice-answer' : 'practice-speech'}
+        >
           {turn.role === 'learner' ? <Answer turn={turn} /> : <JournalRuby text={turn.text} />}
         </p>
         <PracticeBlocks blocks={turn.blocks} />

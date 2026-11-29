@@ -40,6 +40,7 @@ const PracticeInteraction = ({
     <>
       <PracticeControls
         phase={phase}
+        hasReviewedMatch={session.state.turns.some((turn) => turn.kind === 'correct')}
         busy={busy}
         send={(action) => {
           workflow.send(action).catch(() => undefined);

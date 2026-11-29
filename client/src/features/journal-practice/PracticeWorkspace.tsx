@@ -10,6 +10,19 @@ import type { PracticeSession } from './types';
 import './practice.css';
 
 type Workflow = ReturnType<typeof usePracticeSession>;
+function useTranscriptScroll(turns: PracticeSession['state']['turns']) {
+  const end = useRef<HTMLDivElement>(null);
+  const latest = turns[turns.length - 1];
+  const receipt = latest?.kind === 'question' ? turns[turns.length - 2] : latest;
+  const receiptId = receipt?.kind === 'correct' ? receipt.id : undefined;
+  useEffect(() => {
+    if (receiptId) {
+      document.getElementById(receiptId)?.scrollIntoView({ block: 'start' });
+    } else if (turns.length) end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [turns.length, receiptId]);
+  return end;
+}
+
 const PracticeContent = ({
   ownerId,
   session,
@@ -20,11 +33,8 @@ const PracticeContent = ({
   workflow: Workflow;
 }) => {
   const portraits = usePracticePortraits(ownerId, session);
-  const end = useRef<HTMLDivElement>(null);
   const { phase, turns } = session.state;
-  useEffect(() => {
-    if (turns.length) end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [turns.length]);
+  const end = useTranscriptScroll(turns);
   return (
     <>
       <PracticePhase session={session} workflow={workflow} portraits={portraits} />
