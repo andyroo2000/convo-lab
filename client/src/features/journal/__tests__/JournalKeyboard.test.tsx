@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import JournalWritingField from '../JournalWritingField';
 import { saveKeyboardMode } from '../journalKeyboardPreference';
 import { loadKeyboard } from '../journalKeyboardRuntime';
@@ -67,8 +67,11 @@ it('preserves writing and offers retry or the device keyboard when preparation f
   saveKeyboardMode('built-in');
   readiness.mockReturnValue({ state: 'error' });
   render(<Editor />);
-  await screen.findByText('Couldn’t prepare Japanese input.');
+  await screen.findByText(
+    'Japanese input is unavailable. You can keep typing with your device keyboard.'
+  );
   expect(screen.getByRole('textbox')).toHaveValue('前後');
+  expect(screen.getByRole('textbox')).not.toHaveAttribute('readonly');
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(attach).toHaveBeenCalledTimes(1));
   expect(retry).toHaveBeenCalledOnce();
@@ -87,4 +90,53 @@ it('does not attach a late engine response to an unmounted editor', async () => 
   finish({ attach, readiness, retry });
   await Promise.resolve();
   expect(attach).not.toHaveBeenCalled();
+});
+
+afterEach(() => vi.useRealTimers());
+
+it('keeps edits writable through recovery and waits for a device IME composition before reattaching', async () => {
+  vi.useFakeTimers();
+  saveKeyboardMode('built-in');
+  render(<Editor />);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  const field = screen.getByRole('textbox');
+  expect(attach).toHaveBeenCalledTimes(1);
+  readiness.mockReturnValue({ state: 'recovering' });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(dispose).toHaveBeenCalledTimes(1);
+  expect(field).not.toHaveAttribute('readonly');
+  fireEvent.change(field, { target: { value: '前後と続き' } });
+  fireEvent.compositionStart(field);
+  readiness.mockReturnValue({ state: 'ready' });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(attach).toHaveBeenCalledTimes(1);
+  fireEvent.compositionEnd(field);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(attach).toHaveBeenCalledTimes(2);
+  expect(screen.getByLabelText('Saved writing')).toHaveTextContent('前後と続き');
+});
+
+it('keeps watching a failed runtime so a retry in another reply box reattaches this editor', async () => {
+  vi.useFakeTimers();
+  saveKeyboardMode('built-in');
+  readiness.mockReturnValue({ state: 'error' });
+  render(<Editor />);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '消えない' } });
+  readiness.mockReturnValue({ state: 'ready' });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(attach).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText('Saved writing')).toHaveTextContent('消えない');
 });

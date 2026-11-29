@@ -7,12 +7,16 @@ function receive(data, handlers) {
 
 export function initializeWorker(worker, buffer, callbacks, startup) {
   return new Promise((resolve, reject) => {
+    let initialized = false;
     const timer = setTimeout(() => done(Error('Model startup timed out; please retry.')), 90000);
     const done = (error) => {
       clearTimeout(timer);
       startup.delete(worker);
       if (error) reject(error);
-      else resolve();
+      else {
+        initialized = true;
+        resolve();
+      }
     };
     startup.set(worker, done);
     worker.onerror = (event) => {
@@ -25,7 +29,7 @@ export function initializeWorker(worker, buffer, callbacks, startup) {
         neural: callbacks.neural,
         result: callbacks.result,
         ready: () => done(),
-        error: done,
+        error: (error) => (initialized ? callbacks.failure(error) : done(error)),
       });
     worker.postMessage({ op: 'init', buffer });
   });

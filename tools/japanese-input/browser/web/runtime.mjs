@@ -6,12 +6,15 @@ export class BrowserRuntime {
   counter = 0;
   generation = 0;
   startup = new Map();
+  recovered = false;
   constructor() {
     this.preload();
   }
-  async preload() {
+  async preload(recovering = false) {
     this.close();
-    this.state = 'loading';
+    this.error = undefined;
+    this.state = recovering ? 'recovering' : 'loading';
+    if (!recovering) this.recovered = false;
     const generation = this.generation;
     try {
       if (!crossOriginIsolated)
@@ -34,13 +37,17 @@ export class BrowserRuntime {
     }
   }
   initialize(worker, buffer) {
+    const generation = this.generation;
+    const current = (callback) => (value) => {
+      if (generation === this.generation) callback(value);
+    };
     return initializeWorker(
       worker,
       buffer,
       {
-        neural: (request) => this.neural.postMessage(request),
-        result: (result) => this.finish(result),
-        failure: (error) => this.fail(error),
+        neural: current((request) => this.neural.postMessage(request)),
+        result: current((result) => this.finish(result)),
+        failure: current((error) => this.fail(error)),
       },
       this.startup
     );
@@ -78,6 +85,13 @@ export class BrowserRuntime {
     });
   }
   fail(error) {
+    // One automatic recovery per session; repeated failures remain visible and retryable.
+    console.warn('Japanese input interrupted:', error);
+    if (this.state === 'ready' && !this.recovered) {
+      this.recovered = true;
+      void this.preload(true);
+      return;
+    }
     this.close();
     this.error = error.message;
     this.state = 'error';

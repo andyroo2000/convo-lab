@@ -3,6 +3,7 @@ import { Outlet, Link, useNavigate, useLocation, useSearchParams } from 'react-r
 import { useTranslation } from 'react-i18next';
 import { Eye, BookOpen, BookMarked, Clock3, NotebookPen, GraduationCap } from 'lucide-react';
 import useReadings from '../../features/readings/useReadings';
+import useKeyboardWarmup from '../../features/journal/useKeyboardWarmup';
 import { useAuth } from '../../contexts/AuthContext';
 import { useIsDemo } from '../../hooks/useDemo';
 import useEffectiveUser from '../../hooks/useEffectiveUser';
@@ -284,6 +285,8 @@ const Layout = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const viewAsUserId = getViewAsUserId(searchParams);
+  const keyboardUnavailable = [loading, signingOut, isImpersonating, viewAsUserId].some(Boolean);
+  useKeyboardWarmup(Boolean(user) && !keyboardUnavailable);
   const readingsEnabled = isFeatureEnabled('readingsEnabled');
   const hasReadings = useVisibleReadings(viewAsUserId, readingsEnabled);
   const isJournalActive = location.pathname.startsWith('/app/journal');

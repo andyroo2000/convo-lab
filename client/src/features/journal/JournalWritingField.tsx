@@ -86,7 +86,7 @@ const JournalWritingField = ({
           value={value}
           rows={rows}
           disabled={disabled}
-          readOnly={readOnly || preparing}
+          readOnly={readOnly || keyboard.blocking}
           {...inputAssistance(keyboard.mode === 'built-in', props)}
           onChange={events.change}
           onInput={events.input}

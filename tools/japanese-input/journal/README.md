@@ -30,7 +30,13 @@ keyed by their versioned asset URLs. Repeat startup does not depend on those lar
 downloads remaining in the HTTP cache. Cache writes are optional and run alongside
 loading; storage denial or quota exhaustion falls back to downloading. The model and
 dictionary workers initialize together, with dictionary loading and WASM compilation
-also overlapping. Input stays gated until both workers are ready. A first visit still
+also overlapping. For people who selected built-in input, the signed-in app warms
+these downloads in other workspaces without starting isolation-dependent workers.
+Journal initializes the shared runtime immediately on arrival, before focusing an editor.
+Input waits for initial preparation, but remains editable with the device keyboard during
+recovery or failure. A worker crash gets one automatic restart; repeated failures offer
+manual retry. Learning-save conflicts or storage errors reject that save without disabling
+conversion or overwriting another tab’s persisted history. A first visit still
 downloads the assets, and each new document still initializes its workers. Learning
 remains local to this browser. Future incompatible binary releases must use a new release tag, checksum,
 and URL version; source modules use a one-hour HTTP cache.
