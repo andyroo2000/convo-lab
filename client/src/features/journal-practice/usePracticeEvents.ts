@@ -1,5 +1,10 @@
 import { useEffect, useReducer } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import type { PracticeSession } from './types';
+
+function isStillPending(session: PracticeSession | undefined, version: number) {
+  return session?.busy && session.version === version;
+}
 
 function openStream(
   id: string,
@@ -34,14 +39,13 @@ export default function usePracticeEvents(owner: string, id: string, version?: n
     if (version === undefined) return undefined;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
+    const queryKey = ['journal-practice', owner, id];
     const refresh = async () => {
       if (!active) return;
       try {
-        await client.invalidateQueries(
-          { queryKey: ['journal-practice', owner, id], exact: true },
-          { throwOnError: true }
-        );
-        if (active) reconnect();
+        await client.invalidateQueries({ queryKey, exact: true }, { throwOnError: true });
+        const latest = client.getQueryData<PracticeSession>(queryKey);
+        if (active && isStillPending(latest, version)) reconnect();
       } catch {
         if (active) timer = setTimeout(refresh, 4000);
       }

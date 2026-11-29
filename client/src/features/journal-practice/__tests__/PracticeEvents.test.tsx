@@ -35,7 +35,7 @@ function setup() {
       wrapper,
     }
   );
-  return { view, refresh, stream: TestStream.opened[0] };
+  return { view, refresh, client, stream: TestStream.opened[0] };
 }
 
 afterEach(() => {
@@ -73,4 +73,25 @@ it('renews a quiet stream without fetching the unchanged session', () => {
   expect(stream.close).toHaveBeenCalled();
   expect(refresh).not.toHaveBeenCalled();
   expect(TestStream.opened).toHaveLength(2);
+});
+
+it.each([
+  { version: 4, busy: false },
+  { version: 5, busy: true },
+])('does not reopen the old stream after the session fetch returns %j', async (session) => {
+  const { client, stream, refresh } = setup();
+  let complete: () => void = () => {};
+  refresh.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        complete = resolve;
+      })
+  );
+  act(() => stream.onmessage?.({ data: 'changed' }));
+  expect(TestStream.opened).toHaveLength(1);
+  await act(async () => {
+    client.setQueryData(['journal-practice', 'owner', 'session'], session);
+    complete();
+  });
+  expect(TestStream.opened).toHaveLength(1);
 });
