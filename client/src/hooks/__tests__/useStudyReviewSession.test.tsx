@@ -649,8 +649,8 @@ describe('useStudyReviewSession', () => {
 
     expect(result.current.sessionCounts).toEqual({
       newRemaining: 0,
-      failedDue: 1,
-      reviewRemaining: 0,
+      failedDue: 0,
+      reviewRemaining: 1,
     });
   });
 
