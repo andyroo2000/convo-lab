@@ -1359,7 +1359,8 @@ jobs:
                 return 1
               }
 
-              SMOKE_USER_EMAIL="$SMOKE_USER_EMAIL" \
+              # The lifecycle test adds a unique plus label to this Resend delivery simulator.
+              SMOKE_USER_EMAIL="delivered@resend.dev" \
                 JSON_TOOLS_CONTAINER="$DEPLOYMENT_TOOLS_CONTAINER" \
                 bash .github/scripts/smoke-auth-signup-verification-lifecycle.sh
 
