@@ -9,9 +9,9 @@ undo, native composition, and confirmed-conversion learning use the playground e
 ## Runtime assets
 
 Run `node tools/japanese-input/journal/package.mjs` before building the frontend image.
-The helper downloads the `journal-keyboard-runtime-v1` GitHub release with `gh`, verifies
+The helper downloads the `journal-keyboard-runtime-v2` GitHub release with `gh`, verifies
 its SHA-256, and assembles current tracked adapters into
-`client/public/japanese-input/v1` (generated, ignored by Git). CI uses `GH_TOKEN` with
+`client/public/japanese-input/v2` (generated, ignored by Git). CI uses `GH_TOKEN` with
 read access to this repository. Forks must have access to that release or supply the
 verified archive explicitly; a fork token alone cannot read the upstream private release. An already downloaded archive can be supplied through
 `JOURNAL_KEYBOARD_ARCHIVE` for local/offline builds; the same checksum is enforced.
@@ -21,7 +21,7 @@ Zenz-v3-small Q5_K_M model, WebGPU/WASM runtimes, WanaKana, and third-party noti
 The checksum pins the binaries from the previously evaluated browser runtime;
 no model quantization or candidate-pool reduction is introduced here. The expanded
 boundary candidate pool remains 160. Runtime licenses are served under
-`/japanese-input/v1/licenses/` with model attribution in `licenses/THIRD-PARTY.md`.
+`/japanese-input/v2/licenses/` with model attribution in `licenses/THIRD-PARTY.md`.
 
 The assets are roughly 194 MB uncompressed and fetched only after choosing built-in
 input. They are excluded from service-worker precaching. The dictionary/model runtime
@@ -47,6 +47,22 @@ needed after refresh so clicking a choice still receives normal engine validatio
 downloads the assets, and each new document still initializes its workers. Learning
 remains local to this browser. Future incompatible binary releases must use a new release tag, checksum,
 and URL version; source modules use a one-hour HTTP cache.
+
+## Token byte transport
+
+Runtime v2 adds `detokenize_bytes` to the neural bridge. Model tokens may end inside
+UTF-8 characters, so their pieces cross JSON as arrays of unsigned bytes and return
+to JavaScript as `Uint8Array`. Do not decode or replace incomplete pieces before
+combining them: that can crash JSON serialization or corrupt candidate constraints.
+The original string operation remains available for compatibility and regression checks.
+The model weights, dictionary, and candidate scoring are unchanged.
+
+Run `BASE_URL=http://127.0.0.1:5184 node --test tools/japanese-input/browser/test/journal-token-bytes.test.mjs`
+against a packaged frontend to reproduce the old UTF-8 exception and verify exact
+byte reconstruction with the real model. Repeat with `JOURNAL_COMPAT=jspi` and
+`JOURNAL_COMPAT=async` to exercise both memory32 compatibility binaries in Chrome;
+the test asserts which binary was downloaded. The deterministic adapter test is
+`node --test tools/japanese-input/performance/webgpu/bytes.test.mjs`.
 
 ## Hosting and checks
 
