@@ -27,3 +27,11 @@ test('verification smoke waits for token-rotating mail retries before issuing it
   assert.match(gate, /\["userId"\] \?\? null\) === \$userId/u);
   assert.match(gate, /\$userId === null \|\| \$pendingMail \? 0/u);
 });
+
+test('production signup and password reset use the Resend test recipient', async () => {
+  const workflow = await readFile(new URL('../workflows/deploy-learning-os-prod.yml', import.meta.url), 'utf8');
+  const lifecycle = workflow.split('bash .github/scripts/smoke-auth-signup-verification-lifecycle.sh');
+  assert.equal(lifecycle.length, 2);
+  const environment = lifecycle[0].trimEnd().split('\n').slice(-2).join('\n');
+  assert.match(environment, /SMOKE_USER_EMAIL="delivered@resend\.dev"/u);
+});
