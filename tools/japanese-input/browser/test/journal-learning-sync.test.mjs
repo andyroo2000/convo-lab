@@ -18,7 +18,7 @@ async function open() {
   );
   await page.goto(`${origin}/__learning-sync`);
   await page.evaluate(async () => {
-    window.engine = (await import('/japanese-input/v1/journal/transport.mjs')).getRuntime();
+    window.engine = (await import('/japanese-input/v2/journal/transport.mjs')).getRuntime();
   });
   await page.waitForFunction(() => window.engine.state === 'ready', null, { timeout: 120000 });
   return page;
@@ -38,7 +38,7 @@ const learn = (page, reading, text) =>
   });
 const saved = (page) =>
   page.evaluate(async () => {
-    const { loadLearning } = await import('/japanese-input/v1/browser/learning-storage.mjs');
+    const { loadLearning } = await import('/japanese-input/v2/browser/learning-storage.mjs');
     const snapshot = await loadLearning();
     const bytes = snapshot.files.find(([name]) => name === 'confirmed.json')?.[1];
     return bytes ? JSON.parse(new TextDecoder().decode(bytes)) : [];

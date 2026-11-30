@@ -12,15 +12,15 @@ import {
 } from './packaging.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const destination = resolve(root, '../../client/public/japanese-input/v1');
+const destination = resolve(root, '../../client/public/japanese-input/v2');
 // Publish a new binary release, then bump the tag, digest and URL prefix together.
-const digest = 'd49b370cd0fc780395e8fa29c71121fab0896a2470d15a94284a050192329e82';
-const prefix = '/japanese-input/v1';
+const digest = '4940aaa6a5261cd0d34addc685bbad95ba957c31540aebb75c187eb8b8953bfa';
+const prefix = '/japanese-input/v2';
 const rewritten = new Set();
 
 async function binaries(directory) {
   const archive =
-    process.env.JOURNAL_KEYBOARD_ARCHIVE ?? join(directory, 'journal-keyboard-v1.tar.gz');
+    process.env.JOURNAL_KEYBOARD_ARCHIVE ?? join(directory, 'journal-keyboard-v2.tar.gz');
   if (!process.env.JOURNAL_KEYBOARD_ARCHIVE) download(directory);
   await verifyArchive(archive, digest);
   // Clear only after verification; a bad download must not replace working assets.
@@ -41,11 +41,11 @@ function download(directory) {
     execFileSync('gh', [
       'release',
       'download',
-      'journal-keyboard-runtime-v1',
+      'journal-keyboard-runtime-v2',
       '--repo',
       'andyroo2000/convo-lab',
       '--pattern',
-      'journal-keyboard-v1.tar.gz',
+      'journal-keyboard-v2.tar.gz',
       '--dir',
       directory,
     ]);

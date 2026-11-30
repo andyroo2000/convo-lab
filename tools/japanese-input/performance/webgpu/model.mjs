@@ -35,7 +35,7 @@ export class NeuralModel extends Base {
     });
     this.model.tokenize = (text, special) => this.call({ op: 'tokenize', text, special });
     this.model.detokenize = async (tokens) =>
-      new TextEncoder().encode(await this.call({ op: 'detokenize', tokens }));
+      Uint8Array.from(await this.call({ op: 'detokenize_bytes', tokens }));
   }
   async load() {
     const response = await cachedAsset('/assets/model.gguf?adapter=2');
