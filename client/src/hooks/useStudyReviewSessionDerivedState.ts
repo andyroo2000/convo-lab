@@ -31,36 +31,36 @@ export interface StudySessionCounts {
   reviewRemaining: number;
 }
 
+const sessionFailureIds = (records: StudySessionReviewRecord[]) => {
+  const failures = new Set<string>();
+  records.forEach(({ grade, cardBefore }) => {
+    if (grade === 'again') failures.add(cardBefore.id);
+    else failures.delete(cardBefore.id);
+  });
+  return failures;
+};
+
 export const deriveStudySessionCounts = (
   cards: StudyCardSummary[],
   answeredCardIds: string[],
-  overviewFailedCount: number,
-  overviewDueCount = 0
+  overviewFailedDueCount: number,
+  { dueCount = 0, records = [] }: { dueCount?: number; records?: StudySessionReviewRecord[] } = {}
 ): StudySessionCounts => {
+  const failures = sessionFailureIds(records);
+  const loadedRetries = cards.filter(hasPersistedFailure);
+  const currentDueFailures = loadedRetries.filter((card) => failures.has(card.id)).length;
   const answeredSet = new Set(answeredCardIds);
-  const counts: StudySessionCounts = {
-    newRemaining: 0,
-    failedDue: overviewFailedCount,
-    reviewRemaining: 0,
+  const ordinaryCards = cards.filter(
+    (card) => !hasPersistedFailure(card) && !answeredSet.has(card.id)
+  );
+  const newRemaining = ordinaryCards.filter((card) => card.state.queueState === 'new').length;
+  const ordinaryDue = Math.max(dueCount, ordinaryCards.length - newRemaining);
+  const retryDue = Math.max(overviewFailedDueCount, loadedRetries.length);
+  return {
+    failedDue: failures.size,
+    newRemaining,
+    reviewRemaining: ordinaryDue + Math.max(0, retryDue - currentDueFailures),
   };
-  let loadedFailedCount = 0;
-
-  cards.forEach((card) => {
-    if (hasPersistedFailure(card)) {
-      loadedFailedCount += 1;
-    } else if (!answeredSet.has(card.id)) {
-      if (card.state.queueState === 'new') {
-        counts.newRemaining += 1;
-      } else {
-        counts.reviewRemaining += 1;
-      }
-    }
-  });
-
-  counts.failedDue = Math.max(counts.failedDue, loadedFailedCount);
-  // The server counts ordinary due cards across pages and excludes retries.
-  counts.reviewRemaining = Math.max(counts.reviewRemaining, overviewDueCount);
-  return counts;
 };
 
 const batchProgress = (total: number, remaining: number) => ({
@@ -112,9 +112,9 @@ const getMutationErrorMessage = (audioError: unknown, updateError: unknown) => {
   );
 };
 
-// Older overviews report only currently due retries. Newer ones include delayed retries.
+// Historical failures scheduled for later are outside this session.
 const failedQueueCount = (overview?: StudySessionResponse['overview']) =>
-  overview?.failedCount ?? overview?.failedDueCount ?? 0;
+  overview?.failedDueCount ?? 0;
 
 const hasReviewQueueWork = (cards: StudyCardSummary[], session: StudySessionResponse | null) => {
   if (cards.length > 0) return true;
@@ -140,7 +140,7 @@ const isReviewQueueExhausted = ({
   if (sessionKind !== 'reviews') return false;
   if (sessionReviewRecords.length === 0) return false;
   if (practiceMode) return false;
-  return !hasReviewQueueWork(cards, session);
+  return !hasReviewQueueWork(cards, session) && sessionFailureIds(sessionReviewRecords).size === 0;
 };
 
 const getCurrentCard = (
@@ -251,7 +251,7 @@ const useStudyReviewSessionDerivedState = (options: UseStudyReviewSessionDerived
       cards,
       options.answeredCardIds,
       failedQueueCount(options.session?.overview),
-      options.session?.overview.dueCount ?? 0
+      { dueCount: options.session?.overview.dueCount ?? 0, records: options.sessionReviewRecords }
     );
   }, [
     cards,
@@ -260,6 +260,7 @@ const useStudyReviewSessionDerivedState = (options: UseStudyReviewSessionDerived
     options.retriedBatchIds,
     options.sessionKind,
     options.session?.overview,
+    options.sessionReviewRecords,
   ]);
   const sessionProgress = useStudySessionProgress(options, sessionCounts);
   const updateCardErrorMessage = useMemo(
