@@ -394,6 +394,14 @@ jobs:
               "$(read_env_value APP_MEDIA_PREFIX)" | sha256sum | cut -d ' ' -f1)"
             desired_deploy_config_revision="calendar-oauth-redirect-v1"
             desired_deploy_config_revision="$desired_deploy_config_revision:private-media-$media_config_revision"
+            style_pilot="$(read_env_value JEV_AUDIO_STYLE_PILOT)"
+            cue_pilot="$(read_env_value JEV_AUDIO_CUE_PILOT)"
+            style_pilot="${style_pilot:-true}"
+            cue_pilot="${cue_pilot:-true}"
+            for flag in "$style_pilot" "$cue_pilot"; do
+              [[ "$flag" == true || "$flag" == false ]] || { echo "Invalid Jev pilot setting"; exit 1; }
+            done
+            desired_deploy_config_revision="$desired_deploy_config_revision:jev-$style_pilot-$cue_pilot"
             upsert_env LEARNING_OS_DEPLOY_CONFIG_REVISION "$desired_deploy_config_revision"
             upsert_env LEARNING_OS_MAIL_FROM_ADDRESS "$mail_from_address"
             upsert_env LEARNING_OS_MAIL_FROM_NAME "$mail_from_name"
@@ -638,6 +646,17 @@ jobs:
             wait_for_health learning-os-worker
             wait_for_health learning-os-scheduler
             verify_learning_os_scheduler
+            for service in learning-os-api learning-os-worker; do
+              docker exec -e EXPECT_STYLE="$style_pilot" -e EXPECT_CUES="$cue_pilot" "$service" php artisan tinker --execute='
+                $style = getenv("EXPECT_STYLE") === "true";
+                $cues = getenv("EXPECT_CUES") === "true";
+                if (config("daily_audio.jev_style") !== $style || config("daily_audio.jev_cues") !== $cues
+                    || (($style || $cues) && blank(config("journal.jev_key")))) {
+                    throw new RuntimeException("Jev audio pilot configuration mismatch.");
+                }
+              '
+              echo "$service verified Jev speaking style=$style_pilot and cue audit=$cue_pilot"
+            done
 
             docker exec \
               -e EXPECTED_CLIENT_URL="$client_url" \
