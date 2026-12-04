@@ -7,13 +7,15 @@ type Editor = ReturnType<typeof useJournalEditor>;
 export const EditorMessages = ({
   editor,
   onOpen,
+  writing,
 }: {
   editor: Editor;
+  writing: boolean;
   onOpen: (id: string) => void;
 }) => (
   <>
-    {editor.syncStatus && (
-      <p role="status" className="text-xs text-stone-500">
+    {(writing || editor.syncStatus) && (
+      <p role="status" className="min-h-[1lh] text-xs text-stone-500">
         {editor.syncStatus}
       </p>
     )}
