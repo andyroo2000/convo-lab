@@ -139,7 +139,7 @@ const JournalEditor = ({
 
   return (
     <article {...entryPresentation(nested)}>
-      <EditorMessages editor={editor} onOpen={onOpen} />
+      <EditorMessages editor={editor} writing={!reviewing} onOpen={onOpen} />
       {!reviewing && (
         <>
           {pendingHeader}
