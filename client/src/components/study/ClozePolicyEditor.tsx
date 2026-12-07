@@ -16,6 +16,7 @@ const ClozePolicyEditor = ({ targetId }: { targetId: string }) => {
         <ClozePolicyForm
           key={`${target.id}:${target.policyVersion}`}
           policy={target.policy}
+          target={target}
           busy={busy}
           onSave={save}
         />

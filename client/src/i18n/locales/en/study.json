@@ -1033,6 +1033,20 @@
       "meaning_retired": "Production has replaced meaning reviews",
       "audio_retired": "Listening readiness reached; reviews replaced",
       "duplicate_production_retired": "Covered by the shared production card"
+    },
+    "siblings": {
+      "title": "Sibling cards",
+      "description": "Choose what each card tests. Reading is optional and targeted; WaniKani and native reading can cover most practice. Showing these examples counts as a preview for sibling spacing.",
+      "show": "Show sibling cards",
+      "role": "Review objective",
+      "duplicate": "Duplicate production schedule: restored only when you choose to keep practising it.",
+      "keep": "Keep practising this card",
+      "roles": {
+        "audio": "Listening word recognition",
+        "meaning": "Meaning-only recognition",
+        "reading": "Targeted reading",
+        "comprehension": "Sentence comprehension"
+      }
     }
   }
 }
