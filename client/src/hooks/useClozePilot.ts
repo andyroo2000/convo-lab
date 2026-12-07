@@ -44,6 +44,26 @@ function useClozeBegin(targetId: string, options: ClozeReviewOptions) {
   );
 }
 
+function recordPlayback(
+  playback: ReturnType<typeof useClozePlayback>,
+  review: { targetId: string; attemptId: string | undefined; unavailable: boolean },
+  surface: 'prompt' | 'answer'
+) {
+  if (!review.attemptId || review.unavailable)
+    throw new Error('Wait for the current review action before playing audio.');
+  playback.enqueue(review.targetId, review.attemptId, surface);
+  // Playback keeps the user gesture; failures remain durable for the next action's retry.
+  playback.flush().catch(() => {});
+}
+
+async function continueReview(
+  view: ClozePilotResponse,
+  complete: ClozeReviewOptions['onComplete']
+) {
+  await complete?.(view, 'skip');
+  return view;
+}
+
 export default function useClozePilot(targetId: string, options: ClozeReviewOptions = {}) {
   const completed = useRef(options.onComplete);
   completed.current = options.onComplete;
@@ -88,20 +108,14 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
   };
 
   return {
-    beforePlayback: (surface: 'prompt' | 'answer') => {
-      if (!view?.attempt || busy || retry)
-        throw new Error('Wait for the current review action before playing audio.');
-      enqueue(targetId, view.attempt.id, surface);
-      // Playback keeps the user gesture; failures remain durable for the next action's retry.
-      flush().catch(() => {});
-    },
+    beforePlayback: (surface: 'prompt' | 'answer') =>
+      recordPlayback(
+        { flush, enqueue },
+        { targetId, attemptId: view?.attempt?.id, unavailable: Boolean(busy || retry) },
+        surface
+      ),
     practise,
-    continueQueue: () =>
-      view &&
-      run(async () => {
-        await completed.current?.(view, 'skip');
-        return view;
-      }),
+    continueQueue: () => view && run(() => continueReview(view, completed.current)),
     view,
     busy,
     error,
