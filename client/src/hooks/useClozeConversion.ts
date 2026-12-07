@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ulid } from 'ulid';
 import {
   applyClozeConversion,
@@ -6,15 +6,10 @@ import {
   type ClozeConversionDefinition,
   type ClozeConversionPlan,
 } from '../lib/clozeConversionApi';
-import {
-  pendingClozeConversions,
-  rejectClozeConversion,
-  removeClozeConversion,
-  storeClozeConversion,
-  type PendingClozeConversion,
-} from '../lib/clozeConversionStorage';
+import ClozeConversionStorage, { type PendingClozeConversion } from '../lib/clozeConversionStorage';
 
 export default function useClozeConversion(owner: string, onConverted: (id: string) => void) {
+  const storage = useMemo(() => new ClozeConversionStorage(owner), [owner]);
   const [pending, setPending] = useState<PendingClozeConversion | null>(null);
   const [plan, setPlan] = useState<ClozeConversionPlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,7 +22,7 @@ export default function useClozeConversion(owner: string, onConverted: (id: stri
   useEffect(() => {
     active.current = true;
     try {
-      setPending(pendingClozeConversions(owner)[0] ?? null);
+      setPending(storage.pending()[0] ?? null);
       setLoaded(true);
     } catch (failure) {
       setError(String(failure));
@@ -35,7 +30,7 @@ export default function useClozeConversion(owner: string, onConverted: (id: stri
     return () => {
       active.current = false;
     };
-  }, [owner]);
+  }, [owner, storage]);
   const ensureCurrent = () => {
     if (!active.current || currentOwner.current !== owner)
       throw new Error('The study account changed.');
@@ -57,7 +52,7 @@ export default function useClozeConversion(owner: string, onConverted: (id: stri
     }
   };
   const preview = async (saved: PendingClozeConversion) => {
-    storeClozeConversion(owner, saved);
+    storage.save(saved);
     setPending(saved);
     const response = await previewClozeConversion(saved.id, saved.definition);
     ensureCurrent();
@@ -76,7 +71,7 @@ export default function useClozeConversion(owner: string, onConverted: (id: stri
       return await applyClozeConversion(saved.id, receipt);
     } catch (failure) {
       ensureCurrent();
-      const rejected = rejectClozeConversion(owner, saved, failure);
+      const rejected = storage.reject(saved, failure);
       if (rejected) setPending(rejected);
       throw failure;
     }
@@ -89,7 +84,7 @@ export default function useClozeConversion(owner: string, onConverted: (id: stri
         previewedAt: new Date().toISOString(),
       },
     };
-    storeClozeConversion(owner, submitted);
+    storage.save(submitted);
     setPending(submitted);
     setPlan(null);
     const response = await submit(submitted, submitted.receipt);
@@ -97,7 +92,7 @@ export default function useClozeConversion(owner: string, onConverted: (id: stri
     if (response.plan.id !== submitted.id || response.target.id !== submitted.definition.targetId)
       throw new Error('The conversion response did not match the selected word.');
     if (!response.plan.appliedAt) throw new Error('The conversion has not been applied.');
-    removeClozeConversion(owner, submitted.id, true);
+    storage.remove({ id: submitted.id, applied: true });
     onConverted(response.target.id);
   };
   return {
@@ -112,7 +107,7 @@ export default function useClozeConversion(owner: string, onConverted: (id: stri
     apply: () => pending && plan && run(() => apply(pending)),
     reset: () =>
       run(async () => {
-        if (pending) removeClozeConversion(owner, pending.id);
+        if (pending) storage.remove({ id: pending.id });
         setPending(null);
         setPlan(null);
       }),

@@ -2,11 +2,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { ulid } from 'ulid';
 import contextFromConversionCard from '../clozeConversionContext';
 import { buildClozeConversion } from '../clozeConversionDraft';
-import {
-  pendingClozeConversions,
-  removeClozeConversion,
-  storeClozeConversion,
-} from '../clozeConversionStorage';
+import ClozeConversionStorage from '../clozeConversionStorage';
 import conversionFixture from './clozeConversionFixture';
 
 beforeEach(() => localStorage.clear());
@@ -48,11 +44,11 @@ it('isolates saved plans by owner and retains independent tab requests', () => {
   const { definition } = conversionFixture();
   const first = { id: ulid().toLowerCase(), definition };
   const second = { id: ulid().toLowerCase(), definition };
-  storeClozeConversion('owner', first);
-  storeClozeConversion('owner', second);
-  expect(pendingClozeConversions('other')).toEqual([]);
-  removeClozeConversion('owner', first.id);
-  expect(pendingClozeConversions('owner')).toEqual([second]);
+  new ClozeConversionStorage('owner').save(first);
+  new ClozeConversionStorage('owner').save(second);
+  expect(new ClozeConversionStorage('other').pending()).toEqual([]);
+  new ClozeConversionStorage('owner').remove({ id: first.id });
+  expect(new ClozeConversionStorage('owner').pending()).toEqual([second]);
 });
 it('prevents another tab from replacing or discarding an uncertain submitted request', () => {
   const { definition } = conversionFixture();
@@ -61,9 +57,9 @@ it('prevents another tab from replacing or discarding an uncertain submitted req
     ...draft,
     receipt: { previewId: ulid().toLowerCase(), previewedAt: new Date().toISOString() },
   };
-  storeClozeConversion('owner', submitted);
-  expect(() => storeClozeConversion('owner', draft)).toThrow('retried');
-  expect(() => removeClozeConversion('owner', draft.id)).toThrow('Retry');
-  storeClozeConversion('owner', submitted);
-  expect(pendingClozeConversions('owner')).toEqual([submitted]);
+  new ClozeConversionStorage('owner').save(submitted);
+  expect(() => new ClozeConversionStorage('owner').save(draft)).toThrow('retried');
+  expect(() => new ClozeConversionStorage('owner').remove({ id: draft.id })).toThrow('Retry');
+  new ClozeConversionStorage('owner').save(submitted);
+  expect(new ClozeConversionStorage('owner').pending()).toEqual([submitted]);
 });

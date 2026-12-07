@@ -5,7 +5,7 @@ import {
   previewClozeConversion,
   type ClozeConversionPlan,
 } from '../../lib/clozeConversionApi';
-import { pendingClozeConversions } from '../../lib/clozeConversionStorage';
+import ClozeConversionStorage from '../../lib/clozeConversionStorage';
 import conversionFixture from '../../lib/__tests__/clozeConversionFixture';
 import { JsonRequestError } from '../../lib/apiClient';
 import useClozeConversion from '../useClozeConversion';
@@ -27,11 +27,11 @@ it('persists before submitting and retries the identical receipt after remount',
   const view = renderHook(() => useClozeConversion('owner', converted));
   await act(() => view.result.current.start(definition));
   vi.mocked(applyClozeConversion).mockImplementationOnce(async (id, receipt) => {
-    expect(pendingClozeConversions('owner')[0]).toMatchObject({ id, receipt });
+    expect(new ClozeConversionStorage('owner').pending()[0]).toMatchObject({ id, receipt });
     throw new Error('Network lost');
   });
   await act(() => view.result.current.apply());
-  const saved = pendingClozeConversions('owner')[0];
+  const saved = new ClozeConversionStorage('owner').pending()[0];
   view.unmount();
   const utils = renderHook(() => useClozeConversion('owner', converted));
   vi.mocked(applyClozeConversion).mockResolvedValue({
@@ -40,7 +40,7 @@ it('persists before submitting and retries the identical receipt after remount',
   });
   await act(() => utils.result.current.retry());
   expect(applyClozeConversion).toHaveBeenLastCalledWith(saved.id, saved.receipt);
-  expect(pendingClozeConversions('owner')).toEqual([]);
+  expect(new ClozeConversionStorage('owner').pending()).toEqual([]);
   expect(converted).toHaveBeenCalledWith(definition.targetId);
 });
 it('retains uncertain failures but allows new choices after a definite stale-card conflict', async () => {
@@ -53,7 +53,7 @@ it('retains uncertain failures but allows new choices after a definite stale-car
   await act(() => view.result.current.apply());
   expect(view.result.current.pending?.rejected).toBe(true);
   await act(() => view.result.current.reset());
-  expect(pendingClozeConversions('owner')).toEqual([]);
+  expect(new ClozeConversionStorage('owner').pending()).toEqual([]);
 });
 it('ignores a completed request after the account changes', async () => {
   const { definition } = conversionFixture();
@@ -70,15 +70,15 @@ it('ignores a completed request after the account changes', async () => {
   act(() => {
     task = view.result.current.start(definition);
   });
-  const saved = pendingClozeConversions('view')[0];
+  const saved = new ClozeConversionStorage('view').pending()[0];
   view.rerender({ owner: 'utils' });
   await act(async () => {
     resolve({ plan: { id: saved.id, definition, appliedAt: null, targetId: null, cards: [] } });
     await task;
   });
   expect(view.result.current.plan).toBeNull();
-  expect(pendingClozeConversions('view')).toHaveLength(1);
-  expect(pendingClozeConversions('utils')).toEqual([]);
+  expect(new ClozeConversionStorage('view').pending()).toHaveLength(1);
+  expect(new ClozeConversionStorage('utils').pending()).toEqual([]);
 });
 it('sends no request if durable storage fails', async () => {
   const { definition } = conversionFixture();
