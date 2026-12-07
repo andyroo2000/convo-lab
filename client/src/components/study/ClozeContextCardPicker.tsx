@@ -4,7 +4,11 @@ import type { StudyCardSummary } from '@languageflow/shared/src/types';
 import { getStudyCards } from '../../hooks/useStudy';
 import StudyAudioPlayer from './StudyAudioPlayer';
 
-const SelectedSource = ({ selected, busy, onCopy }: Props & { selected: StudyCardSummary }) => {
+const SelectedSource = ({
+  selected,
+  busy,
+  onCopy,
+}: Pick<Props, 'busy' | 'onCopy'> & { selected: StudyCardSummary }) => {
   const { t } = useTranslation('study');
   const [sameSense, setSameSense] = useState(false);
   const [audioMatches, setAudioMatches] = useState(false);
@@ -57,26 +61,42 @@ const SelectedSource = ({ selected, busy, onCopy }: Props & { selected: StudyCar
 interface Props {
   busy: boolean;
   onCopy: (card: StudyCardSummary, audioMatches: boolean) => void;
+  onPreview: () => void;
 }
 
 function cardSentence(card: StudyCardSummary) {
   return card.answer.restoredText || card.answer.expression || card.prompt.cueText;
 }
 
-const ClozeContextCardPicker = ({ busy, onCopy }: Props) => {
+function exposeResults(cards: StudyCardSummary[], onPreview: () => void) {
+  if (cards.length) onPreview();
+}
+
+const ClozeContextCardPicker = ({ busy, onCopy, onPreview }: Props) => {
   const { t } = useTranslation('study');
   const [query, setQuery] = useState('');
   const [cards, setCards] = useState<StudyCardSummary[]>([]);
   const [selected, setSelected] = useState<StudyCardSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const request = useRef(0);
+  const select = (card: StudyCardSummary) => {
+    try {
+      onPreview();
+      setSelected(card);
+    } catch (failure) {
+      setError(String(failure));
+    }
+  };
   const search = async () => {
     request.current += 1;
     const { current } = request;
     setError(null);
     try {
       const response = await getStudyCards({ q: query, limit: 30 });
-      if (current === request.current) setCards(response.items);
+      if (current === request.current) {
+        exposeResults(response.items, onPreview);
+        setCards(response.items);
+      }
     } catch (failure) {
       if (current === request.current)
         setError(failure instanceof Error ? failure.message : String(failure));
@@ -112,9 +132,7 @@ const ClozeContextCardPicker = ({ busy, onCopy }: Props) => {
               type="button"
               className="w-full rounded-lg border p-3 text-left"
               disabled={busy}
-              onClick={() => {
-                setSelected(card);
-              }}
+              onClick={() => select(card)}
             >
               {cardSentence(card)}
             </button>

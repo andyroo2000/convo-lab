@@ -5,9 +5,30 @@ import StudyRubyText from './StudyRubyText';
 import StudyAudioPlayer from './StudyAudioPlayer';
 import { clozeParts } from './clozeContextSelection';
 
-const ClozeContextPreview = ({ content }: { content: ClozeContextContent }) => {
-  const { t } = useTranslation('study');
+function usePreviewReveal(onReveal?: () => void) {
   const [revealed, setRevealed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const toggle = () => {
+    try {
+      if (!revealed) onReveal?.();
+      setError(null);
+      setRevealed(!revealed);
+    } catch (failure) {
+      setError(String(failure));
+    }
+  };
+  return { revealed, error, toggle };
+}
+
+const ClozeContextPreview = ({
+  content,
+  onReveal,
+}: {
+  content: ClozeContextContent;
+  onReveal?: () => void;
+}) => {
+  const { t } = useTranslation('study');
+  const { revealed, error, toggle } = usePreviewReveal(onReveal);
   const parts = clozeParts(content);
   return (
     <section
@@ -36,7 +57,8 @@ const ClozeContextPreview = ({ content }: { content: ClozeContextContent }) => {
           {content.cue && <p>{content.cue}</p>}
         </>
       )}
-      <button className="app-button-secondary" type="button" onClick={() => setRevealed(!revealed)}>
+      {error && <p role="alert">{error}</p>}
+      <button className="app-button-secondary" type="button" onClick={toggle}>
         {t(revealed ? 'clozeContexts.showFront' : 'focus.reveal')}
       </button>
     </section>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import type { ClozePlayback } from '../lib/clozePlaybackApi';
 import ClozePlaybackQueue from '../lib/clozePlaybackQueue';
+import type { AuthoringExposure } from '../lib/clozeAuthoringActivity';
 
 export default function useClozePlayback() {
   const { user } = useAuth();
@@ -19,5 +20,9 @@ export default function useClozePlayback() {
     },
     [queue, owner]
   );
-  return { flush, enqueue };
+  const enqueueActivity = useCallback(
+    (exposure: AuthoringExposure) => queue.enqueueActivity(owner, exposure),
+    [queue, owner]
+  );
+  return { flush, enqueue, enqueueActivity };
 }

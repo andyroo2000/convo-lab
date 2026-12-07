@@ -1,4 +1,5 @@
 import { ulid } from 'ulid';
+import ClozeAuthoringActivity, { type AuthoringExposure } from './clozeAuthoringActivity';
 import { recordClozePlayback, type ClozePlayback } from './clozePlaybackApi';
 import {
   acknowledgeClozePlayback,
@@ -42,6 +43,11 @@ export default class ClozePlaybackQueue {
     });
   }
 
+  enqueueActivity(owner: string | null, exposure: AuthoringExposure) {
+    const operation = this.operation(owner);
+    new ClozeAuthoringActivity(operation.owner).enqueue(exposure);
+  }
+
   async flush(owner: string | null) {
     const operation = this.operation(owner);
     if (this.inFlight?.generation === operation.generation) {
@@ -59,6 +65,15 @@ export default class ClozePlaybackQueue {
 
   private async drain(operation: Operation): Promise<void> {
     this.ensureCurrent(operation);
+    const authoring = new ClozeAuthoringActivity(operation.owner);
+    const [activity] = authoring.pending();
+    if (activity) {
+      await ClozeAuthoringActivity.send(activity);
+      this.ensureCurrent(operation);
+      authoring.acknowledge(activity);
+      await this.drain(operation);
+      return;
+    }
     const [event] = pendingClozePlaybacks(operation.owner);
     if (!event) return;
     await recordClozePlayback(event);
