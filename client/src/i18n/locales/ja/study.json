@@ -971,5 +971,41 @@
       "dismiss": "生成リクエストを閉じる",
       "unsaved": "生成した内容を読み込む前に、未保存の編集を保存または破棄してください。"
     }
+  },
+  "clozePolicy": {
+    "title": "学習設定",
+    "back": "単語一覧に戻る",
+    "path": "学習の順番",
+    "paths": {
+      "production_first": "産出から始める",
+      "recognition_first": "認識から始める",
+      "keep_both": "両方の復習を続ける"
+    },
+    "unlockAfter": "産出を始める条件",
+    "unlocks": {
+      "successful_retrieval": "認識の復習で1回正解",
+      "guru": "Guru",
+      "master": "Master"
+    },
+    "separation": "関連カードの最小間隔（時間）",
+    "enabled": "例文を切り替えて産出を練習する",
+    "replaceMeaning": "産出の準備ができたら意味認識の復習を置き換える",
+    "replaceAudio": "両方の条件を満たしたら聞き取りの復習を置き換える",
+    "keepMeaning": "意味認識の復習を続ける",
+    "keepListening": "聞き取りの復習を続ける",
+    "explanation": "読みと読解のカードはそれぞれの予定で復習します。産出をオフにすると、この設定で停止した復習が再開します。手動で停止したカードは変わりません。",
+    "save": "学習設定を保存",
+    "saved": "学習設定を保存しました。",
+    "reload": "保存済みの設定を読み込む",
+    "practice": "この回答中に単語をもう一度見たため、練習として記録しました。復習の予定は変わりません。",
+    "reasons": {
+      "unavailable": "利用できません",
+      "production_disabled": "産出がオフ、または利用できる例文がありません",
+      "recognition_first": "認識の条件を満たすまで待機中",
+      "production_first": "産出で正解するまで待機中",
+      "meaning_paused": "産出が有効なため意味認識の復習は休止中",
+      "meaning_retired": "意味認識の復習は産出に置き換わりました",
+      "audio_retired": "聞き取りの条件を満たしたため復習を置き換えました"
+    }
   }
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ClozePilotReview from '../components/study/ClozePilotReview';
+import ClozePolicyEditor from '../components/study/ClozePolicyEditor';
 import ClozeContextEditor from '../components/study/ClozeContextEditor';
 import { listClozePilotTargets, type ClozePilotTarget } from '../lib/clozePilotApi';
 
@@ -26,12 +27,11 @@ const ClozePilotPage = () => {
     };
   }, []);
 
-  const selectedView =
-    params.get('edit') === 'contexts' ? (
-      <ClozeContextEditor key={targetId} targetId={targetId!} />
-    ) : (
-      <ClozePilotReview key={targetId} targetId={targetId!} />
-    );
+  let selectedView = <ClozePilotReview key={targetId} targetId={targetId!} />;
+  if (params.get('edit') === 'contexts')
+    selectedView = <ClozeContextEditor key={targetId} targetId={targetId!} />;
+  if (params.get('edit') === 'policy')
+    selectedView = <ClozePolicyEditor key={targetId} targetId={targetId!} />;
   return (
     <main className="mx-auto max-w-3xl space-y-5 p-6">
       <Link to="/app/study">{t('clozePilot.back')}</Link>
@@ -57,6 +57,13 @@ const ClozePilotPage = () => {
                 onClick={() => setParams({ target: target.id, edit: 'contexts' })}
               >
                 {t('clozeContexts.manage')}
+              </button>
+              <button
+                type="button"
+                className="app-button-secondary ml-2"
+                onClick={() => setParams({ target: target.id, edit: 'policy' })}
+              >
+                {t('clozePolicy.title')}
               </button>
             </li>
           ))}
