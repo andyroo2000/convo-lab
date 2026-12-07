@@ -134,6 +134,49 @@ describe('Rotating cloze review', () => {
     expect(actOnClozePilot).not.toHaveBeenCalled();
   });
 
+  it('pins the queued card and retries completion without another attempt', async () => {
+    const onComplete = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Refresh failed'))
+      .mockResolvedValue(undefined);
+    const graded = {
+      ...response(),
+      attempt: { ...response().attempt!, status: 'graded' as const },
+    };
+    vi.mocked(actOnClozePilot)
+      .mockResolvedValueOnce(response('revealed'))
+      .mockResolvedValue(graded);
+    render(<ClozePilotReview targetId="target-1" cardId="card-1" onComplete={onComplete} />);
+    await screen.findByRole('button', { name: 'More card options' });
+    expect(beginClozePilot).toHaveBeenCalledWith('target-1', 'card-1');
+    fireEvent.keyDown(document.body, { code: 'Space', key: ' ' });
+    await screen.findByRole('button', { name: 'Good' });
+    fireEvent.keyDown(document.body, { key: '3' });
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: 'Retry the same action' }));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(2));
+    expect(onComplete).toHaveBeenLastCalledWith(graded, 'good');
+    expect(beginClozePilot).toHaveBeenCalledOnce();
+    expect(vi.mocked(actOnClozePilot).mock.calls.slice(1)).toEqual([
+      ['target-1', 'attempt-1', 'good'],
+      ['target-1', 'attempt-1', 'good'],
+    ]);
+  });
+
+  it('uses an explicit practice attempt for a wrap-up practice card', async () => {
+    vi.mocked(beginClozeActivity).mockResolvedValue({
+      ...response(),
+      attempt: { ...response().attempt!, practice: true },
+    });
+    render(<ClozePilotReview targetId="target-1" cardId="card-1" practiceMode />);
+    expect(await screen.findByRole('status')).toHaveTextContent('Practice only');
+    expect(beginClozePilot).not.toHaveBeenCalled();
+    expect(beginClozeActivity).toHaveBeenCalledWith('target-1', expect.any(String), {
+      kind: 'practice',
+      cardId: 'card-1',
+    });
+  });
+
   it('shows delayed cards without treating them as completed', async () => {
     const waiting = response();
     waiting.attempt = null;

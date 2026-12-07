@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { needsFrozenStudyAttempt } from '../lib/rotatingStudyCard';
 
 import useStudyEmptySessionRefresh from './useStudyEmptySessionRefresh';
 import useStudyFocusModeLifecycle from './useStudyFocusModeLifecycle';
@@ -20,11 +21,13 @@ const useReviewFocusLifecycle = (
   interactions: StudyReviewSessionInteractions
 ) => {
   const motion = useStudyMotionUndo({
-    disabled: isStudyMotionUndoDisabled(
-      core.state,
-      core.reviewMutation.isPending,
-      core.cardActionMutation.isPending
-    ),
+    disabled:
+      needsFrozenStudyAttempt(core.currentCard) ||
+      isStudyMotionUndoDisabled(
+        core.state,
+        core.reviewMutation.isPending,
+        core.cardActionMutation.isPending
+      ),
     focusMode: core.state.focusMode,
     onShake: interactions.handleUndo,
     runBackgroundTask: core.runBackgroundTask,
@@ -153,6 +156,7 @@ const useReviewKeyboard = (
     handleGrade: actions.handleGrade,
     handleUndo: interactions.handleUndo,
     interactionBlocked:
+      needsFrozenStudyAttempt(core.currentCard) ||
       core.state.masteryAnimation !== null ||
       (core.state.sessionKind === 'lessons' && core.state.lessonPhase !== 'quiz'),
     onError: interactions.reportAsyncSessionError,

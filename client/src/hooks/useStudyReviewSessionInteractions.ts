@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { needsFrozenStudyAttempt } from '../lib/rotatingStudyCard';
 import useStudyAnswerAudioPrep from './useStudyAnswerAudioPrep';
 import useStudyAudioAutoplay from './useStudyAudioAutoplay';
 import useStudyReviewSessionCardState from './useStudyReviewSessionCardState';
@@ -24,14 +26,19 @@ const useStudyReviewSessionMedia = (core: StudyReviewSessionCore) => {
     setSession: core.state.setSession,
   });
   const ensureAnswerAudioPrepared = useStudyAnswerAudioPrep({
-    enabled: core.state.focusMode,
+    enabled: core.state.focusMode && !needsFrozenStudyAttempt(core.currentCard),
     mergeCardIntoSession: cardState.mergeCardIntoSession,
     onError: reportAsyncSessionError,
   });
+  const ordinaryCards = useMemo(
+    () => core.presentedCards.filter((card) => !needsFrozenStudyAttempt(card)),
+    [core.presentedCards]
+  );
   const audio = useStudyAudioAutoplay({
-    autoplayBlocked: isStudyAudioAutoplayBlocked(core.state),
-    cards: core.presentedCards,
-    currentCard: core.currentCard,
+    autoplayBlocked:
+      needsFrozenStudyAttempt(core.currentCard) || isStudyAudioAutoplayBlocked(core.state),
+    cards: ordinaryCards,
+    currentCard: needsFrozenStudyAttempt(core.currentCard) ? null : core.currentCard,
     ensureAnswerAudioPrepared,
     focusMode: core.state.focusMode,
     runBackgroundTask: core.runBackgroundTask,
