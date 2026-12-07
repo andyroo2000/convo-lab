@@ -50,6 +50,7 @@ const SettingsPage = lazy(() => import('./components/settings/SettingsDialog'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 const ManageStudyPilesPage = lazy(() => import('./pages/ManageStudyPilesPage'));
 const StudyPage = lazy(() => import('./pages/StudyPage'));
+const ClozePilotPage = lazy(() => import('./pages/ClozePilotPage'));
 const StudyBrowsePage = lazy(() => import('./pages/StudyBrowsePage'));
 const StudyImportPage = lazy(() => import('./pages/StudyImportPage'));
 const StudyCreatePage = lazy(() => import('./pages/StudyCreatePage'));
@@ -226,6 +227,14 @@ const renderPublicRoutes = () => (
 const renderStudyRoutes = () => (
   <Route path="study" element={<StudyImpersonationBoundary />}>
     <Route element={<StudyFeatureBoundary />}>
+      <Route
+        path="cloze-pilot"
+        element={
+          <StudyRouteWrapper>
+            <ClozePilotPage />
+          </StudyRouteWrapper>
+        }
+      />
       <Route
         index
         element={
