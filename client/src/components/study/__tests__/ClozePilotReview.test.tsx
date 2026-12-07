@@ -95,6 +95,24 @@ describe('Rotating cloze review', () => {
     await screen.findByRole('button', { name: 'Good' });
   });
 
+  it('explains a primed practice result while advancing without another grade', async () => {
+    vi.mocked(actOnClozePilot)
+      .mockResolvedValueOnce(response('revealed'))
+      .mockResolvedValueOnce({
+        ...response(),
+        attempt: { ...response().attempt!, status: 'practice', primed: true },
+      });
+    render(<ClozePilotReview targetId="target-1" />);
+    await screen.findByRole('button', { name: 'More card options' });
+    fireEvent.keyDown(document.body, { code: 'Space', key: ' ' });
+    await screen.findByRole('button', { name: 'Good' });
+    fireEvent.keyDown(document.body, { key: '3' });
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Your review schedule did not change.'
+    );
+    expect(actOnClozePilot).toHaveBeenCalledTimes(2);
+  });
+
   it('shows delayed cards without treating them as completed', async () => {
     const waiting = response();
     waiting.attempt = null;

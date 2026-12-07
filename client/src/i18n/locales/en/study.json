@@ -995,5 +995,41 @@
       "dismiss": "Dismiss generation request",
       "unsaved": "Save or discard your unsaved edits before loading generated content."
     }
+  },
+  "clozePolicy": {
+    "title": "Learning settings",
+    "back": "Back to words",
+    "path": "Learning path",
+    "paths": {
+      "production_first": "Production first",
+      "recognition_first": "Recognition first",
+      "keep_both": "Keep both schedules"
+    },
+    "unlockAfter": "Start production after",
+    "unlocks": {
+      "successful_retrieval": "One correct recognition review",
+      "guru": "Guru",
+      "master": "Master"
+    },
+    "separation": "Minimum spacing between siblings (hours)",
+    "enabled": "Use rotating production",
+    "replaceMeaning": "Replace meaning-only reviews when production is ready",
+    "replaceAudio": "Replace listening reviews after both readiness checks",
+    "keepMeaning": "Keep meaning-only reviews",
+    "keepListening": "Keep listening reviews",
+    "explanation": "Reading and comprehension cards keep their own schedules. Turning production off restores reviews paused by these settings. Manual suspensions stay in place.",
+    "save": "Save learning settings",
+    "saved": "Learning settings saved.",
+    "reload": "Reload saved settings",
+    "practice": "Recorded as practice because the word was shown again during this attempt. Your review schedule did not change.",
+    "reasons": {
+      "unavailable": "Unavailable",
+      "production_disabled": "Production is turned off or has no usable examples",
+      "recognition_first": "Waiting for recognition readiness",
+      "production_first": "Waiting for a correct production review",
+      "meaning_paused": "Meaning reviews paused while production is active",
+      "meaning_retired": "Production has replaced meaning reviews",
+      "audio_retired": "Listening readiness reached; reviews replaced"
+    }
   }
 }

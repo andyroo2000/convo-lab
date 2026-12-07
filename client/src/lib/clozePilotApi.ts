@@ -1,14 +1,19 @@
 import type { StudyCardSummary } from '@languageflow/shared/src/types';
 import { requestJson } from './apiClient';
+import type { ClozePolicy, ClozeCardRole } from './clozePolicyApi';
 
 export type ClozePilotAction = 'reveal' | 'report' | 'bury' | 'again' | 'hard' | 'good' | 'easy';
 export interface ClozePilotTarget {
   id: string;
   sense: string;
   timeZone: string;
+  policy?: ClozePolicy;
+  policyVersion?: number;
   cards: Array<{
     id: string;
     kind: 'production' | 'recognition';
+    role?: ClozeCardRole | 'production';
+    policyReason?: string | null;
     dueAt: string | null;
     availableAt: string | null;
   }>;
@@ -16,7 +21,9 @@ export interface ClozePilotTarget {
 export interface ClozePilotAttempt {
   id: string;
   contextId: string | null;
-  status: 'started' | 'revealed' | 'graded' | 'reported' | 'buried';
+  status: 'started' | 'revealed' | 'graded' | 'reported' | 'buried' | 'practice';
+  primed?: boolean;
+  practice?: boolean;
   card: StudyCardSummary;
 }
 export interface ClozePilotResponse {

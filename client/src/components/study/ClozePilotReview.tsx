@@ -75,7 +75,7 @@ const ClozePilotWaiting = ({
             {t(`clozePilot.${card.kind}`)}:{' '}
             {card.availableAt
               ? new Date(card.availableAt).toLocaleString()
-              : t('clozePilot.unavailable')}
+              : t(`clozePolicy.reasons.${card.policyReason ?? 'unavailable'}`)}
           </li>
         ))}
       </ul>
@@ -94,10 +94,11 @@ const ClozePilotWaiting = ({
 
 const ClozePilotReview = ({ targetId }: { targetId: string }) => {
   const { t } = useTranslation('study');
-  const { view, busy, error, retry, act, refresh } = useClozePilot(targetId);
+  const { view, busy, error, retry, practice, act, refresh } = useClozePilot(targetId);
   const disabled = busy || Boolean(retry);
   return (
     <div className="space-y-4" aria-busy={busy}>
+      {practice && <p role="status">{t('clozePolicy.practice')}</p>}
       {error && (
         <div className="space-y-2">
           <p role="alert">{error}</p>
