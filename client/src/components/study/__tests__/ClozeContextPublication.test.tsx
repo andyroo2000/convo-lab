@@ -57,3 +57,18 @@ it('hides source text after a failed preview and retains the preview identity fo
   await waitFor(() => expect(previewClozeSourceRetirement).toHaveBeenCalledTimes(3));
   expect(calls[2][3]).not.toEqual(calls[1][3]);
 });
+
+it('clears an earlier approval and hides its plan when a fresh preview fails', async () => {
+  render(<ClozeContextPublication context={context} busy={false} onPublish={vi.fn()} />);
+  const preview = screen.getByRole('button', { name: 'Review source retirement…' });
+  await userEvent.click(preview);
+  await screen.findByText('元の例文です。');
+  await userEvent.click(screen.getByRole('checkbox'));
+  vi.mocked(previewClozeSourceRetirement).mockRejectedValueOnce(new Error('Source changed'));
+  await userEvent.click(preview);
+  await screen.findByRole('alert');
+  expect(screen.queryByText('元の例文です。')).not.toBeInTheDocument();
+  await userEvent.click(preview);
+  await screen.findByText('元の例文です。');
+  expect(screen.getByRole('checkbox')).not.toBeChecked();
+});

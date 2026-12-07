@@ -25,6 +25,7 @@ export default function useClozeSourceRetirement(context: ClozeContext) {
   const preview = async () => {
     const { draft } = context;
     if (!draft?.source_card_id || draft.source_revision === undefined) return;
+    setPlan(null);
     setLoading(true);
     setError(null);
     try {

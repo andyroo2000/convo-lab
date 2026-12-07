@@ -34,7 +34,10 @@ const ClozeContextPublication = ({ context, busy, onPublish }: Props) => {
           type="button"
           className="app-button-secondary"
           disabled={busy || loading}
-          onClick={preview}
+          onClick={() => {
+            setConfirmed(false);
+            preview();
+          }}
         >
           {t('clozeContexts.retirement.preview')}
         </button>
