@@ -1,0 +1,201 @@
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ulid } from 'ulid';
+import type { StudyCardSummary } from '@languageflow/shared/src/types';
+import useClozeContexts from '../../hooks/useClozeContexts';
+import type {
+  ClozeContext,
+  ClozeContextAction,
+  ClozeContextContent,
+} from '../../lib/clozeContextApi';
+import ClozeContextForm from './ClozeContextForm';
+import ClozeContextCardPicker from './ClozeContextCardPicker';
+import ClozeContextPreview from './ClozeContextPreview';
+
+function newContext(targetId: string): ClozeContext {
+  return {
+    id: ulid().toLowerCase(),
+    targetId,
+    revision: 0,
+    editorVersion: 0,
+    draft: { sentence: '' },
+    published: null,
+    disabledAt: null,
+    removedAt: null,
+  };
+}
+
+const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
+  const { t } = useTranslation('study');
+  const { workspace, busy, error, reload, change } = useClozeContexts(targetId);
+  const [selected, setSelected] = useState<ClozeContext>(() => newContext(targetId));
+  const [preview, setPreview] = useState<ClozeContextContent | null>(null);
+  const [copying, setCopying] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const previewIdentity = useRef({ key: '', id: '' });
+  const choose = (context: ClozeContext) => {
+    setSelected(context);
+    setPreview(null);
+    setCopying(false);
+    setDirty(false);
+  };
+  const recordPreview = async (context: ClozeContext) => {
+    const key = `${context.id}:${context.editorVersion}`;
+    if (previewIdentity.current.key !== key)
+      previewIdentity.current = { key, id: ulid().toLowerCase() };
+    return change(context.id, {
+      action: 'preview',
+      expectedVersion: context.editorVersion,
+      previewId: previewIdentity.current.id,
+    });
+  };
+  const selectContext = async (context: ClozeContext) => {
+    if (context.revision === 0 && context.editorVersion === 0) {
+      choose(context);
+      return;
+    }
+    const result = await recordPreview(context);
+    if (result) choose(result);
+  };
+  const save = async (content: ClozeContextContent) => {
+    if (selected.editorVersion > 0 && JSON.stringify(content) === JSON.stringify(selected.draft))
+      return selected;
+    const context = await change(selected.id, {
+      action: 'save',
+      expectedVersion: selected.editorVersion,
+      content,
+    });
+    if (context) setSelected(context);
+    return context;
+  };
+  const act = async (action: ClozeContextAction) => {
+    const context = await change(selected.id, { action, expectedVersion: selected.editorVersion });
+    if (context) choose(context);
+  };
+  const showPreview = async (content: ClozeContextContent) => {
+    const context = await save(content);
+    if (!context) return;
+    const result = await recordPreview(context);
+    if (result) setPreview(result.draft ?? result.published);
+  };
+  const copy = async (card: StudyCardSummary, audioMatches: boolean) => {
+    const context = await change(selected.id, {
+      action: 'copy',
+      expectedVersion: selected.editorVersion,
+      sourceCardId: card.id,
+      sourceRevision: card.revision ?? 0,
+      sameSenseConfirmed: true,
+      audioMatchesConfirmed: audioMatches,
+    });
+    if (context) choose(context);
+  };
+
+  return (
+    <section className="space-y-5">
+      {error && (
+        <div role="alert">
+          <p>{error}</p>
+          <button
+            type="button"
+            className="app-button-secondary"
+            disabled={busy || dirty}
+            onClick={async () => {
+              const result = await reload();
+              const current = result?.contexts.find((context) => context.id === selected.id);
+              if (current) choose(current);
+            }}
+          >
+            {t('clozeContexts.reload')}
+          </button>
+        </div>
+      )}
+      {workspace && (
+        <>
+          <h2 className="text-xl font-semibold">
+            {workspace.target.label} — {workspace.target.sense}
+          </h2>
+          <p>{t('clozeContexts.description')}</p>
+          <div className="flex flex-wrap gap-2">
+            {workspace.contexts
+              .filter((context) => !context.removedAt)
+              .map((context, index) => (
+                <button
+                  key={context.id}
+                  type="button"
+                  disabled={busy || dirty}
+                  className="app-button-secondary"
+                  aria-pressed={selected.id === context.id}
+                  onClick={() => selectContext(context)}
+                >
+                  {t('clozeContexts.example', { number: index + 1 })}
+                  {context.disabledAt ? ` (${t('clozeContexts.disabled')})` : ''}
+                </button>
+              ))}
+            <button
+              type="button"
+              disabled={busy || dirty}
+              className="app-button-secondary"
+              onClick={() => selectContext(newContext(targetId))}
+            >
+              {t('clozeContexts.add')}
+            </button>
+          </div>
+          <ClozeContextForm
+            key={`${selected.id}:${selected.editorVersion}`}
+            context={selected}
+            busy={busy}
+            onSave={save}
+            onPreview={showPreview}
+            onDirty={setDirty}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy || dirty}
+              className="app-button-secondary"
+              onClick={() => setCopying(!copying)}
+            >
+              {t('clozeContexts.useExisting')}
+            </button>
+            {(selected.editorVersion > 0 || selected.revision > 0) && (
+              <>
+                {selected.draft && (
+                  <button
+                    type="button"
+                    disabled={busy || dirty}
+                    className="app-button-primary"
+                    onClick={() => act('publish')}
+                  >
+                    {t('clozeContexts.publish')}
+                  </button>
+                )}
+                {selected.revision > 0 && (
+                  <button
+                    type="button"
+                    disabled={busy || dirty}
+                    className="app-button-secondary"
+                    onClick={() => act(selected.disabledAt ? 'enable' : 'disable')}
+                  >
+                    {t(selected.disabledAt ? 'clozeContexts.enable' : 'clozeContexts.disable')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={busy || dirty}
+                  className="app-button-secondary"
+                  onClick={() => act('remove')}
+                >
+                  {t('clozeContexts.remove')}
+                </button>
+              </>
+            )}
+          </div>
+          {copying && <ClozeContextCardPicker busy={busy || dirty} onCopy={copy} />}
+          {preview && <ClozeContextPreview key={previewIdentity.current.id} content={preview} />}
+        </>
+      )}
+    </section>
+  );
+};
+
+export default ClozeContextEditor;
