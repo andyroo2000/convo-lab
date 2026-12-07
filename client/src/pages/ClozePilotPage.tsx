@@ -1,10 +1,33 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ClozePilotReview from '../components/study/ClozePilotReview';
 import ClozePolicyEditor from '../components/study/ClozePolicyEditor';
 import ClozeContextEditor from '../components/study/ClozeContextEditor';
+import ClozeConversionEditor from '../components/study/ClozeConversionEditor';
 import { listClozePilotTargets, type ClozePilotTarget } from '../lib/clozePilotApi';
+
+const ClozeWorkspace = ({ targetId, edit }: { targetId: string; edit: string | null }) => {
+  if (edit === 'contexts') return <ClozeContextEditor targetId={targetId} />;
+  if (edit === 'policy') return <ClozePolicyEditor targetId={targetId} />;
+  return <ClozePilotReview targetId={targetId} />;
+};
+
+const ClozeContents = ({
+  targetId,
+  edit,
+  onConverted,
+  children,
+}: {
+  targetId: string | null;
+  edit: string | null;
+  onConverted: (id: string) => void;
+  children: ReactNode;
+}) => {
+  if (edit === 'convert') return <ClozeConversionEditor onConverted={onConverted} />;
+  if (targetId) return <ClozeWorkspace key={targetId} targetId={targetId} edit={edit} />;
+  return children;
+};
 
 const ClozePilotPage = () => {
   const { t } = useTranslation('study');
@@ -25,22 +48,28 @@ const ClozePilotPage = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [targetId]);
 
-  let selectedView = <ClozePilotReview key={targetId} targetId={targetId!} />;
-  if (params.get('edit') === 'contexts')
-    selectedView = <ClozeContextEditor key={targetId} targetId={targetId!} />;
-  if (params.get('edit') === 'policy')
-    selectedView = <ClozePolicyEditor key={targetId} targetId={targetId!} />;
   return (
     <main className="mx-auto max-w-3xl space-y-5 p-6">
       <Link to="/app/study">{t('clozePilot.back')}</Link>
       <h1 className="text-2xl font-semibold">{t('clozePilot.title')}</h1>
       <p>{t('clozePilot.description')}</p>
+      {!targetId && (
+        <button
+          type="button"
+          className="app-button-primary"
+          onClick={() => setParams({ edit: 'convert' })}
+        >
+          {t('clozeConversion.title')}
+        </button>
+      )}
       {error && <p role="alert">{error}</p>}
-      {targetId ? (
-        selectedView
-      ) : (
+      <ClozeContents
+        targetId={targetId}
+        edit={params.get('edit')}
+        onConverted={(id) => setParams({ target: id, edit: 'contexts' })}
+      >
         <ul className="space-y-3">
           {targets.map((target, index) => (
             <li key={target.id}>
@@ -68,7 +97,7 @@ const ClozePilotPage = () => {
             </li>
           ))}
         </ul>
-      )}
+      </ClozeContents>
     </main>
   );
 };
