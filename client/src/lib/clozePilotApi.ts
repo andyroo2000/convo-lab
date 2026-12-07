@@ -24,6 +24,7 @@ export interface ClozePilotAttempt {
   status: 'started' | 'revealed' | 'graded' | 'reported' | 'buried' | 'practice';
   primed?: boolean;
   practice?: boolean;
+  initialLearning?: boolean;
   card: StudyCardSummary;
 }
 export interface ClozePilotResponse {
@@ -33,10 +34,18 @@ export interface ClozePilotResponse {
 const base = '/api/study/cloze-pilot';
 export const listClozePilotTargets = () =>
   requestJson<{ targets: ClozePilotTarget[] }>(base, { cache: 'no-store' });
-export const beginClozePilot = (targetId: string, cardId?: string) =>
+export type ClozeLessonScope = { pileId?: string; cohortId?: string };
+export const beginClozePilot = (
+  targetId: string,
+  cardId?: string,
+  lesson?: { scope?: ClozeLessonScope }
+) =>
   requestJson<ClozePilotResponse>(`${base}/${encodeURIComponent(targetId)}/begin`, {
     method: 'POST',
-    body: JSON.stringify(cardId ? { cardId } : {}),
+    body: JSON.stringify({
+      ...(cardId ? { cardId } : {}),
+      ...(lesson ? { lesson: true, scope: lesson.scope ?? {} } : {}),
+    }),
   });
 export const actOnClozePilot = (targetId: string, attemptId: string, action: ClozePilotAction) =>
   requestJson<ClozePilotResponse>(

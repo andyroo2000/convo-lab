@@ -296,6 +296,7 @@ const StudyLessonContent = ({
       masteryAnimationActive={Boolean(reviewSession.masteryAnimation)}
       preview={{
         card: lessonPreview.card,
+        lessonScope: reviewSession.lessonScope,
         cardPosition: t('lesson.cardPosition', {
           current: lessonPreview.index + 1,
           total: reviewSession.cards.length,
@@ -350,6 +351,8 @@ const StudyFocusedCard = ({
         card={displayedCard}
         visible={showQuizSurface && !hideFocusHeader(reviewSession)}
         practiceMode={reviewSession.practiceMode}
+        lessonPhase={reviewSession.rotatingLessonPhase}
+        lessonScope={reviewSession.lessonScope}
         onComplete={reviewSession.completeRotatingReview}
       />
     );

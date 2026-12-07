@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginClozeActivity } from '../../../lib/clozeActivityApi';
 import ClozePilotReview from '../ClozePilotReview';
+import StudyRotatingLessonPreview from '../StudyRotatingLessonPreview';
 import { recordClozePlayback } from '../../../lib/clozePlaybackApi';
 import { pendingClozePlaybacks } from '../../../lib/clozePlaybackStorage';
 import {
@@ -60,6 +61,78 @@ beforeEach(() => {
 });
 
 describe('Rotating cloze review', () => {
+  it('teaches the frozen context, then hides that same answer for the initial quiz', async () => {
+    const teaching = response();
+    teaching.attempt!.initialLearning = true;
+    const taught = response('revealed');
+    taught.attempt!.initialLearning = true;
+    vi.mocked(beginClozePilot).mockResolvedValue(teaching);
+    vi.mocked(actOnClozePilot).mockResolvedValue(taught);
+    const card = { ...baseCard, clozeTargetId: 'target-1' };
+    const scope = { pileId: 'quartet' };
+    const view = render(
+      <StudyRotatingLessonPreview card={card} scope={scope}>
+        {(ready) => (
+          <button type="button" disabled={!ready}>
+            Start quiz
+          </button>
+        )}
+      </StudyRotatingLessonPreview>
+    );
+    expect(screen.getByRole('button', { name: 'Start quiz' })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start quiz' })).toBeEnabled());
+    expect(beginClozePilot).toHaveBeenCalledWith('target-1', card.id, {
+      scope: { pileId: 'quartet', cohortId: undefined },
+    });
+    expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'reveal');
+    expect(screen.getByText('postpone')).toBeInTheDocument();
+    expect(beginClozeActivity).not.toHaveBeenCalled();
+    vi.mocked(beginClozePilot).mockResolvedValue(taught);
+    view.rerender(
+      <ClozePilotReview
+        targetId="target-1"
+        cardId={card.id}
+        lessonPhase="quiz"
+        lessonScope={scope}
+      />
+    );
+    await screen.findByRole('button', { name: /Reveal answer/i });
+    expect(screen.queryByText('postpone')).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: '3' });
+    expect(actOnClozePilot).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: /Reveal answer/i }));
+    expect(screen.getByText('postpone')).toBeInTheDocument();
+    expect(actOnClozePilot).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps lesson navigation blocked until a failed reveal is retried', async () => {
+    const teaching = response();
+    teaching.attempt!.initialLearning = true;
+    const taught = response('revealed');
+    taught.attempt!.initialLearning = true;
+    vi.mocked(beginClozePilot).mockResolvedValue(teaching);
+    vi.mocked(actOnClozePilot)
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValue(taught);
+    render(
+      <StudyRotatingLessonPreview card={{ ...baseCard, clozeTargetId: 'target-1' }}>
+        {(ready) => (
+          <button type="button" disabled={!ready}>
+            Start quiz
+          </button>
+        )}
+      </StudyRotatingLessonPreview>
+    );
+    await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'Start quiz' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry lesson' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start quiz' })).toBeEnabled());
+    expect(vi.mocked(actOnClozePilot).mock.calls).toEqual([
+      ['target-1', 'attempt-1', 'reveal'],
+      ['target-1', 'attempt-1', 'reveal'],
+    ]);
+  });
+
   it('hides the missing word and reports the context from the overflow before reveal', async () => {
     render(<ClozePilotReview targetId="target-1" />);
     await screen.findByRole('button', { name: 'More card options' });

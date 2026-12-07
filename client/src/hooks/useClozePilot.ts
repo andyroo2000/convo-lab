@@ -8,11 +8,14 @@ import {
   beginClozePilot,
   type ClozePilotAction,
   type ClozePilotResponse,
+  type ClozeLessonScope,
 } from '../lib/clozePilotApi';
 
 export interface ClozeReviewOptions {
   cardId?: string;
   practiceMode?: boolean;
+  lessonPhase?: 'preview' | 'quiz';
+  lessonScope?: ClozeLessonScope;
   onComplete?: (response: ClozePilotResponse, action: ClozePilotAction | 'skip') => Promise<void>;
 }
 
@@ -30,18 +33,24 @@ const finishAction = async (
 };
 
 function useClozeBegin(targetId: string, options: ClozeReviewOptions) {
-  const { cardId, practiceMode = false } = options;
+  const { cardId, practiceMode = false, lessonPhase } = options;
+  const pileId = options.lessonScope?.pileId;
+  const cohortId = options.lessonScope?.cohortId;
   const practiceId = useMemo(
     () => ({ targetId, cardId, id: ulid().toLowerCase() }),
     [targetId, cardId]
   );
-  return useCallback(
-    () =>
-      practiceMode
-        ? beginClozeActivity(targetId, practiceId.id, { kind: 'practice', cardId })
-        : beginClozePilot(targetId, cardId),
-    [targetId, cardId, practiceMode, practiceId]
-  );
+  return useCallback(async () => {
+    if (practiceMode)
+      return beginClozeActivity(targetId, practiceId.id, { kind: 'practice', cardId });
+    const response = await (lessonPhase
+      ? beginClozePilot(targetId, cardId, { scope: { pileId, cohortId } })
+      : beginClozePilot(targetId, cardId));
+    if (lessonPhase === 'preview' && response.attempt?.status === 'started') {
+      return actOnClozePilot(targetId, response.attempt.id, 'reveal');
+    }
+    return response;
+  }, [targetId, cardId, practiceMode, practiceId, lessonPhase, pileId, cohortId]);
 }
 
 function recordPlayback(
