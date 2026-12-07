@@ -28,21 +28,25 @@ const finishAction = async (
   return next.begin();
 };
 
-export default function useClozePilot(targetId: string, options: ClozeReviewOptions = {}) {
+function useClozeBegin(targetId: string, options: ClozeReviewOptions) {
   const { cardId, practiceMode = false } = options;
-  const completed = useRef(options.onComplete);
-  completed.current = options.onComplete;
   const practiceId = useMemo(
     () => ({ targetId, cardId, id: ulid().toLowerCase() }),
     [targetId, cardId]
   );
-  const begin = useCallback(
+  return useCallback(
     () =>
       practiceMode
         ? beginClozeActivity(targetId, practiceId.id, { kind: 'practice', cardId })
         : beginClozePilot(targetId, cardId),
     [targetId, cardId, practiceMode, practiceId]
   );
+}
+
+export default function useClozePilot(targetId: string, options: ClozeReviewOptions = {}) {
+  const completed = useRef(options.onComplete);
+  completed.current = options.onComplete;
+  const begin = useClozeBegin(targetId, options);
   const [practice, setPractice] = useState(false);
   const { view, busy, error, retry, run, reset } = useClozePilotRequest();
 
