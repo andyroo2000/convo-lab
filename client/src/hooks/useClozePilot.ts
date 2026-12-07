@@ -15,6 +15,19 @@ export interface ClozeReviewOptions {
   onComplete?: (response: ClozePilotResponse, action: ClozePilotAction | 'skip') => Promise<void>;
 }
 
+const finishAction = async (
+  response: ClozePilotResponse,
+  action: ClozePilotAction,
+  next: { complete: ClozeReviewOptions['onComplete']; begin: () => Promise<ClozePilotResponse> }
+) => {
+  if (action === 'reveal') return response;
+  if (next.complete) {
+    await next.complete(response, action);
+    return response;
+  }
+  return next.begin();
+};
+
 export default function useClozePilot(targetId: string, options: ClozeReviewOptions = {}) {
   const { cardId, practiceMode = false } = options;
   const completed = useRef(options.onComplete);
@@ -48,12 +61,7 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
         const response = await actOnClozePilot(targetId, attempt.id, action);
         if (!isCurrent()) return response;
         setPractice(response.attempt?.status === 'practice');
-        if (action === 'reveal') return response;
-        if (completed.current) {
-          await completed.current(response, action);
-          return response;
-        }
-        return begin();
+        return finishAction(response, action, { complete: completed.current, begin });
       });
     },
     [view, retry, run, targetId, begin]
