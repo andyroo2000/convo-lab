@@ -54,7 +54,7 @@ function useClozeBegin(targetId: string, options: ClozeReviewOptions) {
 }
 
 function recordPlayback(
-  playback: ReturnType<typeof useClozePlayback>,
+  playback: Pick<ReturnType<typeof useClozePlayback>, 'flush' | 'enqueue'>,
   review: { targetId: string; attemptId: string | undefined; unavailable: boolean },
   surface: 'prompt' | 'answer'
 ) {

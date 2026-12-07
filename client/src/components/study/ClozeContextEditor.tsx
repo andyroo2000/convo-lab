@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ulid } from 'ulid';
 import type { StudyCardSummary } from '@languageflow/shared/src/types';
@@ -13,6 +13,8 @@ import ClozeContextDraftEditor from './ClozeContextDraftEditor';
 import ClozeContextCardPicker from './ClozeContextCardPicker';
 import ClozeContextPreview from './ClozeContextPreview';
 import ClozeContextPublication from './ClozeContextPublication';
+import useClozePlayback from '../../hooks/useClozePlayback';
+import StudyAudioExposureContext from './studyAudioExposureContext';
 
 function newContext(targetId: string): ClozeContext {
   return {
@@ -30,6 +32,15 @@ function newContext(targetId: string): ClozeContext {
 const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
   const { t } = useTranslation('study');
   const { workspace, busy, error, reload, change } = useClozeContexts(targetId);
+  const { enqueueActivity, flush } = useClozePlayback();
+  const recordExposure = useCallback(
+    (kind: 'audio' | 'preview') => {
+      enqueueActivity({ targetId, kind });
+      flush().catch(() => {});
+    },
+    [enqueueActivity, flush, targetId]
+  );
+  const recordAudio = useCallback(() => recordExposure('audio'), [recordExposure]);
   const [selected, setSelected] = useState<ClozeContext>(() => newContext(targetId));
   const [preview, setPreview] = useState<ClozeContextContent | null>(null);
   const [copying, setCopying] = useState(false);
@@ -107,106 +118,120 @@ const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
   };
 
   return (
-    <section className="space-y-5">
-      {error && (
-        <div role="alert">
-          <p>{error}</p>
-          <button
-            type="button"
-            className="app-button-secondary"
-            disabled={busy || dirty}
-            onClick={reloadSelected}
-          >
-            {t('clozeContexts.reload')}
-          </button>
-        </div>
-      )}
-      {workspace && (
-        <>
-          <h2 className="text-xl font-semibold">
-            {workspace.target.label} — {workspace.target.sense}
-          </h2>
-          <p>{t('clozeContexts.description')}</p>
-          <div className="flex flex-wrap gap-2">
-            {workspace.contexts
-              .filter((context) => !context.removedAt)
-              .map((context, index) => (
-                <button
-                  key={context.id}
-                  type="button"
-                  disabled={busy || dirty}
-                  className="app-button-secondary"
-                  aria-pressed={selected.id === context.id}
-                  onClick={() => selectContext(context)}
-                >
-                  {t('clozeContexts.example', { number: index + 1 })}
-                  {context.disabledAt ? ` (${t('clozeContexts.disabled')})` : ''}
-                </button>
-              ))}
+    <StudyAudioExposureContext.Provider value={recordAudio}>
+      <section className="space-y-5">
+        {error && (
+          <div role="alert">
+            <p>{error}</p>
             <button
               type="button"
-              disabled={busy || dirty}
               className="app-button-secondary"
-              onClick={() => selectContext(newContext(targetId))}
+              disabled={busy || dirty}
+              onClick={reloadSelected}
             >
-              {t('clozeContexts.add')}
+              {t('clozeContexts.reload')}
             </button>
           </div>
-          <ClozeContextDraftEditor
-            key={selected.id}
-            context={selected}
-            busy={busy}
-            onSave={save}
-            onPreview={showPreview}
-            onDirty={setDirty}
-            dirty={dirty}
-            onReload={reloadSelected}
-          />
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy || dirty}
-              className="app-button-secondary"
-              onClick={() => setCopying(!copying)}
-            >
-              {t('clozeContexts.useExisting')}
-            </button>
-            {(selected.editorVersion > 0 || selected.revision > 0) && (
-              <>
-                {selected.draft && (
-                  <ClozeContextPublication
-                    key={`${selected.id}:${selected.editorVersion}`}
-                    context={selected}
-                    busy={busy || dirty}
-                    onPublish={(options) => act('publish', options)}
-                  />
-                )}
-                {selected.revision > 0 && (
+        )}
+        {workspace && (
+          <>
+            <h2 className="text-xl font-semibold">
+              {workspace.target.label} — {workspace.target.sense}
+            </h2>
+            <p>{t('clozeContexts.description')}</p>
+            <div className="flex flex-wrap gap-2">
+              {workspace.contexts
+                .filter((context) => !context.removedAt)
+                .map((context, index) => (
+                  <button
+                    key={context.id}
+                    type="button"
+                    disabled={busy || dirty}
+                    className="app-button-secondary"
+                    aria-pressed={selected.id === context.id}
+                    onClick={() => selectContext(context)}
+                  >
+                    {t('clozeContexts.example', { number: index + 1 })}
+                    {context.disabledAt ? ` (${t('clozeContexts.disabled')})` : ''}
+                  </button>
+                ))}
+              <button
+                type="button"
+                disabled={busy || dirty}
+                className="app-button-secondary"
+                onClick={() => selectContext(newContext(targetId))}
+              >
+                {t('clozeContexts.add')}
+              </button>
+            </div>
+            <ClozeContextDraftEditor
+              key={selected.id}
+              context={selected}
+              busy={busy}
+              onSave={save}
+              onPreview={showPreview}
+              onDirty={setDirty}
+              dirty={dirty}
+              onReload={reloadSelected}
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy || dirty}
+                className="app-button-secondary"
+                onClick={() => setCopying(!copying)}
+              >
+                {t('clozeContexts.useExisting')}
+              </button>
+              {(selected.editorVersion > 0 || selected.revision > 0) && (
+                <>
+                  {selected.draft && (
+                    <ClozeContextPublication
+                      key={`${selected.id}:${selected.editorVersion}`}
+                      context={selected}
+                      busy={busy || dirty}
+                      onPublish={(options) => act('publish', options)}
+                    />
+                  )}
+                  {selected.revision > 0 && (
+                    <button
+                      type="button"
+                      disabled={busy || dirty}
+                      className="app-button-secondary"
+                      onClick={() => act(selected.disabledAt ? 'enable' : 'disable')}
+                    >
+                      {t(selected.disabledAt ? 'clozeContexts.enable' : 'clozeContexts.disable')}
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={busy || dirty}
                     className="app-button-secondary"
-                    onClick={() => act(selected.disabledAt ? 'enable' : 'disable')}
+                    onClick={() => act('remove')}
                   >
-                    {t(selected.disabledAt ? 'clozeContexts.enable' : 'clozeContexts.disable')}
+                    {t('clozeContexts.remove')}
                   </button>
-                )}
-                <button
-                  type="button"
-                  disabled={busy || dirty}
-                  className="app-button-secondary"
-                  onClick={() => act('remove')}
-                >
-                  {t('clozeContexts.remove')}
-                </button>
-              </>
+                </>
+              )}
+            </div>
+            {copying && (
+              <ClozeContextCardPicker
+                busy={busy || dirty}
+                onCopy={copy}
+                onPreview={() => recordExposure('preview')}
+              />
             )}
-          </div>
-          {copying && <ClozeContextCardPicker busy={busy || dirty} onCopy={copy} />}
-          {preview && <ClozeContextPreview key={previewIdentity.current.id} content={preview} />}
-        </>
-      )}
-    </section>
+            {preview && (
+              <ClozeContextPreview
+                key={previewIdentity.current.id}
+                content={preview}
+                onReveal={() => recordExposure('preview')}
+              />
+            )}
+          </>
+        )}
+      </section>
+    </StudyAudioExposureContext.Provider>
   );
 };
 

@@ -11,6 +11,7 @@ import {
 } from '../../../lib/clozeContextApi';
 import { changeClozeSentence, clozeParts, clozeSelection } from '../clozeContextSelection';
 
+vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 1 } }) }));
 vi.mock('../../../lib/clozeActivityApi', () => ({ beginClozeActivity: vi.fn() }));
 
 vi.mock('../../../lib/clozeContextApi', () => ({
