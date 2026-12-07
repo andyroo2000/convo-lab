@@ -6,11 +6,13 @@ import useClozeContexts from '../../hooks/useClozeContexts';
 import type {
   ClozeContext,
   ClozeContextAction,
+  ClozeContextChange,
   ClozeContextContent,
 } from '../../lib/clozeContextApi';
 import ClozeContextDraftEditor from './ClozeContextDraftEditor';
 import ClozeContextCardPicker from './ClozeContextCardPicker';
 import ClozeContextPreview from './ClozeContextPreview';
+import ClozeContextPublication from './ClozeContextPublication';
 
 function newContext(targetId: string): ClozeContext {
   return {
@@ -70,9 +72,14 @@ const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
     if (context) setSelected(context);
     return context;
   };
-  const act = async (action: ClozeContextAction) => {
-    const context = await change(selected.id, { action, expectedVersion: selected.editorVersion });
+  const act = async (action: ClozeContextAction, options: Partial<ClozeContextChange> = {}) => {
+    const context = await change(selected.id, {
+      ...options,
+      action,
+      expectedVersion: selected.editorVersion,
+    });
     if (context) choose(context);
+    return Boolean(context);
   };
   const showPreview = async (content: ClozeContextContent) => {
     const context = await save(content);
@@ -84,7 +91,7 @@ const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
     const context = await change(selected.id, {
       action: 'copy',
       expectedVersion: selected.editorVersion,
-      sourceCardId: card.id,
+      sourceCardId: card.syncId ?? card.id,
       sourceRevision: card.revision ?? 0,
       sameSenseConfirmed: true,
       audioMatchesConfirmed: audioMatches,
@@ -167,14 +174,12 @@ const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
             {(selected.editorVersion > 0 || selected.revision > 0) && (
               <>
                 {selected.draft && (
-                  <button
-                    type="button"
-                    disabled={busy || dirty}
-                    className="app-button-primary"
-                    onClick={() => act('publish')}
-                  >
-                    {t('clozeContexts.publish')}
-                  </button>
+                  <ClozeContextPublication
+                    key={`${selected.id}:${selected.editorVersion}`}
+                    context={selected}
+                    busy={busy || dirty}
+                    onPublish={(options) => act('publish', options)}
+                  />
                 )}
                 {selected.revision > 0 && (
                   <button
