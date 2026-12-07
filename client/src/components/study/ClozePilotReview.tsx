@@ -6,6 +6,7 @@ import { StudyCardFace } from './StudyCardPreview';
 import StudyGradeButtons from './StudyGradeButtons';
 import StudyReviewActions from './StudyReviewActions';
 import './studyWashi.css';
+import StudyAudioExposureContext from './studyAudioExposureContext';
 
 type PilotSession = ReturnType<typeof useClozePilot>;
 
@@ -167,7 +168,9 @@ const ClozePilotReview = ({ targetId, ...options }: { targetId: string } & Cloze
       <ClozeContinueQueue session={session} integrated={Boolean(options.onComplete)} />
       {view &&
         (view.attempt ? (
-          <ClozePilotCard attempt={view.attempt} disabled={disabled} act={act} />
+          <StudyAudioExposureContext.Provider value={session.beforePlayback}>
+            <ClozePilotCard attempt={view.attempt} disabled={disabled} act={act} />
+          </StudyAudioExposureContext.Provider>
         ) : (
           <ClozePilotWaiting
             target={view.target}

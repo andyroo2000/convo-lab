@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ulid } from 'ulid';
 import { beginClozeActivity } from '../lib/clozeActivityApi';
+import useClozePlayback from './useClozePlayback';
 import useClozePilotRequest from './useClozePilotRequest';
 import {
   actOnClozePilot,
@@ -46,7 +47,12 @@ function useClozeBegin(targetId: string, options: ClozeReviewOptions) {
 export default function useClozePilot(targetId: string, options: ClozeReviewOptions = {}) {
   const completed = useRef(options.onComplete);
   completed.current = options.onComplete;
-  const begin = useClozeBegin(targetId, options);
+  const rawBegin = useClozeBegin(targetId, options);
+  const { flush, enqueue } = useClozePlayback();
+  const begin = useCallback(async () => {
+    await flush();
+    return rawBegin();
+  }, [flush, rawBegin]);
   const [practice, setPractice] = useState(false);
   const { view, busy, error, retry, run, reset } = useClozePilotRequest();
 
@@ -62,13 +68,15 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
       const attempt = view?.attempt;
       if (!attempt || retry) return;
       await run(async (isCurrent) => {
+        await flush();
+        if (!isCurrent()) throw new Error('The study session changed.');
         const response = await actOnClozePilot(targetId, attempt.id, action);
         if (!isCurrent()) return response;
         setPractice(response.attempt?.status === 'practice');
         return finishAction(response, action, { complete: completed.current, begin });
       });
     },
-    [view, retry, run, targetId, begin]
+    [view, retry, run, targetId, begin, flush]
   );
 
   const practise = (practiceCardId: string) => {
@@ -80,6 +88,13 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
   };
 
   return {
+    beforePlayback: (surface: 'prompt' | 'answer') => {
+      if (!view?.attempt || busy || retry)
+        throw new Error('Wait for the current review action before playing audio.');
+      enqueue(targetId, view.attempt.id, surface);
+      // Playback keeps the user gesture; failures remain durable for the next action's retry.
+      flush().catch(() => {});
+    },
     practise,
     continueQueue: () =>
       view &&

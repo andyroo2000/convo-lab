@@ -3,12 +3,21 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginClozeActivity } from '../../../lib/clozeActivityApi';
 import ClozePilotReview from '../ClozePilotReview';
+import { recordClozePlayback } from '../../../lib/clozePlaybackApi';
+import { pendingClozePlaybacks } from '../../../lib/clozePlaybackStorage';
 import {
   actOnClozePilot,
   beginClozePilot,
   type ClozePilotResponse,
 } from '../../../lib/clozePilotApi';
 import { baseCard, mockStudyCardMedia } from './studyCardPreviewFixtures';
+
+vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 1 } }) }));
+
+vi.mock('../../../lib/clozePlaybackApi', async (original) => ({
+  ...(await original<typeof import('../../../lib/clozePlaybackApi')>()),
+  recordClozePlayback: vi.fn(),
+}));
 
 vi.mock('../../../lib/clozeActivityApi', () => ({ beginClozeActivity: vi.fn() }));
 
@@ -38,7 +47,14 @@ const response = (status: 'started' | 'revealed' = 'started'): ClozePilotRespons
 
 beforeEach(() => {
   vi.resetAllMocks();
+  localStorage.clear();
   mockStudyCardMedia();
+  vi.mocked(recordClozePlayback).mockImplementation(async (event) => ({
+    activityId: event.id,
+    attemptId: event.attemptId,
+    status: 'recorded',
+    invalidatedReviewIds: [],
+  }));
   vi.mocked(beginClozePilot).mockResolvedValue(response());
   vi.mocked(actOnClozePilot).mockResolvedValue(response('revealed'));
 });
@@ -52,6 +68,42 @@ describe('Rotating cloze review', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Problem with this example' }));
     expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'report');
     expect(actOnClozePilot).toHaveBeenCalledOnce();
+  });
+
+  it('persists audio before playback and waits for its retry before grading', async () => {
+    const revealed = response('revealed');
+    revealed.attempt!.card.answer.answerAudio = {
+      url: '/api/media/test.mp3',
+      filename: 'test.mp3',
+      mediaKind: 'audio',
+      source: 'imported',
+    };
+    vi.mocked(beginClozePilot).mockResolvedValue(revealed);
+    vi.mocked(recordClozePlayback).mockRejectedValue(new Error('Audio upload unavailable'));
+    vi.mocked(HTMLMediaElement.prototype.play).mockImplementationOnce(async () => {
+      expect(pendingClozePlaybacks('1')).toHaveLength(1);
+    });
+    render(<ClozePilotReview targetId="target-1" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Play answer audio' }));
+    await waitFor(() => expect(recordClozePlayback).toHaveBeenCalledOnce());
+    fireEvent.keyDown(document.body, { key: '3' });
+    await screen.findByRole('button', { name: 'Retry the same action' });
+    expect(actOnClozePilot).not.toHaveBeenCalled();
+    const [receipt] = pendingClozePlaybacks('1');
+    vi.mocked(recordClozePlayback).mockResolvedValue({
+      activityId: receipt.id,
+      attemptId: receipt.attemptId,
+      status: 'recorded',
+      invalidatedReviewIds: [],
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Retry the same action' }));
+    await waitFor(() =>
+      expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'good')
+    );
+    expect(pendingClozePlaybacks('1')).toEqual([]);
+    expect(new Set(vi.mocked(recordClozePlayback).mock.calls.map(([event]) => event.id)).size).toBe(
+      1
+    );
   });
 
   it('reveals and grades with the keyboard, preserving the selected attempt', async () => {
@@ -93,7 +145,7 @@ describe('Rotating cloze review', () => {
     await screen.findByRole('button', { name: 'More card options' });
     fireEvent.keyDown(document.body, { code: 'Space', key: ' ' });
     fireEvent.keyDown(document.body, { code: 'Space', key: ' ' });
-    expect(actOnClozePilot).toHaveBeenCalledOnce();
+    await waitFor(() => expect(actOnClozePilot).toHaveBeenCalledOnce());
     resolve?.(response('revealed'));
     await screen.findByRole('button', { name: 'Good' });
   });
