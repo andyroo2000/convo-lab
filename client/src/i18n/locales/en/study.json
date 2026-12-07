@@ -1056,5 +1056,42 @@
         "comprehension": "Sentence comprehension"
       }
     }
+  },
+  "clozeConversion": {
+    "title": "Convert existing cards",
+    "instructions": "Choose cards for one word and meaning. Include every card in any existing learning path. Each cloze card becomes one context; choose the cloze card whose production schedule you want to keep. Complete missing readings, translations, or full-sentence audio in the card editor first.",
+    "more": "Load more",
+    "schedule": "{{status}} · due {{due}}",
+    "keepSchedule": "Keep this production schedule",
+    "role": "Recognition practice",
+    "remove": "Remove from selection",
+    "fields": {
+      "label": "Word or expression",
+      "reading": "Word reading",
+      "sense": "Meaning for this word",
+      "timeZone": "Study time zone"
+    },
+    "roles": {
+      "comprehension": "Comprehension — keep independent",
+      "audio": "Listening recognition",
+      "meaning": "Meaning recognition",
+      "reading": "Targeted reading — keep independent"
+    },
+    "confirm": "All selected cards test this same word and meaning, and each cloze card's audio matches its complete sentence.",
+    "preview": "Preview conversion",
+    "apply": "Convert these cards",
+    "retry": "Retry saved conversion",
+    "startAgain": "Change choices",
+    "pendingApply": "The conversion was submitted. Retry to confirm its result; your original choices and request are saved.",
+    "pendingPreview": "Your conversion choices are saved. Retry to load the preview.",
+    "result": "{{contexts}} contexts will share one production schedule. {{retired}} duplicate production schedules will be retired.",
+    "keptSchedule": "Production schedule kept: {{status}} · due {{due}}",
+    "preservation": "Review history, book chapters, learning priorities, and manual suspension are preserved. Recognition retirement can be changed in this word's settings.",
+    "separation": "Viewing this preview counts as exposure. Converted sibling reviews will wait for the configured separation period.",
+    "invalidCloze": "Choose cloze cards with exactly one blank and a known content revision.",
+    "incompleteContext": "Each cloze card needs a complete sentence, reading, translation, and full-sentence audio. Edit incomplete cards before converting.",
+    "chooseAnchor": "Choose the production schedule to keep.",
+    "tooMany": "Choose at most 30 contexts and 30 recognition cards.",
+    "alreadyConverted": "This selection includes a card that is already converted."
   }
 }
