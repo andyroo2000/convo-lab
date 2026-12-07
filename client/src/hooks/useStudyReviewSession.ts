@@ -1,3 +1,4 @@
+import useStudyRotatingReview from './useStudyRotatingReview';
 import buildStudyReviewSessionResult from './studyReviewSessionResult';
 import useStudyReviewSessionActions from './useStudyReviewSessionActions';
 import useStudyReviewSessionCore from './useStudyReviewSessionCore';
@@ -9,7 +10,11 @@ const useStudyReviewSession = () => {
   const interactions = useStudyReviewSessionInteractions(core);
   const actions = useStudyReviewSessionActions(core, interactions);
   const lifecycle = useStudyReviewSessionLifecycle(core, interactions, actions);
-  return buildStudyReviewSessionResult(core, interactions, actions, lifecycle);
+  const completeRotatingReview = useStudyRotatingReview(core, interactions);
+  return {
+    ...buildStudyReviewSessionResult(core, interactions, actions, lifecycle),
+    completeRotatingReview,
+  };
 };
 
 export default useStudyReviewSession;

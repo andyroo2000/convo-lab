@@ -37,6 +37,7 @@ import useStudyMutationWithInvalidations, {
   invalidateStudyQueries,
 } from '../lib/studyQueryInvalidation';
 import { decodeStudyCardSummary } from '../lib/learningOsContractDecoders';
+import { rotatingReviewHeaders } from '../lib/rotatingStudyCard';
 import { studyApiPath } from '../lib/studyApi';
 import {
   getStudyBrowser,
@@ -183,6 +184,7 @@ export async function startStudySession(): Promise<StudySessionResponse> {
   const timeZone = getDeviceStudyTimeZone();
   return apiRequest<StudySessionResponse>('/session/start', {
     method: 'POST',
+    headers: rotatingReviewHeaders,
     body: JSON.stringify({ timeZone }),
   });
 }
@@ -513,7 +515,8 @@ export function useStudyOverview({ enabled, refetchOnMount = true }: StudyOvervi
     queryKey: ['study', 'overview'],
     queryFn: () =>
       apiRequest<StudyOverview>(
-        `/overview${searchParams.toString() ? `?${searchParams.toString()}` : ''}`
+        `/overview${searchParams.toString() ? `?${searchParams.toString()}` : ''}`,
+        { headers: rotatingReviewHeaders }
       ),
     enabled,
     refetchOnMount,

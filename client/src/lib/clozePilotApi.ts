@@ -33,9 +33,10 @@ export interface ClozePilotResponse {
 const base = '/api/study/cloze-pilot';
 export const listClozePilotTargets = () =>
   requestJson<{ targets: ClozePilotTarget[] }>(base, { cache: 'no-store' });
-export const beginClozePilot = (targetId: string) =>
+export const beginClozePilot = (targetId: string, cardId?: string) =>
   requestJson<ClozePilotResponse>(`${base}/${encodeURIComponent(targetId)}/begin`, {
     method: 'POST',
+    body: JSON.stringify(cardId ? { cardId } : {}),
   });
 export const actOnClozePilot = (targetId: string, attemptId: string, action: ClozePilotAction) =>
   requestJson<ClozePilotResponse>(

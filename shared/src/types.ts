@@ -234,6 +234,8 @@ export interface StudyBookSource {
 }
 
 export interface StudyCardSummary {
+  clozeTargetId?: string | null;
+  requiredReviewCapability?: string | null;
   bookSource?: StudyBookSource | null;
   learnSoon?: boolean;
   id: string;

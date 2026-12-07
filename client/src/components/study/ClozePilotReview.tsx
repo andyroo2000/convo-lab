@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import useClozePilot from '../../hooks/useClozePilot';
+import useClozePilot, { type ClozeReviewOptions } from '../../hooks/useClozePilot';
 import useClozePilotShortcuts from '../../hooks/useClozePilotShortcuts';
 import type { ClozePilotAttempt, ClozePilotTarget } from '../../lib/clozePilotApi';
 import { StudyCardFace } from './StudyCardPreview';
@@ -103,27 +103,14 @@ const ClozePilotWaiting = ({
   );
 };
 
-const ClozePilotReview = ({ targetId }: { targetId: string }) => {
+const ClozeReviewFeedback = ({ session }: { session: PilotSession }) => {
   const { t } = useTranslation('study');
-  const { view, busy, error, retry, practice, act, refresh, practise } = useClozePilot(targetId);
-  const disabled = busy || Boolean(retry);
+  const { error, retry, busy, practice, refresh } = session;
   return (
-    <div className="space-y-4" aria-busy={busy}>
+    <>
       {practice && <p role="status">{t('clozePolicy.practice')}</p>}
-      {error && (
-        <div className="space-y-2">
-          <p role="alert">{error}</p>
-          <button
-            type="button"
-            className="app-button-secondary"
-            disabled={busy}
-            onClick={() => refresh()}
-          >
-            {t('clozePilot.reload')}
-          </button>
-        </div>
-      )}
-      {retry && (
+      {error && <p role="alert">{error}</p>}
+      {retry ? (
         <button
           type="button"
           className="app-button-secondary"
@@ -132,7 +119,52 @@ const ClozePilotReview = ({ targetId }: { targetId: string }) => {
         >
           {t('clozePilot.retry')}
         </button>
+      ) : (
+        error && (
+          <button
+            type="button"
+            className="app-button-secondary"
+            disabled={busy}
+            onClick={() => refresh()}
+          >
+            {t('clozePilot.reload')}
+          </button>
+        )
       )}
+    </>
+  );
+};
+
+const ClozeContinueQueue = ({
+  session,
+  integrated,
+}: {
+  session: PilotSession;
+  integrated: boolean;
+}) => {
+  const { t } = useTranslation('study');
+  if (!integrated) return null;
+  if (!session.view || session.view.attempt) return null;
+  return (
+    <button
+      type="button"
+      className="app-button-primary"
+      disabled={session.busy || Boolean(session.retry)}
+      onClick={() => session.continueQueue()}
+    >
+      {t('clozePilot.continueQueue', { defaultValue: 'Continue reviews' })}
+    </button>
+  );
+};
+
+const ClozePilotReview = ({ targetId, ...options }: { targetId: string } & ClozeReviewOptions) => {
+  const session = useClozePilot(targetId, options);
+  const { view, busy, retry, act, refresh, practise } = session;
+  const disabled = busy || Boolean(retry);
+  return (
+    <div className="space-y-4" aria-busy={busy}>
+      <ClozeReviewFeedback session={session} />
+      <ClozeContinueQueue session={session} integrated={Boolean(options.onComplete)} />
       {view &&
         (view.attempt ? (
           <ClozePilotCard attempt={view.attempt} disabled={disabled} act={act} />

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { needsFrozenStudyAttempt } from '../lib/rotatingStudyCard';
+import StudyRotatingCard from '../components/study/StudyRotatingCard';
 
 import ConfirmModal from '../components/common/ConfirmModal';
 import StudyCapabilitiesError from '../components/study/StudyCapabilitiesError';
@@ -188,6 +190,7 @@ const hideFocusHeader = (reviewSession: StudyReviewSession) => {
 };
 
 const showReviewActions = (reviewSession: StudyReviewSession) => {
+  if (needsFrozenStudyAttempt(reviewSession.currentCard)) return false;
   if (reviewSession.masteryAnimation) return true;
   if (!reviewSession.revealed) return false;
   if (reviewSession.editing) return false;
@@ -224,6 +227,7 @@ const StudyFocusHeader = ({
             />
           ) : null}
           {reviewSession.currentCard &&
+            !needsFrozenStudyAttempt(reviewSession.currentCard) &&
             isQuizSurfaceVisible(reviewSession) &&
             !reviewSession.editing &&
             !reviewSession.masteryAnimation && <StudySessionReplay />}
@@ -339,6 +343,17 @@ const StudyFocusedCard = ({
   showQuizSurface: boolean;
 }) => {
   if (!displayedCard) return null;
+  if (needsFrozenStudyAttempt(displayedCard)) {
+    return (
+      <StudyRotatingCard
+        key={`${displayedCard.id}:${reviewSession.practiceMode}`}
+        card={displayedCard}
+        visible={showQuizSurface && !hideFocusHeader(reviewSession)}
+        practiceMode={reviewSession.practiceMode}
+        onComplete={reviewSession.completeRotatingReview}
+      />
+    );
+  }
   return (
     <StudyReviewCardSurface
       answerAudioRef={reviewSession.answerAudioRef}

@@ -279,6 +279,9 @@ describe('useStudy request helpers', () => {
       `${STUDY_API_BASE}/session/start`,
       expect.any(Object)
     );
+    expect(
+      new Headers(fetchMock.mock.calls[0][1]?.headers).get('X-ConvoLab-Review-Capabilities')
+    ).toBe('rotating_cloze_online_v1');
     expect(fetchMock).toHaveBeenNthCalledWith(3, `${STUDY_API_BASE}/reviews`, expect.any(Object));
     expect(fetchMock).toHaveBeenNthCalledWith(
       4,
