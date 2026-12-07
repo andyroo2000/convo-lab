@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beginClozeActivity } from '../../../lib/clozeActivityApi';
 import ClozeContextEditor from '../ClozeContextEditor';
 import {
   changeClozeContext,
@@ -8,6 +9,8 @@ import {
   type ClozeContext,
 } from '../../../lib/clozeContextApi';
 import { changeClozeSentence, clozeParts, clozeSelection } from '../clozeContextSelection';
+
+vi.mock('../../../lib/clozeActivityApi', () => ({ beginClozeActivity: vi.fn() }));
 
 vi.mock('../../../lib/clozeContextApi', () => ({
   changeClozeContext: vi.fn(),
@@ -59,6 +62,19 @@ beforeEach(() => {
 });
 
 describe('Context authoring', () => {
+  it('records a target preview before showing the word and reuses its identity on retry', async () => {
+    vi.mocked(beginClozeActivity).mockRejectedValueOnce(new Error('Exposure not saved'));
+    render(<ClozeContextEditor targetId="target-1" />);
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('heading', { name: /延期する/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reload latest version' }));
+    await screen.findByRole('heading', { name: /延期する/ });
+    const { calls } = vi.mocked(beginClozeActivity).mock;
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toEqual(calls[1]);
+    expect(calls[0][2]).toEqual({ kind: 'preview' });
+  });
+
   it('selects a repeated word by Unicode occurrence and clears stale audio on sentence edits', () => {
     const sentence = '𠮷野で雨、東京でも雨。';
     const start = sentence.lastIndexOf('雨');

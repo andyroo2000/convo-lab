@@ -942,7 +942,9 @@
     "unavailable": "Unavailable: suspended, buried, or no usable examples",
     "start": "Start target {{number}}",
     "bury": "Bury until tomorrow",
-    "reload": "Reload target"
+    "reload": "Reload target",
+    "practiseAnyway": "Practise anyway",
+    "practiceMode": "Practice only — this will not change your review schedule."
   },
   "clozeContexts": {
     "manage": "Manage examples",
@@ -1029,7 +1031,8 @@
       "production_first": "Waiting for a correct production review",
       "meaning_paused": "Meaning reviews paused while production is active",
       "meaning_retired": "Production has replaced meaning reviews",
-      "audio_retired": "Listening readiness reached; reviews replaced"
+      "audio_retired": "Listening readiness reached; reviews replaced",
+      "duplicate_production_retired": "Covered by the shared production card"
     }
   }
 }

@@ -23,6 +23,7 @@ const ClozePilotCard = ({
   useClozePilotShortcuts({ enabled: !disabled, revealed, act });
   return (
     <>
+      {attempt.practice && <p role="status">{t('clozePilot.practiceMode')}</p>}
       <div className="flex justify-end">
         <StudyReviewActions
           card={attempt.card}
@@ -60,10 +61,12 @@ const ClozePilotWaiting = ({
   target,
   disabled,
   refresh,
+  practise,
 }: {
   target: ClozePilotTarget;
   disabled: boolean;
   refresh: PilotSession['refresh'];
+  practise: PilotSession['practise'];
 }) => {
   const { t } = useTranslation('study');
   return (
@@ -76,6 +79,14 @@ const ClozePilotWaiting = ({
             {card.availableAt
               ? new Date(card.availableAt).toLocaleString()
               : t(`clozePolicy.reasons.${card.policyReason ?? 'unavailable'}`)}
+            <button
+              type="button"
+              className="app-button-secondary ml-2"
+              disabled={disabled}
+              onClick={() => practise(card.id)}
+            >
+              {t('clozePilot.practiseAnyway')}
+            </button>
           </li>
         ))}
       </ul>
@@ -94,7 +105,7 @@ const ClozePilotWaiting = ({
 
 const ClozePilotReview = ({ targetId }: { targetId: string }) => {
   const { t } = useTranslation('study');
-  const { view, busy, error, retry, practice, act, refresh } = useClozePilot(targetId);
+  const { view, busy, error, retry, practice, act, refresh, practise } = useClozePilot(targetId);
   const disabled = busy || Boolean(retry);
   return (
     <div className="space-y-4" aria-busy={busy}>
@@ -126,7 +137,12 @@ const ClozePilotReview = ({ targetId }: { targetId: string }) => {
         (view.attempt ? (
           <ClozePilotCard attempt={view.attempt} disabled={disabled} act={act} />
         ) : (
-          <ClozePilotWaiting target={view.target} disabled={disabled} refresh={refresh} />
+          <ClozePilotWaiting
+            target={view.target}
+            disabled={disabled}
+            refresh={refresh}
+            practise={practise}
+          />
         ))}
     </div>
   );

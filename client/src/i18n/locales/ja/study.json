@@ -918,7 +918,9 @@
     "unavailable": "停止中・非表示・使える例文なし",
     "start": "項目{{number}}を始める",
     "bury": "明日まで非表示",
-    "reload": "項目を読み直す"
+    "reload": "項目を読み直す",
+    "practiseAnyway": "今すぐ練習",
+    "practiceMode": "練習モードです。復習スケジュールは変わりません。"
   },
   "clozeContexts": {
     "manage": "例文を管理",
@@ -1005,7 +1007,8 @@
       "production_first": "産出で正解するまで待機中",
       "meaning_paused": "産出が有効なため意味認識の復習は休止中",
       "meaning_retired": "意味認識の復習は産出に置き換わりました",
-      "audio_retired": "聞き取りの条件を満たしたため復習を置き換えました"
+      "audio_retired": "聞き取りの条件を満たしたため復習を置き換えました",
+      "duplicate_production_retired": "共通の産出カードで練習します"
     }
   }
 }
