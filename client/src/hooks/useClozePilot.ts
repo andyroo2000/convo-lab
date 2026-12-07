@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ulid } from 'ulid';
 import { beginClozeActivity } from '../lib/clozeActivityApi';
+import useClozePlayback from './useClozePlayback';
 import useClozePilotRequest from './useClozePilotRequest';
 import {
   actOnClozePilot,
@@ -43,12 +44,67 @@ function useClozeBegin(targetId: string, options: ClozeReviewOptions) {
   );
 }
 
+function recordPlayback(
+  playback: ReturnType<typeof useClozePlayback>,
+  review: { targetId: string; attemptId: string | undefined; unavailable: boolean },
+  surface: 'prompt' | 'answer'
+) {
+  if (!review.attemptId || review.unavailable)
+    throw new Error('Wait for the current review action before playing audio.');
+  playback.enqueue(review.targetId, review.attemptId, surface);
+  // Playback keeps the user gesture; failures remain durable for the next action's retry.
+  playback.flush().catch(() => {});
+}
+
+async function continueReview(
+  view: ClozePilotResponse,
+  complete: ClozeReviewOptions['onComplete']
+) {
+  await complete?.(view, 'skip');
+  return view;
+}
+
+function useClozeAction(
+  targetId: string,
+  request: ReturnType<typeof useClozePilotRequest>,
+  flow: {
+    begin: () => Promise<ClozePilotResponse>;
+    flush: () => Promise<void>;
+    completed: React.MutableRefObject<ClozeReviewOptions['onComplete']>;
+    setPractice: (practice: boolean) => void;
+  }
+) {
+  const { view, retry, run } = request;
+  const { begin, flush, completed, setPractice } = flow;
+  return useCallback(
+    async (action: ClozePilotAction) => {
+      const attempt = view?.attempt;
+      if (!attempt || retry) return;
+      await run(async (isCurrent) => {
+        await flush();
+        if (!isCurrent()) throw new Error('The study session changed.');
+        const response = await actOnClozePilot(targetId, attempt.id, action);
+        if (!isCurrent()) return response;
+        setPractice(response.attempt?.status === 'practice');
+        return finishAction(response, action, { complete: completed.current, begin });
+      });
+    },
+    [view, retry, run, targetId, begin, flush, completed, setPractice]
+  );
+}
+
 export default function useClozePilot(targetId: string, options: ClozeReviewOptions = {}) {
   const completed = useRef(options.onComplete);
   completed.current = options.onComplete;
-  const begin = useClozeBegin(targetId, options);
+  const rawBegin = useClozeBegin(targetId, options);
+  const { flush, enqueue } = useClozePlayback();
+  const begin = useCallback(async () => {
+    await flush();
+    return rawBegin();
+  }, [flush, rawBegin]);
   const [practice, setPractice] = useState(false);
-  const { view, busy, error, retry, run, reset } = useClozePilotRequest();
+  const request = useClozePilotRequest();
+  const { view, busy, error, retry, run, reset } = request;
 
   useEffect(() => {
     reset();
@@ -57,19 +113,7 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
     return reset;
   }, [begin, run, reset]);
 
-  const act = useCallback(
-    async (action: ClozePilotAction) => {
-      const attempt = view?.attempt;
-      if (!attempt || retry) return;
-      await run(async (isCurrent) => {
-        const response = await actOnClozePilot(targetId, attempt.id, action);
-        if (!isCurrent()) return response;
-        setPractice(response.attempt?.status === 'practice');
-        return finishAction(response, action, { complete: completed.current, begin });
-      });
-    },
-    [view, retry, run, targetId, begin]
-  );
+  const act = useClozeAction(targetId, request, { begin, flush, completed, setPractice });
 
   const practise = (practiceCardId: string) => {
     const id = ulid().toLowerCase();
@@ -80,13 +124,14 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
   };
 
   return {
+    beforePlayback: (surface: 'prompt' | 'answer') =>
+      recordPlayback(
+        { flush, enqueue },
+        { targetId, attemptId: view?.attempt?.id, unavailable: Boolean(busy || retry) },
+        surface
+      ),
     practise,
-    continueQueue: () =>
-      view &&
-      run(async () => {
-        await completed.current?.(view, 'skip');
-        return view;
-      }),
+    continueQueue: () => view && run(() => continueReview(view, completed.current)),
     view,
     busy,
     error,

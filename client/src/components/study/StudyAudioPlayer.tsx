@@ -12,6 +12,7 @@ import { Volume2 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { StudyReplayHost, StudyReplayMount } from './studyReplayContext';
+import StudyAudioExposureContext from './studyAudioExposureContext';
 
 import useWarmAudioCache from '../../hooks/useWarmAudioCache';
 import { getAudioPreloadMode } from '../../lib/audioCache';
@@ -56,6 +57,7 @@ const StudyAudioPlayer = forwardRef<AudioPlayerHandle, StudyAudioPlayerProps>(
   ) => {
     const { t } = useTranslation('study');
     const replayHost = useContext(StudyReplayHost);
+    const beforePlayback = useContext(StudyAudioExposureContext);
     const inSession = useContext(StudyReplayMount) !== null;
     const listeningPrompt = promptKind === 'listening';
     const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -109,6 +111,7 @@ const StudyAudioPlayer = forwardRef<AudioPlayerHandle, StudyAudioPlayerProps>(
         }
         // Autoplay and manual replay intentionally share the same error surface because
         // browsers like iOS Safari may reject play() until media is user-gesture eligible.
+        beforePlayback?.(promptKind ? 'prompt' : 'answer');
         await audio.play();
         if (playAttemptRef.current !== playAttempt) return false;
         return true;
@@ -125,7 +128,7 @@ const StudyAudioPlayer = forwardRef<AudioPlayerHandle, StudyAudioPlayerProps>(
         setErrorMessage(t('preview.audioFailed'));
         return false;
       }
-    }, [label, setPlayingState, t]);
+    }, [beforePlayback, promptKind, label, setPlayingState, t]);
 
     useImperativeHandle(
       ref,
@@ -197,9 +200,12 @@ const StudyAudioPlayer = forwardRef<AudioPlayerHandle, StudyAudioPlayerProps>(
     };
 
     const showControls = renderMode !== 'hidden' && !(inSession && promptKind === 'other');
-    const showButton = showControls && (!showTimeline || timelineMode === 'desktop');
+    const timeline = showTimeline && !beforePlayback;
+    const showButton = showControls && (!timeline || timelineMode === 'desktop');
     const buttonClasses =
-      timelineMode === 'desktop' ? 'flex justify-center md:hidden' : 'flex justify-center';
+      timeline && timelineMode === 'desktop'
+        ? 'flex justify-center md:hidden'
+        : 'flex justify-center';
     const timelineClasses =
       timelineMode === 'desktop'
         ? 'mx-auto hidden w-full max-w-xl md:block'
@@ -265,10 +271,10 @@ const StudyAudioPlayer = forwardRef<AudioPlayerHandle, StudyAudioPlayerProps>(
           key={url}
           ref={audioRef}
           preload={audioPreload}
-          controls={showControls && showTimeline}
+          controls={showControls && timeline}
           aria-label={label}
           data-testid={testId ? `${testId}-element` : undefined}
-          className={showControls && showTimeline ? timelineClasses : 'sr-only'}
+          className={showControls && timeline ? timelineClasses : 'sr-only'}
         >
           <source
             src={url}
