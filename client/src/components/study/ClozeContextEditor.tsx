@@ -8,7 +8,7 @@ import type {
   ClozeContextAction,
   ClozeContextContent,
 } from '../../lib/clozeContextApi';
-import ClozeContextForm from './ClozeContextForm';
+import ClozeContextDraftEditor from './ClozeContextDraftEditor';
 import ClozeContextCardPicker from './ClozeContextCardPicker';
 import ClozeContextPreview from './ClozeContextPreview';
 
@@ -89,6 +89,13 @@ const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
     });
     if (context) choose(context);
   };
+  const reloadSelected = async () => {
+    const result = await reload();
+    const current = result?.contexts.find((context) => context.id === selected.id);
+    if (!current) return false;
+    choose(current);
+    return true;
+  };
 
   return (
     <section className="space-y-5">
@@ -99,11 +106,7 @@ const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
             type="button"
             className="app-button-secondary"
             disabled={busy || dirty}
-            onClick={async () => {
-              const result = await reload();
-              const current = result?.contexts.find((context) => context.id === selected.id);
-              if (current) choose(current);
-            }}
+            onClick={reloadSelected}
           >
             {t('clozeContexts.reload')}
           </button>
@@ -140,13 +143,15 @@ const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
               {t('clozeContexts.add')}
             </button>
           </div>
-          <ClozeContextForm
-            key={`${selected.id}:${selected.editorVersion}`}
+          <ClozeContextDraftEditor
+            key={selected.id}
             context={selected}
             busy={busy}
             onSave={save}
             onPreview={showPreview}
             onDirty={setDirty}
+            dirty={dirty}
+            onReload={reloadSelected}
           />
           <div className="flex flex-wrap gap-2">
             <button

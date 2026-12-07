@@ -14,6 +14,7 @@ vi.mock('../../../lib/clozeContextApi', () => ({
   getClozeContexts: vi.fn(),
 }));
 vi.mock('../ClozeContextCardPicker', () => ({ default: () => <div>Source picker</div> }));
+vi.mock('../../common/VoiceSelect', () => ({ default: () => <div>Voice selector</div> }));
 vi.mock('../StudyAudioPlayer', () => ({
   default: () => <button type="button">Sentence audio</button>,
 }));
