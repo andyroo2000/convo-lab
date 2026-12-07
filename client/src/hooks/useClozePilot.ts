@@ -64,26 +64,19 @@ async function continueReview(
   return view;
 }
 
-export default function useClozePilot(targetId: string, options: ClozeReviewOptions = {}) {
-  const completed = useRef(options.onComplete);
-  completed.current = options.onComplete;
-  const rawBegin = useClozeBegin(targetId, options);
-  const { flush, enqueue } = useClozePlayback();
-  const begin = useCallback(async () => {
-    await flush();
-    return rawBegin();
-  }, [flush, rawBegin]);
-  const [practice, setPractice] = useState(false);
-  const { view, busy, error, retry, run, reset } = useClozePilotRequest();
-
-  useEffect(() => {
-    reset();
-    setPractice(false);
-    run(begin);
-    return reset;
-  }, [begin, run, reset]);
-
-  const act = useCallback(
+function useClozeAction(
+  targetId: string,
+  request: ReturnType<typeof useClozePilotRequest>,
+  flow: {
+    begin: () => Promise<ClozePilotResponse>;
+    flush: () => Promise<void>;
+    completed: React.MutableRefObject<ClozeReviewOptions['onComplete']>;
+    setPractice: (practice: boolean) => void;
+  }
+) {
+  const { view, retry, run } = request;
+  const { begin, flush, completed, setPractice } = flow;
+  return useCallback(
     async (action: ClozePilotAction) => {
       const attempt = view?.attempt;
       if (!attempt || retry) return;
@@ -96,8 +89,31 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
         return finishAction(response, action, { complete: completed.current, begin });
       });
     },
-    [view, retry, run, targetId, begin, flush]
+    [view, retry, run, targetId, begin, flush, completed, setPractice]
   );
+}
+
+export default function useClozePilot(targetId: string, options: ClozeReviewOptions = {}) {
+  const completed = useRef(options.onComplete);
+  completed.current = options.onComplete;
+  const rawBegin = useClozeBegin(targetId, options);
+  const { flush, enqueue } = useClozePlayback();
+  const begin = useCallback(async () => {
+    await flush();
+    return rawBegin();
+  }, [flush, rawBegin]);
+  const [practice, setPractice] = useState(false);
+  const request = useClozePilotRequest();
+  const { view, busy, error, retry, run, reset } = request;
+
+  useEffect(() => {
+    reset();
+    setPractice(false);
+    run(begin);
+    return reset;
+  }, [begin, run, reset]);
+
+  const act = useClozeAction(targetId, request, { begin, flush, completed, setPractice });
 
   const practise = (practiceCardId: string) => {
     const id = ulid().toLowerCase();
