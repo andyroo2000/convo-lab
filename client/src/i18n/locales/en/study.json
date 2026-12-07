@@ -980,6 +980,20 @@
     "unsaved": "Discard unsaved changes to this example?",
     "removeConfirm": "Remove this example from rotation? Its review history will be kept.",
     "noAudio": "This card has no recording to copy.",
-    "discard": "Discard unsaved changes"
+    "discard": "Discard unsaved changes",
+    "pronunciation": "Full-sentence pronunciation override (optional)",
+    "generateReading": "Generate furigana and meaning",
+    "generateSpeech": "Generate sentence audio",
+    "generation": {
+      "queued": "Waiting to generate…",
+      "processing": "Generating… You can keep editing; outdated results will be discarded.",
+      "ready": "Generated draft is ready to load. Publication is still your choice.",
+      "stale": "The example changed. This result was discarded.",
+      "failed": "Generation failed. Dismiss this request to try again.",
+      "load": "Load generated draft",
+      "retry": "Retry the same request",
+      "dismiss": "Dismiss generation request",
+      "unsaved": "Save or discard your unsaved edits before loading generated content."
+    }
   }
 }

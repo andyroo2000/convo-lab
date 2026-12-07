@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ClozeContext, ClozeContextContent } from '../../lib/clozeContextApi';
 import { changeClozeSentence, clozeParts, clozeSelection } from './clozeContextSelection';
+import type { ClozeGenerationKind } from '../../lib/clozeGenerationApi';
+import ClozeContextSpeechSettings from './ClozeContextSpeechSettings';
 
 interface Props {
   context: ClozeContext;
@@ -9,9 +11,19 @@ interface Props {
   onSave: (content: ClozeContextContent) => void;
   onPreview: (content: ClozeContextContent) => void;
   onDirty: (dirty: boolean) => void;
+  onGenerate: (content: ClozeContextContent, kind: ClozeGenerationKind) => void;
+  generationBusy: boolean;
 }
 
-const ClozeContextForm = ({ context, busy, onSave, onPreview, onDirty }: Props) => {
+const ClozeContextForm = ({
+  context,
+  busy,
+  onSave,
+  onPreview,
+  onDirty,
+  onGenerate,
+  generationBusy,
+}: Props) => {
   const { t } = useTranslation('study');
   const [content, setContent] = useState<ClozeContextContent>(
     context.draft ?? context.published ?? { sentence: '' }
@@ -87,6 +99,12 @@ const ClozeContextForm = ({ context, busy, onSave, onPreview, onDirty }: Props) 
             }
           />
         </label>
+        <ClozeContextSpeechSettings
+          content={content}
+          onChange={setContent}
+          generationBusy={generationBusy}
+          onGenerate={onGenerate}
+        />
         <p className="text-sm">
           {t(content.audio_asset_id ? 'clozeContexts.audioReady' : 'clozeContexts.audioNeeded')}
         </p>
