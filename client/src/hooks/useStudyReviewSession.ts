@@ -14,6 +14,11 @@ const useStudyReviewSession = () => {
   return {
     ...buildStudyReviewSessionResult(core, interactions, actions, lifecycle),
     completeRotatingReview,
+    rotatingLessonPhase: core.state.sessionKind === 'lessons' ? ('quiz' as const) : undefined,
+    lessonScope: {
+      pileId: core.state.activePileIdRef.current ?? undefined,
+      cohortId: core.state.activeLessonCohortIdRef.current ?? undefined,
+    },
   };
 };
 

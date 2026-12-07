@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import useClozePilot, { type ClozeReviewOptions } from '../../hooks/useClozePilot';
 import useClozePilotShortcuts from '../../hooks/useClozePilotShortcuts';
@@ -20,8 +21,16 @@ const ClozePilotCard = ({
   act: PilotSession['act'];
 }) => {
   const { t } = useTranslation('study');
-  const revealed = attempt.status === 'revealed';
-  useClozePilotShortcuts({ enabled: !disabled, revealed, act });
+  const [quizRevealed, setQuizRevealed] = useState(false);
+  const revealed = attempt.status === 'revealed' && (!attempt.initialLearning || quizRevealed);
+  const answer = (action: Parameters<PilotSession['act']>[0]) => {
+    if (action === 'reveal') {
+      setQuizRevealed(true);
+      if (attempt.status === 'revealed') return Promise.resolve();
+    }
+    return act(action);
+  };
+  useClozePilotShortcuts({ enabled: !disabled, revealed, act: answer });
   return (
     <>
       {attempt.practice && <p role="status">{t('clozePilot.practiceMode')}</p>}
@@ -49,7 +58,7 @@ const ClozePilotCard = ({
           type="button"
           className="app-button-primary"
           disabled={disabled}
-          onClick={() => act('reveal')}
+          onClick={() => answer('reveal')}
         >
           {t('focus.reveal')}
         </button>
@@ -169,7 +178,12 @@ const ClozePilotReview = ({ targetId, ...options }: { targetId: string } & Cloze
       {view &&
         (view.attempt ? (
           <StudyAudioExposureContext.Provider value={session.beforePlayback}>
-            <ClozePilotCard attempt={view.attempt} disabled={disabled} act={act} />
+            <ClozePilotCard
+              key={view.attempt.id}
+              attempt={view.attempt}
+              disabled={disabled}
+              act={act}
+            />
           </StudyAudioExposureContext.Provider>
         ) : (
           <ClozePilotWaiting

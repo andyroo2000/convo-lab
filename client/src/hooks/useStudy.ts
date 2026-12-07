@@ -193,6 +193,7 @@ export async function startStudyLesson(pileId?: string): Promise<StudySessionRes
   const timeZone = getDeviceStudyTimeZone();
   return apiRequest<StudySessionResponse>('/lessons/start', {
     method: 'POST',
+    headers: rotatingReviewHeaders,
     body: JSON.stringify({ timeZone, pileId }),
   });
 }
@@ -205,6 +206,7 @@ export async function startStudyIntroductionCohortLesson(
     `/introduction-cohorts/${encodeURIComponent(cohortId)}/lessons/start`,
     {
       method: 'POST',
+      headers: rotatingReviewHeaders,
       body: JSON.stringify({ timeZone }),
     }
   );

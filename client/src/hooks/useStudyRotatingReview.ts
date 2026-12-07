@@ -50,6 +50,20 @@ const loadCompletion = async (core: StudyReviewSessionCore, response: ClozePilot
   return { session, cardAfter: detail?.cards.find((item) => item.id === card.id) ?? null };
 };
 
+const finishQueuePhase = (
+  core: StudyReviewSessionCore,
+  empty: boolean,
+  response: ClozePilotResponse
+) => {
+  const { autoRefreshEmptySessionRef } = core.state;
+  if (core.state.sessionKind === 'lessons') {
+    autoRefreshEmptySessionRef.current = false;
+    if (empty) core.state.setLessonPhase('complete');
+    return;
+  }
+  autoRefreshEmptySessionRef.current = empty && response.attempt?.status === 'graded';
+};
+
 const applyCompletionQueue = (
   core: StudyReviewSessionCore,
   input: {
@@ -60,13 +74,13 @@ const applyCompletionQueue = (
   const { session, response } = input;
   const card = core.currentCard!;
   core.syncOverview(session.overview);
-  const remaining = session.cards.filter((item) => item.clozeTargetId !== card.clozeTargetId);
+  const lessons = core.state.sessionKind === 'lessons';
+  const queue = lessons ? core.cards : session.cards;
+  const remaining = queue.filter((item) => item.clozeTargetId !== card.clozeTargetId);
   core.state.setSession({ ...session, cards: remaining });
   core.state.setCurrentIndex(0);
   core.state.setRevealed(false);
-  const { autoRefreshEmptySessionRef } = core.state;
-  autoRefreshEmptySessionRef.current =
-    remaining.length === 0 && response.attempt?.status === 'graded';
+  finishQueuePhase(core, remaining.length === 0, response);
   if (core.practiceMode) {
     core.state.setPracticeCards((cards) => cards?.filter((item) => item.id !== card.id) ?? null);
   }

@@ -11,7 +11,9 @@ describe('pile API', () => {
       .mockResolvedValueOnce({ piles: [{ id: 'one' }], next_cursor: 100 })
       .mockResolvedValueOnce({ piles: [{ id: 'two' }], next_cursor: null });
     expect((await getStudyPiles()).piles.map((pile) => pile.id)).toEqual(['one', 'two']);
-    expect(requestJson).toHaveBeenLastCalledWith('/api/study/piles?limit=100&cursor=100');
+    expect(requestJson).toHaveBeenLastCalledWith('/api/study/piles?limit=100&cursor=100', {
+      headers: { 'X-ConvoLab-Review-Capabilities': 'rotating_cloze_online_v1' },
+    });
   });
   it('rejects a nonadvancing cursor instead of looping', async () => {
     vi.mocked(requestJson).mockResolvedValue({ piles: [], next_cursor: 0 });

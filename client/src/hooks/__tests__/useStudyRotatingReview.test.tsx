@@ -8,6 +8,7 @@ import {
   createWrapper,
   createDeferred,
   startStudySessionMock,
+  startStudyLessonMock,
   prepareStudyAnswerAudioMock,
   reviewMutateAsyncMock,
   undoStudyReviewMock,
@@ -56,6 +57,41 @@ beforeEach(() => {
   });
 });
 describe('rotating reviews in the shared session', () => {
+  it('keeps the lesson batch instead of replacing it with due reviews', async () => {
+    startStudyLessonMock.mockResolvedValue({
+      overview: baseOverview,
+      cards: [rotating, baseCardTwo],
+    });
+    const { result } = renderHook(useStudyReviewSession, { wrapper: createWrapper() });
+    await act(async () => {
+      await result.current.enterFocusMode('lessons', { pileId: 'quartet' });
+    });
+    act(() => result.current.beginLessonQuiz());
+    startStudySessionMock.mockResolvedValue({ ...nextSession, cards: [] });
+    await act(async () => {
+      await result.current.completeRotatingReview(completed(), 'again');
+    });
+    expect(result.current.cards.map((card) => card.id)).toEqual([baseCardTwo.id]);
+    expect(result.current.lessonPhase).toBe('quiz');
+    expect(result.current.lessonScope).toEqual({ pileId: 'quartet', cohortId: undefined });
+    expect(result.current.sessionWrapUp.reviewsCompleted).toBe(1);
+  });
+
+  it('finishes the lesson batch after its last rotating family without adding review cards', async () => {
+    startStudyLessonMock.mockResolvedValue({ overview: baseOverview, cards: [rotating] });
+    const { result } = renderHook(useStudyReviewSession, { wrapper: createWrapper() });
+    await act(async () => {
+      await result.current.enterFocusMode('lessons');
+    });
+    act(() => result.current.beginLessonQuiz());
+    startStudySessionMock.mockResolvedValue(nextSession);
+    await act(async () => {
+      await result.current.completeRotatingReview(completed(), 'good');
+    });
+    expect(result.current.cards).toEqual([]);
+    expect(result.current.lessonPhase).toBe('complete');
+  });
+
   it('uses the canonical queue and records an undoable grade once', async () => {
     const { result } = await start();
     const complete = result.current.completeRotatingReview;

@@ -1,5 +1,6 @@
 import { requestJson } from './apiClient';
 import { studyApiPath } from './studyApi';
+import { rotatingReviewHeaders } from './rotatingStudyCard';
 
 export interface StudyPileCounts {
   new_count: number;
@@ -35,7 +36,8 @@ export async function getStudyPiles(): Promise<StudyPileCatalog> {
     // Each cursor depends on the preceding page.
     // eslint-disable-next-line no-await-in-loop
     const page = await requestJson<StudyPilePage>(
-      studyApiPath(`/piles?limit=100&cursor=${cursor}`)
+      studyApiPath(`/piles?limit=100&cursor=${cursor}`),
+      { headers: rotatingReviewHeaders }
     );
     piles.push(...page.piles);
     if (page.next_cursor === null) return { ...page, piles };
