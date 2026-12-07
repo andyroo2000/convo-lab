@@ -1,6 +1,6 @@
 # Rotating cloze online pilot
 
-Route: `/app/study/cloze-pilot` (existing study authentication and feature boundary). This is an internal, opt-in web surface with server-backed attempts. Configure fresh test cards using the companion Learning OS `study:cloze-pilot` command and `CLOZE_PILOT_ENABLED` flag; see `learning-os/docs/rotating-cloze-pilot.md` for the definition and operational limits.
+Route: `/app/study/cloze-pilot` (existing study authentication and feature boundary). This is an internal, opt-in web surface with server-backed attempts. Configure fresh test cards using the companion Learning OS `study:cloze-pilot` command (no feature flag); see `learning-os/docs/rotating-cloze-pilot.md` for the definition and operational limits.
 
 The same StudyCardFace renders frozen context text, masked furigana and answer audio. Space reveals; 1–4 grades. The existing overflow menu has an optional context-report action and can omit actions unsupported by the pilot. Reporting skips grading and disables only that context. The pilot uses Bury until tomorrow, explicitly distinguished from the ordinary session-only Bury action.
 
