@@ -1,7 +1,12 @@
 import { requestJson } from './apiClient';
 import type { ClozePilotTarget } from './clozePilotApi';
 
-export type ClozeCardRole = 'audio' | 'meaning' | 'reading' | 'comprehension';
+export type ClozeCardRole =
+  | 'audio'
+  | 'meaning'
+  | 'reading'
+  | 'comprehension'
+  | 'duplicate_production';
 export interface ClozePolicy {
   path: 'production_first' | 'recognition_first' | 'keep_both';
   unlockAfter: 'successful_retrieval' | 'guru' | 'master';
@@ -12,6 +17,7 @@ export interface ClozePolicy {
   separationHours: number;
   enabled: boolean;
   roles: Record<string, ClozeCardRole>;
+  keepCardIds?: string[];
 }
 export const defaultClozePolicy: ClozePolicy = {
   path: 'production_first',
@@ -23,6 +29,7 @@ export const defaultClozePolicy: ClozePolicy = {
   separationHours: 24,
   enabled: true,
   roles: {},
+  keepCardIds: [],
 };
 export const saveClozePolicy = (targetId: string, expectedVersion: number, settings: ClozePolicy) =>
   requestJson<{ target: ClozePilotTarget }>(

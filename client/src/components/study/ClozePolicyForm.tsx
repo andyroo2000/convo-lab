@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defaultClozePolicy, type ClozePolicy } from '../../lib/clozePolicyApi';
+import type { ClozePilotTarget } from '../../lib/clozePilotApi';
+import ClozePolicySiblings from './ClozePolicySiblings';
 
 const toggleKeys = [
   'enabled',
@@ -12,10 +14,12 @@ const toggleKeys = [
 
 const ClozePolicyForm = ({
   policy,
+  target,
   busy,
   onSave,
 }: {
   policy?: ClozePolicy;
+  target: ClozePilotTarget;
   busy: boolean;
   onSave: (policy: ClozePolicy) => Promise<void>;
 }) => {
@@ -92,6 +96,7 @@ const ClozePolicyForm = ({
           </label>
         ))}
         <p className="text-sm text-slate-500">{t('clozePolicy.explanation')}</p>
+        <ClozePolicySiblings target={target} policy={draft} onChange={setDraft} />
         <button className="app-button-primary" type="submit">
           {t('clozePolicy.save')}
         </button>
