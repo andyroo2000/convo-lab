@@ -38,11 +38,14 @@ const SelectedSource = ({ selected, busy, onCopy }: Props & { selected: StudyCar
         />{' '}
         {t('clozeContexts.audioMatches')}
       </label>
+      {!Number.isInteger(selected.revision) && (
+        <p role="alert">{t('clozeContexts.retirement.missingRevision')}</p>
+      )}
       <p className="text-sm text-gray-600">{t('clozeContexts.keepSource')}</p>
       <button
         className="app-button-primary"
         type="button"
-        disabled={busy || !sameSense}
+        disabled={busy || !sameSense || !Number.isInteger(selected.revision)}
         onClick={() => onCopy(selected, audioMatches)}
       >
         {t('clozeContexts.copy')}

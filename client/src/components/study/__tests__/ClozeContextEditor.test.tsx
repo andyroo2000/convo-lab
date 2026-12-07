@@ -1,3 +1,4 @@
+import type { StudyCardSummary } from '@languageflow/shared/src/types';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +17,18 @@ vi.mock('../../../lib/clozeContextApi', () => ({
   changeClozeContext: vi.fn(),
   getClozeContexts: vi.fn(),
 }));
-vi.mock('../ClozeContextCardPicker', () => ({ default: () => <div>Source picker</div> }));
+vi.mock('../ClozeContextCardPicker', () => ({
+  default: ({ onCopy }: { onCopy: (card: StudyCardSummary, audio: boolean) => void }) => (
+    <button
+      type="button"
+      onClick={() =>
+        onCopy({ id: 'legacy-id', syncId: 'canonical-id', revision: 8 } as StudyCardSummary, true)
+      }
+    >
+      Copy source fixture
+    </button>
+  ),
+}));
 vi.mock('../../common/VoiceSelect', () => ({ default: () => <div>Voice selector</div> }));
 vi.mock('../StudyAudioPlayer', () => ({
   default: () => <button type="button">Sentence audio</button>,
@@ -62,6 +74,21 @@ beforeEach(() => {
 });
 
 describe('Context authoring', () => {
+  it('copies a source by canonical sync identity and its actual revision', async () => {
+    render(<ClozeContextEditor targetId="target-1" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Use an existing card' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Copy source fixture' }));
+    expect(changeClozeContext).toHaveBeenLastCalledWith(
+      'target-1',
+      expect.any(String),
+      expect.objectContaining({
+        action: 'copy',
+        sourceCardId: 'canonical-id',
+        sourceRevision: 8,
+      })
+    );
+  });
+
   it('records a target preview before showing the word and reuses its identity on retry', async () => {
     vi.mocked(beginClozeActivity).mockRejectedValueOnce(new Error('Exposure not saved'));
     render(<ClozeContextEditor targetId="target-1" />);

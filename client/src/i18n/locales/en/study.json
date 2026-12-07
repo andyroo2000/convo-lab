@@ -996,6 +996,14 @@
       "retry": "Retry the same request",
       "dismiss": "Dismiss generation request",
       "unsaved": "Save or discard your unsaved edits before loading generated content."
+    },
+    "retirement": {
+      "preview": "Review source retirement…",
+      "title": "Retire the duplicate cloze",
+      "preserve": "Publish this example and stop separate reviews of this source. Its history, memory state and manual settings are preserved. You can restore its practice in learning settings.",
+      "confirm": "This source tests the same word and meaning, and I want to retire its separate production schedule.",
+      "publish": "Publish and retire source",
+      "missingRevision": "Refresh this source card before copying it; its revision is unknown."
     }
   },
   "clozePolicy": {

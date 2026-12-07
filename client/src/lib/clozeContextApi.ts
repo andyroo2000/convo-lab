@@ -52,6 +52,9 @@ export interface ClozeContextChange {
   sameSenseConfirmed?: boolean;
   audioMatchesConfirmed?: boolean;
   previewId?: string;
+  retireSource?: boolean;
+  retireSameSenseConfirmed?: boolean;
+  expectedPolicyVersion?: number;
 }
 
 const base = (targetId: string) =>
