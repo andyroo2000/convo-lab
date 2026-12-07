@@ -131,7 +131,8 @@
     "unsuspend": "Unsuspend",
     "forget": "Forget",
     "setDue": "Set due",
-    "openBrowse": "Open in Browse"
+    "openBrowse": "Open in Browse",
+    "reportContext": "Problem with this example"
   },
   "reviewHeader": {
     "completed": "{{completed}} of {{total}} complete",
@@ -927,5 +928,20 @@
     "creationSource": "Source and priority for new cards",
     "unavailableSource": "Current source (unavailable)",
     "unavailableChapter": "Current chapter (unavailable)"
+  },
+  "clozePilot": {
+    "title": "Rotating cloze pilot",
+    "description": "Online reviews with short rotating examples. Retrieve only the missing word; Space reveals, and 1–4 grades.",
+    "back": "Back to study",
+    "retry": "Retry the same action",
+    "waiting": "No card is ready in this target.",
+    "separation": "Related cards wait at least 24 hours and until the next local day after exposure. Original due dates are preserved.",
+    "check": "Check again",
+    "production": "Production",
+    "recognition": "Recognition",
+    "unavailable": "Unavailable: suspended, buried, or no usable examples",
+    "start": "Start target {{number}}",
+    "bury": "Bury until tomorrow",
+    "reload": "Reload target"
   }
 }

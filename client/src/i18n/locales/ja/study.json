@@ -131,7 +131,8 @@
     "unsuspend": "再開",
     "forget": "忘却",
     "setDue": "期限を設定",
-    "openBrowse": "ブラウズで開く"
+    "openBrowse": "ブラウズで開く",
+    "reportContext": "この例文の問題を報告"
   },
   "reviewHeader": {
     "completed": "{{total}}枚中{{completed}}枚完了",
@@ -903,5 +904,20 @@
     "creationSource": "新しいカードの出典と優先度",
     "unavailableSource": "現在の出典（取得できません）",
     "unavailableChapter": "現在の章（取得できません）"
+  },
+  "clozePilot": {
+    "title": "穴埋めの試験機能",
+    "description": "オンラインで短い例文を切り替えて練習します。空欄の言葉だけを思い出してください。Spaceで答え、1〜4で評価します。",
+    "back": "学習に戻る",
+    "retry": "同じ操作を再試行",
+    "waiting": "今できるカードはありません。",
+    "separation": "関連カードは24時間以上、かつ翌日まで待ちます。元の復習日は変わりません。",
+    "check": "もう一度確認",
+    "production": "アウトプット",
+    "recognition": "理解",
+    "unavailable": "停止中・非表示・使える例文なし",
+    "start": "項目{{number}}を始める",
+    "bury": "明日まで非表示",
+    "reload": "項目を読み直す"
   }
 }

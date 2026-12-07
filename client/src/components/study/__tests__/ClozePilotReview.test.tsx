@@ -1,0 +1,110 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import ClozePilotReview from '../ClozePilotReview';
+import {
+  actOnClozePilot,
+  beginClozePilot,
+  type ClozePilotResponse,
+} from '../../../lib/clozePilotApi';
+import { baseCard, mockStudyCardMedia } from './studyCardPreviewFixtures';
+
+vi.mock('../../../lib/clozePilotApi', () => ({
+  beginClozePilot: vi.fn(),
+  actOnClozePilot: vi.fn(),
+}));
+
+const response = (status: 'started' | 'revealed' = 'started'): ClozePilotResponse => ({
+  target: { id: 'target-1', sense: 'postpone', timeZone: 'America/New_York', cards: [] },
+  attempt: {
+    id: 'attempt-1',
+    contextId: 'context-1',
+    status,
+    card: {
+      ...baseCard,
+      cardType: 'cloze',
+      prompt: { clozeText: '試合を{{c1::延期しました}}。' },
+      answer: {
+        restoredText: '試合を延期しました。',
+        restoredTextReading: '試合[しあい]を 延期[えんき]しました。',
+        meaning: 'postpone',
+      },
+    },
+  },
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mockStudyCardMedia();
+  vi.mocked(beginClozePilot).mockResolvedValue(response());
+  vi.mocked(actOnClozePilot).mockResolvedValue(response('revealed'));
+});
+
+describe('Rotating cloze review', () => {
+  it('hides the missing word and reports the context from the overflow before reveal', async () => {
+    render(<ClozePilotReview targetId="target-1" />);
+    await screen.findByRole('button', { name: 'More card options' });
+    expect(screen.queryByText('延期しました。')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More card options' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Problem with this example' }));
+    expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'report');
+    expect(actOnClozePilot).toHaveBeenCalledOnce();
+  });
+
+  it('reveals and grades with the keyboard, preserving the selected attempt', async () => {
+    render(<ClozePilotReview targetId="target-1" />);
+    await screen.findByRole('button', { name: 'More card options' });
+    fireEvent.keyDown(document.body, { code: 'Space', key: ' ' });
+    await screen.findByRole('button', { name: 'Good' });
+    fireEvent.keyDown(document.body, { key: '3' });
+    await waitFor(() =>
+      expect(actOnClozePilot).toHaveBeenLastCalledWith('target-1', 'attempt-1', 'good')
+    );
+  });
+
+  it('retries the identical action after an ambiguous network failure', async () => {
+    vi.mocked(actOnClozePilot)
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValue(response('revealed'));
+    render(<ClozePilotReview targetId="target-1" />);
+    await screen.findByRole('button', { name: 'More card options' });
+    fireEvent.keyDown(document.body, { code: 'Space', key: ' ' });
+    await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'More card options' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry the same action' }));
+    await screen.findByRole('button', { name: 'Good' });
+    expect(vi.mocked(actOnClozePilot).mock.calls).toEqual([
+      ['target-1', 'attempt-1', 'reveal'],
+      ['target-1', 'attempt-1', 'reveal'],
+    ]);
+  });
+
+  it('does not submit twice while reveal is pending', async () => {
+    let resolve: ((value: ClozePilotResponse) => void) | undefined;
+    vi.mocked(actOnClozePilot).mockReturnValue(
+      new Promise((done) => {
+        resolve = done;
+      })
+    );
+    render(<ClozePilotReview targetId="target-1" />);
+    await screen.findByRole('button', { name: 'More card options' });
+    fireEvent.keyDown(document.body, { code: 'Space', key: ' ' });
+    fireEvent.keyDown(document.body, { code: 'Space', key: ' ' });
+    expect(actOnClozePilot).toHaveBeenCalledOnce();
+    resolve?.(response('revealed'));
+    await screen.findByRole('button', { name: 'Good' });
+  });
+
+  it('shows delayed cards without treating them as completed', async () => {
+    const waiting = response();
+    waiting.attempt = null;
+    waiting.target.cards = [
+      { id: 'card-1', kind: 'recognition', dueAt: null, availableAt: '2026-12-07T15:00:00Z' },
+    ];
+    vi.mocked(beginClozePilot).mockResolvedValue(waiting);
+    render(<ClozePilotReview targetId="target-1" />);
+    await screen.findByText('No card is ready in this target.');
+    expect(screen.getByText(/Original due dates are preserved/)).toBeInTheDocument();
+    expect(actOnClozePilot).not.toHaveBeenCalled();
+  });
+});

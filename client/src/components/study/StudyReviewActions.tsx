@@ -7,19 +7,23 @@ import useStudyActionMenu from './useStudyActionMenu';
 interface StudyReviewActionsProps {
   card: StudyCardSummary;
   disabled?: boolean;
-  onEdit: () => void;
+  buryLabel?: string;
+  onEdit?: () => void;
   onBury: () => void;
-  onToggleSuspend: () => void;
-  onForget: () => void;
-  onToggleSetDue: () => void;
-  onOpenBrowse: () => void;
+  onReportContext?: () => void;
+  onToggleSuspend?: () => void;
+  onForget?: () => void;
+  onToggleSetDue?: () => void;
+  onOpenBrowse?: () => void;
 }
 
 const StudyReviewActions = ({
   card,
   disabled = false,
+  buryLabel,
   onEdit,
   onBury,
+  onReportContext,
   onToggleSuspend,
   onForget,
   onToggleSetDue,
@@ -36,15 +40,17 @@ const StudyReviewActions = ({
   return (
     <div className="min-w-0">
       <div data-testid="study-review-actions" className="study-session-actions">
-        <button
-          type="button"
-          onClick={onEdit}
-          disabled={disabled}
-          className="study-session-tool"
-          aria-label={t('reviewActions.edit')}
-        >
-          <Pencil size={20} aria-hidden="true" />
-        </button>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            disabled={disabled}
+            className="study-session-tool"
+            aria-label={t('reviewActions.edit')}
+          >
+            <Pencil size={20} aria-hidden="true" />
+          </button>
+        )}
         <div ref={menu.rootRef} className="study-session-menu" data-study-action-menu>
           <button
             type="button"
@@ -60,48 +66,33 @@ const StudyReviewActions = ({
           </button>
           {menu.open ? (
             <div id={menuId} className="study-session-menu-items">
-              <button
-                type="button"
-                onClick={() => runMenuAction(onBury)}
-                disabled={disabled}
-                className="app-button-secondary min-h-8 shrink-0 px-2.5 py-1 text-xs"
-              >
-                {t('reviewActions.bury')}
-              </button>
-              <button
-                type="button"
-                onClick={() => runMenuAction(onToggleSuspend)}
-                disabled={disabled}
-                className="app-button-secondary min-h-8 shrink-0 px-2.5 py-1 text-xs"
-              >
-                {card.state.queueState === 'suspended'
-                  ? t('reviewActions.unsuspend')
-                  : t('reviewActions.suspend')}
-              </button>
-              <button
-                type="button"
-                onClick={() => runMenuAction(onForget)}
-                disabled={disabled}
-                className="app-button-secondary min-h-8 shrink-0 px-2.5 py-1 text-xs"
-              >
-                {t('reviewActions.forget')}
-              </button>
-              <button
-                type="button"
-                onClick={() => runMenuAction(onToggleSetDue)}
-                disabled={disabled}
-                className="app-button-secondary min-h-8 shrink-0 px-2.5 py-1 text-xs"
-              >
-                {t('reviewActions.setDue')}
-              </button>
-              <button
-                type="button"
-                onClick={() => runMenuAction(onOpenBrowse)}
-                disabled={disabled}
-                className="app-button-secondary min-h-8 shrink-0 px-2.5 py-1 text-xs"
-              >
-                {t('reviewActions.openBrowse')}
-              </button>
+              {[
+                { action: onBury, label: buryLabel ?? t('reviewActions.bury') },
+                { action: onReportContext, label: t('reviewActions.reportContext') },
+                {
+                  action: onToggleSuspend,
+                  label:
+                    card.state.queueState === 'suspended'
+                      ? t('reviewActions.unsuspend')
+                      : t('reviewActions.suspend'),
+                },
+                { action: onForget, label: t('reviewActions.forget') },
+                { action: onToggleSetDue, label: t('reviewActions.setDue') },
+                { action: onOpenBrowse, label: t('reviewActions.openBrowse') },
+              ].map(
+                ({ action, label }) =>
+                  action && (
+                    <button
+                      type="button"
+                      key={label}
+                      onClick={() => runMenuAction(action)}
+                      disabled={disabled}
+                      className="app-button-secondary min-h-8 shrink-0 px-2.5 py-1 text-xs"
+                    >
+                      {label}
+                    </button>
+                  )
+              )}
             </div>
           ) : null}
         </div>
