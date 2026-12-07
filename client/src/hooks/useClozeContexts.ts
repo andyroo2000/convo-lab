@@ -1,4 +1,6 @@
+import { ulid } from 'ulid';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { beginClozeActivity } from '../lib/clozeActivityApi';
 import {
   changeClozeContext,
   getClozeContexts,
@@ -21,12 +23,17 @@ function useClozeContextLoader(targetId: string) {
   const [workspace, setWorkspace] = useState<ClozeContextWorkspace | null>(null);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
+  const previewIdentity = useRef<string | null>(null);
 
   const reload = useCallback(async () => {
     const { current } = generation;
     try {
       const result = await getClozeContexts(targetId);
+      if (current !== generation.current) return null;
+      previewIdentity.current ??= ulid().toLowerCase();
+      await beginClozeActivity(targetId, previewIdentity.current, { kind: 'preview' });
       if (current === generation.current) {
+        previewIdentity.current = null;
         setWorkspace(result);
         setError(null);
         return result;

@@ -43,11 +43,13 @@ const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
     const key = `${context.id}:${context.editorVersion}`;
     if (previewIdentity.current.key !== key)
       previewIdentity.current = { key, id: ulid().toLowerCase() };
-    return change(context.id, {
+    const result = await change(context.id, {
       action: 'preview',
       expectedVersion: context.editorVersion,
       previewId: previewIdentity.current.id,
     });
+    if (result) previewIdentity.current.key = '';
+    return result;
   };
   const selectContext = async (context: ClozeContext) => {
     if (context.revision === 0 && context.editorVersion === 0) {

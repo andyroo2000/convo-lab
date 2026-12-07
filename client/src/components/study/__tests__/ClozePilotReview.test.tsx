@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beginClozeActivity } from '../../../lib/clozeActivityApi';
 import ClozePilotReview from '../ClozePilotReview';
 import {
   actOnClozePilot,
@@ -8,6 +9,8 @@ import {
   type ClozePilotResponse,
 } from '../../../lib/clozePilotApi';
 import { baseCard, mockStudyCardMedia } from './studyCardPreviewFixtures';
+
+vi.mock('../../../lib/clozeActivityApi', () => ({ beginClozeActivity: vi.fn() }));
 
 vi.mock('../../../lib/clozePilotApi', () => ({
   beginClozePilot: vi.fn(),
@@ -111,6 +114,24 @@ describe('Rotating cloze review', () => {
       'Your review schedule did not change.'
     );
     expect(actOnClozePilot).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts labelled practice and retries the same activity identity', async () => {
+    const waiting = { ...response(), attempt: null };
+    waiting.target.cards = [{ id: 'card-1', kind: 'production', dueAt: null, availableAt: null }];
+    vi.mocked(beginClozePilot).mockResolvedValue(waiting);
+    vi.mocked(beginClozeActivity)
+      .mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValue({ ...response(), attempt: { ...response().attempt!, practice: true } });
+    render(<ClozePilotReview targetId="target-1" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Practise anyway' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry the same action' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Practice only');
+    const { calls } = vi.mocked(beginClozeActivity).mock;
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toEqual(calls[1]);
+    expect(calls[0][2]).toEqual({ kind: 'practice', cardId: 'card-1' });
+    expect(actOnClozePilot).not.toHaveBeenCalled();
   });
 
   it('shows delayed cards without treating them as completed', async () => {
