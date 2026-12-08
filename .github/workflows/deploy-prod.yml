@@ -322,6 +322,17 @@ jobs:
                 fi
               done
 
+              media_status="$(curl --silent --show-error \
+                --connect-timeout 5 --max-time 15 \
+                --output "$response_body" --write-out '%{http_code}' \
+                --header 'Accept: application/json' \
+                https://convo-lab.com/api/media-assets/00000000000000000000000000/content)"
+              if [ "$media_status" != 401 ]; then
+                echo "Canonical media route returned HTTP $media_status instead of 401."
+                cat "$response_body"
+                return 1
+              fi
+
               native_account_status="$(curl --silent --show-error \
                 --output "$response_body" \
                 --write-out '%{http_code}' \

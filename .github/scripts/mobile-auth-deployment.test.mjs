@@ -105,3 +105,26 @@ test('learning path reads and successor writes reach Learning OS instead of the 
   assert.ok(workflow.includes('https://convo-lab.com/api/cards/00000000000000000000000000/$path_suffix'));
   assert.ok(workflow.includes('if [ "$path_status" != 401 ]; then'));
 });
+
+
+test('canonical cloze media content reaches authenticated API while other media routes stay closed', async () => {
+  const router = await readRepositoryFile('deploy/prod-router.conf.template');
+  const pattern = '^/api/media-assets/[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}/content$';
+  const marker = `location ~ "${pattern}"`;
+  const block = locationBlock(router, marker);
+  assert.ok(router.indexOf(marker) < router.indexOf('location ~ ^/api/ {'));
+  assert.ok(block.includes('proxy_pass $learning_os_upstream;'));
+  assert.ok(block.includes('proxy_set_header Authorization $http_authorization;'));
+  assert.ok(block.includes('proxy_set_header X-Convo-Lab-User-Id "";'));
+  assert.ok(!block.includes('proxy_set_header Cookie "";'));
+  const route = new RegExp(pattern);
+  for (const id of ['01m26m5c17ce5584rzc24mregx', '01M26M5C17CE5584RZC24MREGX']) {
+    assert.ok(route.test(`/api/media-assets/${id}/content`));
+    assert.ok(!route.test(`/api/media-assets/${id}`));
+    assert.ok(!route.test(`/api/media-assets/${id}/content/extra`));
+  }
+  assert.ok(!route.test('/api/media-assets/not-an-id/content'));
+  const workflow = await readRepositoryFile('.github/workflows/deploy-prod.yml');
+  assert.ok(workflow.includes('https://convo-lab.com/api/media-assets/00000000000000000000000000/content'));
+  assert.ok(workflow.includes('if [ "$media_status" != 401 ]; then'));
+});
