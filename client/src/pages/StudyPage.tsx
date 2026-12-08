@@ -227,7 +227,6 @@ const StudyFocusHeader = ({
             />
           ) : null}
           {reviewSession.currentCard &&
-            !needsFrozenStudyAttempt(reviewSession.currentCard) &&
             isQuizSurfaceVisible(reviewSession) &&
             !reviewSession.editing &&
             !reviewSession.masteryAnimation && <StudySessionReplay />}
