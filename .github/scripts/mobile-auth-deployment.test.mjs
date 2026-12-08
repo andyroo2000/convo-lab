@@ -125,6 +125,6 @@ test('canonical cloze media content reaches authenticated API while other media 
   }
   assert.ok(!route.test('/api/media-assets/not-an-id/content'));
   const workflow = await readRepositoryFile('.github/workflows/deploy-prod.yml');
-  assert.ok(workflow.includes('https://convo-lab.com/api/media-assets/00000000000000000000000000/content'));
+  assert.ok(workflow.split('\n').some((line) => line.trim() === 'https://convo-lab.com/api/media-assets/00000000000000000000000000/content)"'));
   assert.ok(workflow.includes('if [ "$media_status" != 401 ]; then'));
 });
