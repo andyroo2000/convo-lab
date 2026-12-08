@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginClozeActivity } from '../../../lib/clozeActivityApi';
 import ClozePilotReview from '../ClozePilotReview';
+import { StudyReplayHost, StudyReplayMount } from '../studyReplayContext';
 import StudyRotatingLessonPreview from '../StudyRotatingLessonPreview';
 import { recordClozePlayback } from '../../../lib/clozePlaybackApi';
 import { pendingClozePlaybacks } from '../../../lib/clozePlaybackStorage';
@@ -103,6 +104,36 @@ describe('Rotating cloze review', () => {
     await userEvent.click(screen.getByRole('button', { name: /Reveal answer/i }));
     expect(screen.getByText('postpone')).toBeInTheDocument();
     expect(actOnClozePilot).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays the frozen sentence on quiz reveal and offers replay in the toolbar', async () => {
+    const taught = response('revealed');
+    taught.attempt!.initialLearning = true;
+    taught.attempt!.card.answer.answerAudio = {
+      mediaKind: 'audio',
+      source: 'generated',
+      filename: 'rain.mp3',
+      url: '/api/media/rain.mp3',
+    };
+    vi.mocked(beginClozePilot).mockResolvedValue(taught);
+    const toolbar = document.createElement('div');
+    render(
+      <StudyReplayMount.Provider value={vi.fn()}>
+        <StudyReplayHost.Provider value={toolbar}>
+          <ClozePilotReview targetId="target-1" lessonPhase="quiz" />
+        </StudyReplayHost.Provider>
+      </StudyReplayMount.Provider>
+    );
+    const reveal = await screen.findByRole('button', { name: 'Reveal answer' });
+    expect(reveal).toHaveClass('study-session-reveal');
+    expect(within(toolbar).queryByRole('button')).toBeNull();
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+    await userEvent.click(reveal);
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+    const replay = within(toolbar).getByRole('button', { name: 'Play answer audio' });
+    expect(replay).toHaveAccessibleName('Play answer audio');
+    fireEvent.click(replay);
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
   });
 
   it('keeps lesson navigation blocked until a failed reveal is retried', async () => {
