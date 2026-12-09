@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ulid } from 'ulid';
+import type { StudySessionGrade } from '../components/study/studySessionWrapUpModel';
 import { beginClozeActivity } from '../lib/clozeActivityApi';
 import useClozePlayback from './useClozePlayback';
+import {
+  useStudyGradeConfirmation,
+  type StudyGradeConfirmation,
+} from './useStudyGradeConfirmation';
 import useClozePilotRequest from './useClozePilotRequest';
 import {
   actOnClozePilot,
@@ -10,6 +15,9 @@ import {
   type ClozePilotResponse,
   type ClozeLessonScope,
 } from '../lib/clozePilotApi';
+
+export const isClozeGrade = (action: ClozePilotAction | 'skip'): action is StudySessionGrade =>
+  ['again', 'hard', 'good', 'easy'].includes(action);
 
 export interface ClozeReviewOptions {
   cardId?: string;
@@ -86,13 +94,17 @@ function useClozeAction(
   const { view, retry, run } = request;
   const { begin, flush, completed, setPractice } = flow;
   return useCallback(
-    async (action: ClozePilotAction) => {
+    async (
+      action: ClozePilotAction,
+      holdResult: StudyGradeConfirmation['holdResult'] = (pending) => pending
+    ) => {
       const attempt = view?.attempt;
       if (!attempt || retry) return;
       await run(async (isCurrent) => {
         await flush();
         if (!isCurrent()) throw new Error('The study session changed.');
-        const response = await actOnClozePilot(targetId, attempt.id, action);
+        const pending = actOnClozePilot(targetId, attempt.id, action);
+        const response = await holdResult(pending);
         if (!isCurrent()) return response;
         setPractice(response.attempt?.status === 'practice');
         return finishAction(response, action, { complete: completed.current, begin });
@@ -122,7 +134,13 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
     return reset;
   }, [begin, run, reset]);
 
-  const act = useClozeAction(targetId, request, { begin, flush, completed, setPractice });
+  const send = useClozeAction(targetId, request, { begin, flush, completed, setPractice });
+
+  const { selectedGrade, confirm } = useStudyGradeConfirmation(true, view?.attempt?.id);
+  const act = (action: ClozePilotAction) => {
+    if (!isClozeGrade(action)) return send(action);
+    return confirm(action, (confirmation) => send(action, confirmation.holdResult));
+  };
 
   const practise = (practiceCardId: string) => {
     const id = ulid().toLowerCase();
@@ -146,6 +164,7 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
     error,
     retry,
     practice,
+    selectedGrade,
     act,
     refresh: () => run(begin),
   };

@@ -116,6 +116,28 @@ describe('Rotating cloze review', () => {
     expect(actOnClozePilot).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['click', 'shortcut'])(
+    'shows the selected first-quiz rating immediately on %s',
+    async (input) => {
+      const taught = response('revealed');
+      taught.attempt!.initialLearning = true;
+      vi.mocked(beginClozePilot).mockResolvedValue(taught);
+      const complete = vi.fn();
+      render(<ClozePilotReview targetId="target-1" lessonPhase="quiz" onComplete={complete} />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Reveal answer' }));
+      const good = screen.getByRole('button', { name: 'Good' });
+      if (input === 'click') fireEvent.click(good);
+      else fireEvent.keyDown(document.body, { key: '3' });
+      expect(good).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Again' })).toBeDisabled();
+      fireEvent.keyDown(document.body, { key: '1' });
+      await waitFor(() => expect(actOnClozePilot).toHaveBeenCalledOnce());
+      expect(complete).not.toHaveBeenCalled();
+      expect(good).toHaveAttribute('aria-pressed', 'true');
+      await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    }
+  );
+
   it('plays the frozen sentence on quiz reveal and offers replay in the toolbar', async () => {
     const taught = response('revealed');
     taught.attempt!.initialLearning = true;
