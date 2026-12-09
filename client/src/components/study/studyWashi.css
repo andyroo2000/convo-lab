@@ -39,6 +39,7 @@
   z-index: 30;
 }
 .study-session-exit,
+.study-session-menu-items button,
 .study-session-reveal,
 .study-grade-pill {
   font-family: 'Crimson Pro', 'Noto Serif JP', Georgia, serif;
