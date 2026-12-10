@@ -20,6 +20,7 @@ export const isClozeGrade = (action: ClozePilotAction | 'skip'): action is Study
   ['again', 'hard', 'good', 'easy'].includes(action);
 
 export interface ClozeReviewOptions {
+  gradeConfirmation?: ReturnType<typeof useStudyGradeConfirmation>;
   cardId?: string;
   practiceMode?: boolean;
   lessonPhase?: 'preview' | 'quiz';
@@ -145,7 +146,8 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
 
   const send = useClozeAction(targetId, request, { begin, flush, completed, setPractice });
 
-  const { selectedGrade, confirm } = useStudyGradeConfirmation(true, view?.attempt?.id);
+  const standaloneConfirmation = useStudyGradeConfirmation(true, view?.attempt?.id);
+  const { selectedGrade, confirm } = options.gradeConfirmation ?? standaloneConfirmation;
   const act = (action: ClozePilotAction) => {
     if (!isClozeGrade(action)) return send(action);
     return confirm(action, (confirmation) => send(action, confirmation.holdResult));

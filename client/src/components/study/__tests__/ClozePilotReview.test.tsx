@@ -5,6 +5,7 @@ import { AudioPreviewProvider } from '../../../contexts/AudioPreviewContext';
 import { changeClozeContext, getClozeContexts } from '../../../lib/clozeContextApi';
 import { startClozeGeneration, getClozeGeneration } from '../../../lib/clozeGenerationApi';
 import { beginClozeActivity } from '../../../lib/clozeActivityApi';
+import { useStudyGradeConfirmation } from '../../../hooks/useStudyGradeConfirmation';
 import ClozePilotReview from '../ClozePilotReview';
 import { StudyReplayHost, StudyReplayMount } from '../studyReplayContext';
 import StudyRotatingLessonPreview from '../StudyRotatingLessonPreview';
@@ -123,7 +124,23 @@ describe('Rotating cloze review', () => {
       taught.attempt!.initialLearning = true;
       vi.mocked(beginClozePilot).mockResolvedValue(taught);
       const complete = vi.fn();
-      render(<ClozePilotReview targetId="target-1" lessonPhase="quiz" onComplete={complete} />);
+      const QuizSession = () => {
+        const gradeConfirmation = useStudyGradeConfirmation(true, 'card-1');
+        return (
+          <>
+            <button type="button" disabled={Boolean(gradeConfirmation.selectedGrade)}>
+              End session
+            </button>
+            <ClozePilotReview
+              targetId="target-1"
+              lessonPhase="quiz"
+              gradeConfirmation={gradeConfirmation}
+              onComplete={complete}
+            />
+          </>
+        );
+      };
+      render(<QuizSession />);
       await userEvent.click(await screen.findByRole('button', { name: 'Reveal answer' }));
       const good = screen.getByRole('button', { name: 'Good' });
       if (input === 'click') fireEvent.click(good);
@@ -133,8 +150,10 @@ describe('Rotating cloze review', () => {
       fireEvent.keyDown(document.body, { key: '1' });
       await waitFor(() => expect(actOnClozePilot).toHaveBeenCalledOnce());
       expect(complete).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'End session' })).toBeDisabled();
       expect(good).toHaveAttribute('aria-pressed', 'true');
       await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(screen.getByRole('button', { name: 'End session' })).toBeEnabled();
     }
   );
 

@@ -174,10 +174,11 @@ const useStudyReviewGrading = (options: StudyReviewGradingOptions) => {
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
-  const { selectedGrade, confirm } = useStudyGradeConfirmation(
+  const gradeConfirmation = useStudyGradeConfirmation(
     options.acceptingGrades,
     options.currentCard?.id
   );
+  const { selectedGrade, confirm } = gradeConfirmation;
   const handleGrade = useCallback(
     (grade: StudySessionGrade) =>
       confirm(grade, (confirmation) => gradeCurrentCard(optionsRef.current, grade, confirmation)),
@@ -185,7 +186,7 @@ const useStudyReviewGrading = (options: StudyReviewGradingOptions) => {
   );
   const retryPendingReview = useCallback(() => retryReviewGrade(optionsRef.current), []);
 
-  return { handleGrade, retryPendingReview, selectedGrade };
+  return { handleGrade, retryPendingReview, selectedGrade, gradeConfirmation };
 };
 
 export default useStudyReviewGrading;
