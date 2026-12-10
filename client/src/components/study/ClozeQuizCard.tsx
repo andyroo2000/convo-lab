@@ -1,5 +1,7 @@
+import type { StudyMediaRef } from '@languageflow/shared/src/types';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import ClozeQuizAudio from './ClozeQuizAudio';
 import type useClozePilot from '../../hooks/useClozePilot';
 import useClozePilotShortcuts from '../../hooks/useClozePilotShortcuts';
 import type { ClozePilotAttempt } from '../../lib/clozePilotApi';
@@ -71,9 +73,42 @@ const ClozeQuizActions = ({
   );
 };
 
-const ClozeQuizCard = ({ attempt, disabled, act }: ClozeCardProps) => {
+function withQuizAudio(card: ClozePilotAttempt['card'], audio: StudyMediaRef | null) {
+  return audio
+    ? {
+        ...card,
+        prompt: { ...card.prompt, cueAudio: null },
+        answer: { ...card.answer, answerAudio: audio },
+        presentation: card.presentation && {
+          ...card.presentation,
+          answer: { ...card.presentation.answer, audio },
+        },
+      }
+    : card;
+}
+
+const ClozeQuizCard = ({ target, attempt, disabled, act }: ClozeCardProps & { target: string }) => {
   const { t } = useTranslation('study');
-  const { layout, revealed, answerAudioRef, answer } = useQuizReveal({ attempt, disabled, act });
+  const [editing, setEditing] = useState<string | null>(null);
+  const [audio, setAudio] = useState<StudyMediaRef | null>(null);
+  const { layout, revealed, answerAudioRef, answer } = useQuizReveal({
+    attempt,
+    disabled: disabled || Boolean(editing),
+    act,
+  });
+  if (editing)
+    return (
+      <ClozeQuizAudio
+        target={target}
+        contextId={editing}
+        attempt={attempt}
+        onClose={() => setEditing(null)}
+        onSaved={(next) => {
+          setAudio(next);
+          setEditing(null);
+        }}
+      />
+    );
   return (
     <>
       {attempt.practice && <p role="status">{t('clozePilot.practiceMode')}</p>}
@@ -82,6 +117,9 @@ const ClozeQuizCard = ({ attempt, disabled, act }: ClozeCardProps) => {
           card={attempt.card}
           disabled={disabled}
           onBury={() => act('bury')}
+          onRegenerateAudio={
+            revealed && attempt.contextId ? () => setEditing(attempt.contextId) : undefined
+          }
           buryLabel={t('clozePilot.bury')}
           onReportContext={attempt.contextId ? () => act('report') : undefined}
         />
@@ -89,7 +127,7 @@ const ClozeQuizCard = ({ attempt, disabled, act }: ClozeCardProps) => {
       <div className={revealed ? 'study-washi-sheet' : 'study-washi-sheet study-washi-prompt'}>
         <StudyCardFace
           key={`${attempt.id}:${revealed}`}
-          card={attempt.card}
+          card={withQuizAudio(attempt.card, audio)}
           side={revealed ? 'back' : 'front'}
           layout={layout.face}
           answerAudioRef={answerAudioRef}

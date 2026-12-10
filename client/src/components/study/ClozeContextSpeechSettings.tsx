@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { ClozeContextContent } from '../../lib/clozeContextApi';
-import VoiceSelect from '../common/VoiceSelect';
+import ClozeVoiceSelect from './ClozeVoiceSelect';
 import type { ClozeGenerationKind } from '../../lib/clozeGenerationApi';
 
 interface Props {
@@ -11,16 +11,14 @@ interface Props {
 }
 const ClozeContextSpeechSettings = ({ content, onChange, generationBusy, onGenerate }: Props) => {
   const { t } = useTranslation('study');
-  const update = (field: 'voice_id' | 'pronunciation', value: string) =>
+  const update = (field: 'voice_id' | 'pronunciation', value: string | null) =>
     onChange({ ...content, [field]: value, audio_asset_id: null, audio_text: null });
   return (
     <div className="space-y-3">
-      <VoiceSelect
+      <ClozeVoiceSelect
         id="cloze-voice"
-        label={t('form.answerAudioVoice')}
-        language="ja"
-        value={content.voice_id ?? 'fishaudio:875668667eb94c20b09856b971d9ca2f'}
-        onChange={(voice) => update('voice_id', voice)}
+        value={content.voice_id ?? ''}
+        onChange={(voice) => update('voice_id', voice || null)}
       />
       <label className="block space-y-1" htmlFor="cloze-pronunciation">
         <span>{t('clozeContexts.pronunciation')}</span>

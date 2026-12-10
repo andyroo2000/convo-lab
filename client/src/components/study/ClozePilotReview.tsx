@@ -122,6 +122,7 @@ const ClozePilotReview = ({ targetId, ...options }: { targetId: string } & Cloze
           <StudyAudioExposureContext.Provider value={session.beforePlayback}>
             <ClozeQuizCard
               key={view.attempt.id}
+              target={targetId}
               attempt={view.attempt}
               disabled={disabled}
               act={act}
