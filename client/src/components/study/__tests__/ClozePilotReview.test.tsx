@@ -5,6 +5,7 @@ import { AudioPreviewProvider } from '../../../contexts/AudioPreviewContext';
 import { changeClozeContext, getClozeContexts } from '../../../lib/clozeContextApi';
 import { startClozeGeneration, getClozeGeneration } from '../../../lib/clozeGenerationApi';
 import { beginClozeActivity } from '../../../lib/clozeActivityApi';
+import { useStudyGradeConfirmation } from '../../../hooks/useStudyGradeConfirmation';
 import ClozePilotReview from '../ClozePilotReview';
 import { StudyReplayHost, StudyReplayMount } from '../studyReplayContext';
 import StudyRotatingLessonPreview from '../StudyRotatingLessonPreview';
@@ -115,6 +116,46 @@ describe('Rotating cloze review', () => {
     expect(screen.getByText('postpone')).toBeInTheDocument();
     expect(actOnClozePilot).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['click', 'shortcut'])(
+    'shows the selected first-quiz rating immediately on %s',
+    async (input) => {
+      const taught = response('revealed');
+      taught.attempt!.initialLearning = true;
+      vi.mocked(beginClozePilot).mockResolvedValue(taught);
+      const complete = vi.fn();
+      const QuizSession = () => {
+        const gradeConfirmation = useStudyGradeConfirmation(true, 'card-1');
+        return (
+          <>
+            <button type="button" disabled={Boolean(gradeConfirmation.selectedGrade)}>
+              End session
+            </button>
+            <ClozePilotReview
+              targetId="target-1"
+              lessonPhase="quiz"
+              gradeConfirmation={gradeConfirmation}
+              onComplete={complete}
+            />
+          </>
+        );
+      };
+      render(<QuizSession />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Reveal answer' }));
+      const good = screen.getByRole('button', { name: 'Good' });
+      if (input === 'click') fireEvent.click(good);
+      else fireEvent.keyDown(document.body, { key: '3' });
+      expect(good).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Again' })).toBeDisabled();
+      fireEvent.keyDown(document.body, { key: '1' });
+      await waitFor(() => expect(actOnClozePilot).toHaveBeenCalledOnce());
+      expect(complete).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'End session' })).toBeDisabled();
+      expect(good).toHaveAttribute('aria-pressed', 'true');
+      await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(screen.getByRole('button', { name: 'End session' })).toBeEnabled();
+    }
+  );
 
   it('plays the frozen sentence on quiz reveal and offers replay in the toolbar', async () => {
     const taught = response('revealed');
@@ -387,8 +428,10 @@ describe('Rotating cloze review', () => {
     fireEvent.keyDown(document.body, { key: '3' });
     await screen.findByRole('alert');
     await userEvent.click(screen.getByRole('button', { name: 'Retry the same action' }));
+    expect(screen.getByRole('button', { name: 'Good' })).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(2));
-    expect(onComplete).toHaveBeenLastCalledWith(graded, 'good');
+    expect(onComplete).toHaveBeenLastCalledWith(graded, 'good', expect.any(Number));
+    expect(onComplete.mock.calls[1][2]).toBe(onComplete.mock.calls[0][2]);
     expect(beginClozePilot).toHaveBeenCalledOnce();
     expect(vi.mocked(actOnClozePilot).mock.calls.slice(1)).toEqual([
       ['target-1', 'attempt-1', 'good'],

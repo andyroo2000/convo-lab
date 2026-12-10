@@ -123,6 +123,7 @@ const ClozePilotReview = ({ targetId, ...options }: { targetId: string } & Cloze
             <ClozeQuizCard
               key={view.attempt.id}
               target={targetId}
+              selectedGrade={session.selectedGrade}
               attempt={view.attempt}
               disabled={disabled}
               act={act}

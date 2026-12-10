@@ -1,7 +1,6 @@
 import { useRef } from 'react';
 import { ulid } from 'ulid';
-import type { StudySessionGrade } from '../components/study/studySessionWrapUpModel';
-import type { ClozeReviewOptions } from './useClozePilot';
+import { isClozeGrade, type ClozeReviewOptions } from './useClozePilot';
 import type { ClozePilotResponse } from '../lib/clozePilotApi';
 import type { StudyReviewSessionCore } from './useStudyReviewSessionCore';
 import type { StudyReviewSessionInteractions } from './useStudyReviewSessionInteractions';
@@ -9,9 +8,6 @@ import { startStudySession } from './useStudy';
 import { getStudyBrowserNoteDetail } from '../lib/studyBrowseApi';
 
 type CompletionAction = Parameters<NonNullable<ClozeReviewOptions['onComplete']>>[1];
-const isGrade = (action: CompletionAction): action is StudySessionGrade =>
-  ['again', 'hard', 'good', 'easy'].includes(action);
-
 const recordGrade = (
   core: StudyReviewSessionCore,
   response: ClozePilotResponse,
@@ -24,7 +20,7 @@ const recordGrade = (
   const { attempt } = response;
   const card = core.currentCard;
   if (!attempt || !card) return false;
-  if (attempt.status !== 'graded' || !isGrade(input.action)) return false;
+  if (attempt.status !== 'graded' || !isClozeGrade(input.action)) return false;
   const record = {
     id: attempt.id,
     cardBefore: card,
@@ -91,14 +87,14 @@ export default function useStudyRotatingReview(
   interactions: StudyReviewSessionInteractions
 ) {
   const completed = useRef(new Set<string>());
-  return async (response: ClozePilotResponse, action: CompletionAction) => {
+  return async (response: ClozePilotResponse, action: CompletionAction, actedAt = Date.now()) => {
     const card = core.currentCard;
     if (!card) return;
     const epoch = core.state.sessionEpochRef.current;
     const key = `${epoch}:${response.attempt?.id ?? ulid()}:${action}`;
     if (completed.current.has(key)) return;
     const snapshot = interactions.captureUndoSnapshot();
-    const durationMs = Math.max(0, Date.now() - core.state.cardStartedAtRef.current);
+    const durationMs = Math.max(0, actedAt - core.state.cardStartedAtRef.current);
     const { session, cardAfter } = await loadCompletion(core, response);
     if (core.state.sessionEpochRef.current !== epoch || core.currentCardRef.current?.id !== card.id)
       return;

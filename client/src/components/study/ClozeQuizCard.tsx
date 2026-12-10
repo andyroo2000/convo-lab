@@ -28,9 +28,10 @@ type ClozeCardProps = {
   attempt: ClozePilotAttempt;
   disabled: boolean;
   act: PilotSession['act'];
+  selectedGrade: PilotSession['selectedGrade'];
 };
 
-function useQuizReveal({ attempt, disabled, act }: ClozeCardProps) {
+function useQuizReveal({ attempt, disabled, act }: Omit<ClozeCardProps, 'selectedGrade'>) {
   const [quizRevealed, setQuizRevealed] = useState(false);
   const revealed = attempt.status === 'revealed' && (!attempt.initialLearning || quizRevealed);
   const layout = useClozeQuizLayout();
@@ -53,8 +54,9 @@ const ClozeQuizActions = ({
   revealed,
   disabled,
   act,
+  selectedGrade,
   onReveal,
-}: Pick<ClozeCardProps, 'disabled' | 'act'> & {
+}: Pick<ClozeCardProps, 'disabled' | 'act' | 'selectedGrade'> & {
   layout: ReturnType<typeof useClozeQuizLayout>;
   revealed: boolean;
   onReveal: () => void;
@@ -63,7 +65,11 @@ const ClozeQuizActions = ({
   return (
     <div className={layout.tray}>
       {revealed ? (
-        <StudyGradeButtons disabled={disabled} onGrade={(grade) => act(grade)} />
+        <StudyGradeButtons
+          selectedGrade={selectedGrade}
+          disabled={disabled}
+          onGrade={(grade) => act(grade)}
+        />
       ) : (
         <button type="button" className={layout.reveal} disabled={disabled} onClick={onReveal}>
           {t('focus.reveal')}
@@ -87,7 +93,13 @@ function withQuizAudio(card: ClozePilotAttempt['card'], audio: StudyMediaRef | n
     : card;
 }
 
-const ClozeQuizCard = ({ target, attempt, disabled, act }: ClozeCardProps & { target: string }) => {
+const ClozeQuizCard = ({
+  target,
+  attempt,
+  disabled,
+  act,
+  selectedGrade,
+}: ClozeCardProps & { target: string }) => {
   const { t } = useTranslation('study');
   const [editing, setEditing] = useState<string | null>(null);
   const [audio, setAudio] = useState<StudyMediaRef | null>(null);
@@ -139,6 +151,7 @@ const ClozeQuizCard = ({ target, attempt, disabled, act }: ClozeCardProps & { ta
         revealed={revealed}
         disabled={disabled}
         act={act}
+        selectedGrade={selectedGrade}
         onReveal={() => answer('reveal')}
       />
     </>

@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ulid } from 'ulid';
+import type { StudySessionGrade } from '../components/study/studySessionWrapUpModel';
 import { beginClozeActivity } from '../lib/clozeActivityApi';
 import useClozePlayback from './useClozePlayback';
+import {
+  useStudyGradeConfirmation,
+  type StudyGradeConfirmation,
+} from './useStudyGradeConfirmation';
 import useClozePilotRequest from './useClozePilotRequest';
 import {
   actOnClozePilot,
@@ -11,22 +16,34 @@ import {
   type ClozeLessonScope,
 } from '../lib/clozePilotApi';
 
+export const isClozeGrade = (action: ClozePilotAction | 'skip'): action is StudySessionGrade =>
+  ['again', 'hard', 'good', 'easy'].includes(action);
+
 export interface ClozeReviewOptions {
+  gradeConfirmation?: ReturnType<typeof useStudyGradeConfirmation>;
   cardId?: string;
   practiceMode?: boolean;
   lessonPhase?: 'preview' | 'quiz';
   lessonScope?: ClozeLessonScope;
-  onComplete?: (response: ClozePilotResponse, action: ClozePilotAction | 'skip') => Promise<void>;
+  onComplete?: (
+    response: ClozePilotResponse,
+    action: ClozePilotAction | 'skip',
+    actedAt?: number
+  ) => Promise<void>;
 }
 
 const finishAction = async (
   response: ClozePilotResponse,
   action: ClozePilotAction,
-  next: { complete: ClozeReviewOptions['onComplete']; begin: () => Promise<ClozePilotResponse> }
+  next: {
+    actedAt: number;
+    complete: ClozeReviewOptions['onComplete'];
+    begin: () => Promise<ClozePilotResponse>;
+  }
 ) => {
   if (action === 'reveal') return response;
   if (next.complete) {
-    await next.complete(response, action);
+    await next.complete(response, action, next.actedAt);
     return response;
   }
   return next.begin();
@@ -86,17 +103,23 @@ function useClozeAction(
   const { view, retry, run } = request;
   const { begin, flush, completed, setPractice } = flow;
   return useCallback(
-    async (action: ClozePilotAction) => {
+    async (
+      action: ClozePilotAction,
+      actedAt: number,
+      holdResult: StudyGradeConfirmation['holdResult'] = (pending) => pending,
+      retryGrade?: () => Promise<void>
+    ) => {
       const attempt = view?.attempt;
       if (!attempt || retry) return;
       await run(async (isCurrent) => {
         await flush();
         if (!isCurrent()) throw new Error('The study session changed.');
-        const response = await actOnClozePilot(targetId, attempt.id, action);
+        const pending = actOnClozePilot(targetId, attempt.id, action);
+        const response = await holdResult(pending);
         if (!isCurrent()) return response;
         setPractice(response.attempt?.status === 'practice');
-        return finishAction(response, action, { complete: completed.current, begin });
-      });
+        return finishAction(response, action, { complete: completed.current, begin, actedAt });
+      }, retryGrade);
     },
     [view, retry, run, targetId, begin, flush, completed, setPractice]
   );
@@ -122,7 +145,19 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
     return reset;
   }, [begin, run, reset]);
 
-  const act = useClozeAction(targetId, request, { begin, flush, completed, setPractice });
+  const send = useClozeAction(targetId, request, { begin, flush, completed, setPractice });
+
+  const standaloneConfirmation = useStudyGradeConfirmation(true, view?.attempt?.id);
+  const { selectedGrade, confirm } = options.gradeConfirmation ?? standaloneConfirmation;
+  const act = (action: ClozePilotAction) => {
+    const actedAt = Date.now();
+    if (!isClozeGrade(action)) return send(action, actedAt);
+    const submitGrade = (): Promise<void> =>
+      confirm(action, (confirmation) =>
+        send(action, actedAt, confirmation.holdResult, submitGrade)
+      );
+    return submitGrade();
+  };
 
   const practise = (practiceCardId: string) => {
     const id = ulid().toLowerCase();
@@ -146,6 +181,7 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
     error,
     retry,
     practice,
+    selectedGrade,
     act,
     refresh: () => run(begin),
   };
