@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { JsonRequestError } from '../../lib/apiClient';
 import useClozePlayback from '../useClozePlayback';
 import { recordClozePlayback, type ClozePlayback } from '../../lib/clozePlaybackApi';
 import { enqueueClozePlayback, pendingClozePlaybacks } from '../../lib/clozePlaybackStorage';
@@ -40,6 +41,19 @@ describe('Cloze playback outbox', () => {
     ]);
     expect(pendingClozePlaybacks('1')).toEqual([]);
   });
+
+  it.each(['playback_outside_review', 'playback_expired'])(
+    'continues the review after a terminal %s playback conflict',
+    async (reason) => {
+      const { result } = renderHook(() => useClozePlayback());
+      act(() => result.current.enqueue('target', 'attempt', 'answer'));
+      vi.mocked(recordClozePlayback).mockRejectedValueOnce(
+        new JsonRequestError(reason, 409, { reason })
+      );
+      await result.current.flush();
+      expect(pendingClozePlaybacks('1')).toEqual([]);
+    }
+  );
 
   it('drains playback added while a coalesced flush is awaiting its first response', async () => {
     let release: (() => void) | undefined;

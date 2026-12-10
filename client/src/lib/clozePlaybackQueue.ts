@@ -1,4 +1,6 @@
 import { ulid } from 'ulid';
+import { z } from 'zod';
+import { JsonRequestError } from './apiClient';
 import ClozeAuthoringActivity, { type AuthoringExposure } from './clozeAuthoringActivity';
 import { recordClozePlayback, type ClozePlayback } from './clozePlaybackApi';
 import {
@@ -9,6 +11,15 @@ import {
 
 type Operation = { owner: string; generation: number };
 type Playback = Pick<ClozePlayback, 'targetId' | 'attemptId' | 'surface'>;
+
+const terminalPlaybackConflict = z.object({
+  reason: z.enum(['playback_outside_review', 'playback_expired']),
+});
+
+function isDiscardedPlayback(error: unknown): boolean {
+  if (!(error instanceof JsonRequestError) || error.status !== 409) return false;
+  return terminalPlaybackConflict.safeParse(error.payload).success;
+}
 
 export default class ClozePlaybackQueue {
   private owner: string | null = null;
@@ -76,7 +87,9 @@ export default class ClozePlaybackQueue {
     }
     const [event] = pendingClozePlaybacks(operation.owner);
     if (!event) return;
-    await recordClozePlayback(event);
+    await recordClozePlayback(event).catch((error: unknown) => {
+      if (!isDiscardedPlayback(error)) throw error;
+    });
     this.ensureCurrent(operation);
     acknowledgeClozePlayback(operation.owner, event);
     await this.drain(operation);
