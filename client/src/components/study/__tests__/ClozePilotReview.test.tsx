@@ -428,6 +428,7 @@ describe('Rotating cloze review', () => {
     fireEvent.keyDown(document.body, { key: '3' });
     await screen.findByRole('alert');
     await userEvent.click(screen.getByRole('button', { name: 'Retry the same action' }));
+    expect(screen.getByRole('button', { name: 'Good' })).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(2));
     expect(onComplete).toHaveBeenLastCalledWith(graded, 'good', expect.any(Number));
     expect(onComplete.mock.calls[1][2]).toBe(onComplete.mock.calls[0][2]);

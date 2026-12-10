@@ -10,7 +10,10 @@ export default function useClozePilotRequest() {
   const generation = useRef(0);
 
   const run = useCallback(
-    async (operation: (isCurrent: () => boolean) => Promise<ClozePilotResponse>) => {
+    async (
+      operation: (isCurrent: () => boolean) => Promise<ClozePilotResponse>,
+      retryOperation?: () => Promise<void>
+    ) => {
       if (inFlight.current) return;
       inFlight.current = true;
       const { current } = generation;
@@ -24,7 +27,7 @@ export default function useClozePilotRequest() {
         if (generation.current === current) {
           setError(failure instanceof Error ? failure.message : 'Request failed');
           // Preserve the exact attempt and action after an ambiguous transport failure.
-          setRetry(() => () => run(operation));
+          setRetry(() => retryOperation ?? (() => run(operation)));
         }
       } finally {
         if (generation.current === current) {

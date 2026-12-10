@@ -105,11 +105,12 @@ function useClozeAction(
   return useCallback(
     async (
       action: ClozePilotAction,
-      holdResult: StudyGradeConfirmation['holdResult'] = (pending) => pending
+      actedAt: number,
+      holdResult: StudyGradeConfirmation['holdResult'] = (pending) => pending,
+      retryGrade?: () => Promise<void>
     ) => {
       const attempt = view?.attempt;
       if (!attempt || retry) return;
-      const actedAt = Date.now();
       await run(async (isCurrent) => {
         await flush();
         if (!isCurrent()) throw new Error('The study session changed.');
@@ -118,7 +119,7 @@ function useClozeAction(
         if (!isCurrent()) return response;
         setPractice(response.attempt?.status === 'practice');
         return finishAction(response, action, { complete: completed.current, begin, actedAt });
-      });
+      }, retryGrade);
     },
     [view, retry, run, targetId, begin, flush, completed, setPractice]
   );
@@ -149,8 +150,13 @@ export default function useClozePilot(targetId: string, options: ClozeReviewOpti
   const standaloneConfirmation = useStudyGradeConfirmation(true, view?.attempt?.id);
   const { selectedGrade, confirm } = options.gradeConfirmation ?? standaloneConfirmation;
   const act = (action: ClozePilotAction) => {
-    if (!isClozeGrade(action)) return send(action);
-    return confirm(action, (confirmation) => send(action, confirmation.holdResult));
+    const actedAt = Date.now();
+    if (!isClozeGrade(action)) return send(action, actedAt);
+    const submitGrade = (): Promise<void> =>
+      confirm(action, (confirmation) =>
+        send(action, actedAt, confirmation.holdResult, submitGrade)
+      );
+    return submitGrade();
   };
 
   const practise = (practiceCardId: string) => {
