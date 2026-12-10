@@ -26,15 +26,14 @@ type ClozeCardProps = {
   attempt: ClozePilotAttempt;
   disabled: boolean;
   act: PilotSession['act'];
+  selectedGrade: PilotSession['selectedGrade'];
 };
 
-function useQuizReveal({ attempt, disabled, act }: ClozeCardProps) {
+function useQuizReveal({ attempt, disabled, act }: Omit<ClozeCardProps, 'selectedGrade'>) {
   const [quizRevealed, setQuizRevealed] = useState(false);
-  const revealed = attempt.status === 'revealed' && (!attempt.initialLearning || quizRevealed);
+  const revealed = quizRevealed && attempt.status === 'revealed';
   const layout = useClozeQuizLayout();
-  const answerAudioRef = useRevealedAudio(
-    layout.face === 'mobile-focus' && quizRevealed && revealed && !disabled
-  );
+  const answerAudioRef = useRevealedAudio(layout.face === 'mobile-focus' && revealed && !disabled);
   const answer = (action: Parameters<PilotSession['act']>[0]) => {
     if (action === 'reveal') {
       setQuizRevealed(true);
@@ -51,8 +50,9 @@ const ClozeQuizActions = ({
   revealed,
   disabled,
   act,
+  selectedGrade,
   onReveal,
-}: Pick<ClozeCardProps, 'disabled' | 'act'> & {
+}: Pick<ClozeCardProps, 'disabled' | 'act' | 'selectedGrade'> & {
   layout: ReturnType<typeof useClozeQuizLayout>;
   revealed: boolean;
   onReveal: () => void;
@@ -61,7 +61,11 @@ const ClozeQuizActions = ({
   return (
     <div className={layout.tray}>
       {revealed ? (
-        <StudyGradeButtons disabled={disabled} onGrade={(grade) => act(grade)} />
+        <StudyGradeButtons
+          selectedGrade={selectedGrade}
+          disabled={disabled}
+          onGrade={(grade) => act(grade)}
+        />
       ) : (
         <button type="button" className={layout.reveal} disabled={disabled} onClick={onReveal}>
           {t('focus.reveal')}
@@ -77,7 +81,13 @@ function editExample(target: string, context: string | null) {
   return () => window.open(`/app/study/cloze-pilot?${query}`, '_blank', 'noopener,noreferrer');
 }
 
-const ClozeQuizCard = ({ target, attempt, disabled, act }: ClozeCardProps & { target: string }) => {
+const ClozeQuizCard = ({
+  target,
+  attempt,
+  disabled,
+  act,
+  selectedGrade,
+}: ClozeCardProps & { target: string }) => {
   const { t } = useTranslation('study');
   const { layout, revealed, answerAudioRef, answer } = useQuizReveal({ attempt, disabled, act });
   return (
@@ -108,6 +118,7 @@ const ClozeQuizCard = ({ target, attempt, disabled, act }: ClozeCardProps & { ta
         revealed={revealed}
         disabled={disabled}
         act={act}
+        selectedGrade={selectedGrade}
         onReveal={() => answer('reveal')}
       />
     </>

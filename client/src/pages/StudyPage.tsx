@@ -352,6 +352,7 @@ const StudyFocusedCard = ({
         practiceMode={reviewSession.practiceMode}
         lessonPhase={reviewSession.rotatingLessonPhase}
         lessonScope={reviewSession.lessonScope}
+        gradeConfirmation={reviewSession.gradeConfirmation}
         onComplete={reviewSession.completeRotatingReview}
       />
     );

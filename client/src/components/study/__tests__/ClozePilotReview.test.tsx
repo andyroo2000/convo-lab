@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginClozeActivity } from '../../../lib/clozeActivityApi';
+import { useStudyGradeConfirmation } from '../../../hooks/useStudyGradeConfirmation';
 import ClozePilotReview from '../ClozePilotReview';
 import { StudyReplayHost, StudyReplayMount } from '../studyReplayContext';
 import StudyRotatingLessonPreview from '../StudyRotatingLessonPreview';
@@ -106,6 +107,46 @@ describe('Rotating cloze review', () => {
     expect(actOnClozePilot).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['click', 'shortcut'])(
+    'shows the selected first-quiz rating immediately on %s',
+    async (input) => {
+      const taught = response('revealed');
+      taught.attempt!.initialLearning = true;
+      vi.mocked(beginClozePilot).mockResolvedValue(taught);
+      const complete = vi.fn();
+      const QuizSession = () => {
+        const gradeConfirmation = useStudyGradeConfirmation(true, 'card-1');
+        return (
+          <>
+            <button type="button" disabled={Boolean(gradeConfirmation.selectedGrade)}>
+              End session
+            </button>
+            <ClozePilotReview
+              targetId="target-1"
+              lessonPhase="quiz"
+              gradeConfirmation={gradeConfirmation}
+              onComplete={complete}
+            />
+          </>
+        );
+      };
+      render(<QuizSession />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Reveal answer' }));
+      const good = screen.getByRole('button', { name: 'Good' });
+      if (input === 'click') fireEvent.click(good);
+      else fireEvent.keyDown(document.body, { key: '3' });
+      expect(good).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Again' })).toBeDisabled();
+      fireEvent.keyDown(document.body, { key: '1' });
+      await waitFor(() => expect(actOnClozePilot).toHaveBeenCalledOnce());
+      expect(complete).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'End session' })).toBeDisabled();
+      expect(good).toHaveAttribute('aria-pressed', 'true');
+      await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(screen.getByRole('button', { name: 'End session' })).toBeEnabled();
+    }
+  );
+
   it('plays the frozen sentence on quiz reveal and offers replay in the toolbar', async () => {
     const taught = response('revealed');
     taught.attempt!.initialLearning = true;
@@ -171,6 +212,10 @@ describe('Rotating cloze review', () => {
       const open = vi.spyOn(window, 'open').mockReturnValue(null);
       try {
         render(<ClozePilotReview targetId="target-1" />);
+        if (status === 'revealed') {
+          await userEvent.click(await screen.findByRole('button', { name: /Reveal answer/i }));
+          expect(screen.getByRole('button', { name: 'Good' })).toBeEnabled();
+        }
         await userEvent.click(await screen.findByRole('button', { name: 'More card options' }));
         expect(screen.queryByRole('button', { name: 'Regenerate audio' })).not.toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: 'Edit card' }));
@@ -196,6 +241,19 @@ describe('Rotating cloze review', () => {
     expect(actOnClozePilot).toHaveBeenCalledOnce();
   });
 
+  it('starts a resumed review on the prompt and grades the original attempt after a local reveal', async () => {
+    vi.mocked(beginClozePilot).mockResolvedValue(response('revealed'));
+    render(<ClozePilotReview targetId="target-1" />);
+    const reveal = await screen.findByRole('button', { name: /Reveal answer/i });
+    expect(screen.queryByText('postpone')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Good' })).not.toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: '3' });
+    await userEvent.click(reveal);
+    expect(actOnClozePilot).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Good' }));
+    expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'good');
+  });
+
   it('persists audio before playback and waits for its retry before grading', async () => {
     const revealed = response('revealed');
     revealed.attempt!.card.answer.answerAudio = {
@@ -210,7 +268,8 @@ describe('Rotating cloze review', () => {
       expect(pendingClozePlaybacks('1')).toHaveLength(1);
     });
     render(<ClozePilotReview targetId="target-1" />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Play answer audio' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Reveal answer/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Play answer audio' }));
     await waitFor(() => expect(recordClozePlayback).toHaveBeenCalledOnce());
     fireEvent.keyDown(document.body, { key: '3' });
     await screen.findByRole('button', { name: 'Retry the same action' });
@@ -332,8 +391,10 @@ describe('Rotating cloze review', () => {
     fireEvent.keyDown(document.body, { key: '3' });
     await screen.findByRole('alert');
     await userEvent.click(screen.getByRole('button', { name: 'Retry the same action' }));
+    expect(screen.getByRole('button', { name: 'Good' })).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(2));
-    expect(onComplete).toHaveBeenLastCalledWith(graded, 'good');
+    expect(onComplete).toHaveBeenLastCalledWith(graded, 'good', expect.any(Number));
+    expect(onComplete.mock.calls[1][2]).toBe(onComplete.mock.calls[0][2]);
     expect(beginClozePilot).toHaveBeenCalledOnce();
     expect(vi.mocked(actOnClozePilot).mock.calls.slice(1)).toEqual([
       ['target-1', 'attempt-1', 'good'],
