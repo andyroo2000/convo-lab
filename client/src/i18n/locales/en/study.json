@@ -930,6 +930,8 @@
     "unavailableChapter": "Current chapter (unavailable)"
   },
   "clozePilot": {
+    "audioChanged": "This example changed or has other draft edits. Open its example editor to update the audio.",
+    "useAudio": "Use this audio",
     "title": "Rotating cloze pilot",
     "description": "Online reviews with short rotating examples. Retrieve only the missing word; Space reveals, and 1–4 grades.",
     "back": "Back to study",

@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AudioPreviewProvider } from '../../../contexts/AudioPreviewContext';
+import { changeClozeContext, getClozeContexts } from '../../../lib/clozeContextApi';
+import { startClozeGeneration, getClozeGeneration } from '../../../lib/clozeGenerationApi';
 import { beginClozeActivity } from '../../../lib/clozeActivityApi';
 import ClozePilotReview from '../ClozePilotReview';
 import { StudyReplayHost, StudyReplayMount } from '../studyReplayContext';
@@ -13,6 +16,13 @@ import {
   type ClozePilotResponse,
 } from '../../../lib/clozePilotApi';
 import { baseCard, mockStudyCardMedia } from './studyCardPreviewFixtures';
+
+vi.mock('../../../lib/clozeContextApi');
+vi.mock('../../../lib/clozeGenerationApi', async (original) => ({
+  ...(await original<typeof import('../../../lib/clozeGenerationApi')>()),
+  startClozeGeneration: vi.fn(),
+  getClozeGeneration: vi.fn(),
+}));
 
 vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 1 } }) }));
 
@@ -172,6 +182,73 @@ describe('Rotating cloze review', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Problem with this example' }));
     expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'report');
     expect(actOnClozePilot).toHaveBeenCalledOnce();
+  });
+
+  it('regenerates the displayed example and keeps the same revealed attempt for grading', async () => {
+    const published = {
+      sentence: '試合を延期しました。',
+      voice_id: 'fishaudio:875668667eb94c20b09856b971d9ca2f',
+    };
+    const current = {
+      id: 'context-1',
+      targetId: 'target-1',
+      revision: 3,
+      editorVersion: 5,
+      draft: null,
+      published,
+      disabledAt: null,
+      removedAt: null,
+    };
+    vi.mocked(getClozeContexts).mockResolvedValue({
+      target: { id: 'target-1', label: '', sense: '' },
+      contexts: [current],
+    });
+    const generation = {
+      id: 'job',
+      kind: 'speech' as const,
+      expectedVersion: 5,
+      contextId: current.id,
+      status: 'ready' as const,
+      error: null,
+    };
+    vi.mocked(startClozeGeneration).mockResolvedValue({ generation });
+    vi.mocked(getClozeGeneration).mockResolvedValue({
+      generation,
+      context: { ...current, draft: { ...published, audio_asset_id: 'new' }, editorVersion: 6 },
+    });
+    const audio = {
+      id: 'new',
+      url: '/api/new-audio.mp3',
+      filename: 'new.mp3',
+      mediaKind: 'audio' as const,
+      source: 'generated' as const,
+    };
+    vi.mocked(changeClozeContext).mockResolvedValue({
+      context: { ...current, bundle: { answer: { answerAudio: audio } } },
+    });
+    vi.mocked(beginClozePilot).mockResolvedValue(response('revealed'));
+    render(
+      <AudioPreviewProvider>
+        <ClozePilotReview targetId="target-1" />
+      </AudioPreviewProvider>
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'More card options' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Regenerate audio' }));
+    const generate = await screen.findByRole('button', { name: 'Regenerate audio' });
+    await waitFor(() => expect(generate).toBeEnabled());
+    await userEvent.click(generate);
+    await userEvent.click(await screen.findByRole('button', { name: 'Use this audio' }));
+    expect(changeClozeContext).toHaveBeenCalledWith('target-1', 'context-1', {
+      action: 'publish',
+      expectedVersion: 6,
+    });
+    expect(screen.getByTestId('study-answer-audio-source')).toHaveAttribute(
+      'src',
+      expect.stringContaining('new-audio.mp3')
+    );
+    expect(beginClozePilot).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole('button', { name: 'Good' }));
+    expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'good');
   });
 
   it('persists audio before playback and waits for its retry before grading', async () => {

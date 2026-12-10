@@ -1,3 +1,4 @@
+import type { StudyMediaRef } from '@languageflow/shared/src/types';
 import { requestJson } from './apiClient';
 
 export interface ClozeContextContent {
@@ -23,6 +24,7 @@ export interface ClozeContext {
   targetId: string;
   revision: number;
   editorVersion: number;
+  bundle?: { answer?: { answerAudio?: StudyMediaRef } };
   draft: ClozeContextContent | null;
   published: ClozeContextContent | null;
   disabledAt: string | null;
