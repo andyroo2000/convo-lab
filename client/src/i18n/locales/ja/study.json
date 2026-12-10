@@ -906,6 +906,7 @@
     "unavailableChapter": "現在の章（取得できません）"
   },
   "clozePilot": {
+    "exampleUnavailable": "この例文は編集できなくなりました。",
     "randomVoice": "日本語の声をランダムに選ぶ",
     "audioChanged": "例文が変更されたか、ほかの下書きがあります。例文エディターで音声を更新してください。",
     "useAudio": "この音声を使う",

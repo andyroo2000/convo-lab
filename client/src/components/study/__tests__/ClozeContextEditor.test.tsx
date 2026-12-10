@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginClozeActivity } from '../../../lib/clozeActivityApi';
 import ClozeContextEditor from '../ClozeContextEditor';
+import LinkedClozeContextEditor from '../LinkedClozeContextEditor';
 import {
   changeClozeContext,
   getClozeContexts,
@@ -75,6 +76,22 @@ beforeEach(() => {
 });
 
 describe('Context authoring', () => {
+  it('opens the linked example and saves edits to its own revision', async () => {
+    render(<LinkedClozeContextEditor targetId="target-1" contextId={original.id} />);
+    const sentence = await screen.findByDisplayValue(original.published!.sentence);
+    fireEvent.change(sentence, { target: { value: 'テストです。' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(changeClozeContext).toHaveBeenLastCalledWith(
+      'target-1',
+      original.id,
+      expect.objectContaining({
+        action: 'save',
+        expectedVersion: original.editorVersion,
+        content: expect.objectContaining({ sentence: 'テストです。' }),
+      })
+    );
+  });
+
   it('copies a source by canonical sync identity and its actual revision', async () => {
     render(<ClozeContextEditor targetId="target-1" />);
     await userEvent.click(await screen.findByRole('button', { name: 'Use an existing card' }));

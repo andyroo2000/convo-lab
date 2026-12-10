@@ -87,6 +87,12 @@ function withQuizAudio(card: ClozePilotAttempt['card'], audio: StudyMediaRef | n
     : card;
 }
 
+function editExample(target: string, context: string | null) {
+  if (!context) return undefined;
+  const query = new URLSearchParams({ edit: 'contexts', target, context });
+  return () => window.open(`/app/study/cloze-pilot?${query}`, '_blank', 'noopener,noreferrer');
+}
+
 const ClozeQuizCard = ({ target, attempt, disabled, act }: ClozeCardProps & { target: string }) => {
   const { t } = useTranslation('study');
   const [editing, setEditing] = useState<string | null>(null);
@@ -116,6 +122,7 @@ const ClozeQuizCard = ({ target, attempt, disabled, act }: ClozeCardProps & { ta
         <StudyReviewActions
           card={attempt.card}
           disabled={disabled}
+          onEditExample={editExample(target, attempt.contextId)}
           onBury={() => act('bury')}
           onRegenerateAudio={
             revealed && attempt.contextId ? () => setEditing(attempt.contextId) : undefined

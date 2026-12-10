@@ -9,6 +9,7 @@ interface StudyReviewActionsProps {
   disabled?: boolean;
   buryLabel?: string;
   onRegenerateAudio?: () => void;
+  onEditExample?: () => void;
   onEdit?: () => void;
   onBury: () => void;
   onReportContext?: () => void;
@@ -23,6 +24,7 @@ const StudyReviewActions = ({
   disabled = false,
   buryLabel,
   onEdit,
+  onEditExample,
   onRegenerateAudio,
   onBury,
   onReportContext,
@@ -69,6 +71,7 @@ const StudyReviewActions = ({
           {menu.open ? (
             <div id={menuId} className="study-session-menu-items">
               {[
+                { action: onEditExample ?? onEdit, label: t('reviewActions.edit') },
                 { action: onRegenerateAudio, label: t('editor.regenerateAudio') },
                 { action: onBury, label: buryLabel ?? t('reviewActions.bury') },
                 { action: onReportContext, label: t('reviewActions.reportContext') },

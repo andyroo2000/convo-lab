@@ -174,6 +174,27 @@ describe('Rotating cloze review', () => {
     ]);
   });
 
+  it.each(['started', 'revealed'] as const)(
+    'opens the displayed example editor from the %s card menu',
+    async (status) => {
+      vi.mocked(beginClozePilot).mockResolvedValue(response(status));
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      try {
+        render(<ClozePilotReview targetId="target-1" />);
+        await userEvent.click(await screen.findByRole('button', { name: 'More card options' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Edit card' }));
+        expect(open).toHaveBeenCalledWith(
+          '/app/study/cloze-pilot?edit=contexts&target=target-1&context=context-1',
+          '_blank',
+          'noopener,noreferrer'
+        );
+        expect(actOnClozePilot).not.toHaveBeenCalled();
+      } finally {
+        open.mockRestore();
+      }
+    }
+  );
+
   it('hides the missing word and reports the context from the overflow before reveal', async () => {
     render(<ClozePilotReview targetId="target-1" />);
     await screen.findByRole('button', { name: 'More card options' });

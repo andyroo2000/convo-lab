@@ -930,6 +930,7 @@
     "unavailableChapter": "Current chapter (unavailable)"
   },
   "clozePilot": {
+    "exampleUnavailable": "This example is no longer available to edit.",
     "randomVoice": "Choose a random Japanese voice",
     "audioChanged": "This example changed or has other draft edits. Open its example editor to update the audio.",
     "useAudio": "Use this audio",
