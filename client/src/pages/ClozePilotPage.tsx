@@ -4,10 +4,15 @@ import { useTranslation } from 'react-i18next';
 import ClozePilotReview from '../components/study/ClozePilotReview';
 import ClozePolicyEditor from '../components/study/ClozePolicyEditor';
 import ClozeContextEditor from '../components/study/ClozeContextEditor';
+import LinkedClozeContextEditor from '../components/study/LinkedClozeContextEditor';
 import ClozeConversionEditor from '../components/study/ClozeConversionEditor';
 import { listClozePilotTargets, type ClozePilotTarget } from '../lib/clozePilotApi';
 
 const ClozeWorkspace = ({ targetId, edit }: { targetId: string; edit: string | null }) => {
+  const [params] = useSearchParams();
+  const contextId = params.get('context');
+  if (edit === 'contexts' && contextId)
+    return <LinkedClozeContextEditor key={contextId} targetId={targetId} contextId={contextId} />;
   if (edit === 'contexts') return <ClozeContextEditor targetId={targetId} />;
   if (edit === 'policy') return <ClozePolicyEditor targetId={targetId} />;
   return <ClozePilotReview targetId={targetId} />;

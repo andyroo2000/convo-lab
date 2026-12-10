@@ -29,7 +29,13 @@ function newContext(targetId: string): ClozeContext {
   };
 }
 
-const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
+const ClozeContextEditor = ({
+  targetId,
+  initialContext,
+}: {
+  targetId: string;
+  initialContext?: ClozeContext;
+}) => {
   const { t } = useTranslation('study');
   const { workspace, busy, error, reload, change } = useClozeContexts(targetId);
   const { enqueueActivity, flush } = useClozePlayback();
@@ -41,7 +47,9 @@ const ClozeContextEditor = ({ targetId }: { targetId: string }) => {
     [enqueueActivity, flush, targetId]
   );
   const recordAudio = useCallback(() => recordExposure('audio'), [recordExposure]);
-  const [selected, setSelected] = useState<ClozeContext>(() => newContext(targetId));
+  const [selected, setSelected] = useState<ClozeContext>(
+    () => initialContext ?? newContext(targetId)
+  );
   const [preview, setPreview] = useState<ClozeContextContent | null>(null);
   const [copying, setCopying] = useState(false);
   const [dirty, setDirty] = useState(false);
