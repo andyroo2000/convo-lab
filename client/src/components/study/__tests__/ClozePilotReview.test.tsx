@@ -410,7 +410,8 @@ describe('Rotating cloze review', () => {
     await screen.findByRole('alert');
     await userEvent.click(screen.getByRole('button', { name: 'Retry the same action' }));
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(2));
-    expect(onComplete).toHaveBeenLastCalledWith(graded, 'good');
+    expect(onComplete).toHaveBeenLastCalledWith(graded, 'good', expect.any(Number));
+    expect(onComplete.mock.calls[1][2]).toBe(onComplete.mock.calls[0][2]);
     expect(beginClozePilot).toHaveBeenCalledOnce();
     expect(vi.mocked(actOnClozePilot).mock.calls.slice(1)).toEqual([
       ['target-1', 'attempt-1', 'good'],

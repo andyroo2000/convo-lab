@@ -24,17 +24,25 @@ export interface ClozeReviewOptions {
   practiceMode?: boolean;
   lessonPhase?: 'preview' | 'quiz';
   lessonScope?: ClozeLessonScope;
-  onComplete?: (response: ClozePilotResponse, action: ClozePilotAction | 'skip') => Promise<void>;
+  onComplete?: (
+    response: ClozePilotResponse,
+    action: ClozePilotAction | 'skip',
+    actedAt?: number
+  ) => Promise<void>;
 }
 
 const finishAction = async (
   response: ClozePilotResponse,
   action: ClozePilotAction,
-  next: { complete: ClozeReviewOptions['onComplete']; begin: () => Promise<ClozePilotResponse> }
+  next: {
+    actedAt: number;
+    complete: ClozeReviewOptions['onComplete'];
+    begin: () => Promise<ClozePilotResponse>;
+  }
 ) => {
   if (action === 'reveal') return response;
   if (next.complete) {
-    await next.complete(response, action);
+    await next.complete(response, action, next.actedAt);
     return response;
   }
   return next.begin();
@@ -100,6 +108,7 @@ function useClozeAction(
     ) => {
       const attempt = view?.attempt;
       if (!attempt || retry) return;
+      const actedAt = Date.now();
       await run(async (isCurrent) => {
         await flush();
         if (!isCurrent()) throw new Error('The study session changed.');
@@ -107,7 +116,7 @@ function useClozeAction(
         const response = await holdResult(pending);
         if (!isCurrent()) return response;
         setPractice(response.attempt?.status === 'practice');
-        return finishAction(response, action, { complete: completed.current, begin });
+        return finishAction(response, action, { complete: completed.current, begin, actedAt });
       });
     },
     [view, retry, run, targetId, begin, flush, completed, setPractice]

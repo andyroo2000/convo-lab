@@ -87,14 +87,14 @@ export default function useStudyRotatingReview(
   interactions: StudyReviewSessionInteractions
 ) {
   const completed = useRef(new Set<string>());
-  return async (response: ClozePilotResponse, action: CompletionAction) => {
+  return async (response: ClozePilotResponse, action: CompletionAction, actedAt = Date.now()) => {
     const card = core.currentCard;
     if (!card) return;
     const epoch = core.state.sessionEpochRef.current;
     const key = `${epoch}:${response.attempt?.id ?? ulid()}:${action}`;
     if (completed.current.has(key)) return;
     const snapshot = interactions.captureUndoSnapshot();
-    const durationMs = Math.max(0, Date.now() - core.state.cardStartedAtRef.current);
+    const durationMs = Math.max(0, actedAt - core.state.cardStartedAtRef.current);
     const { session, cardAfter } = await loadCompletion(core, response);
     if (core.state.sessionEpochRef.current !== epoch || core.currentCardRef.current?.id !== card.id)
       return;
