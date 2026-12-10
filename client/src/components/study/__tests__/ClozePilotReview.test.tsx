@@ -225,6 +225,19 @@ describe('Rotating cloze review', () => {
     expect(actOnClozePilot).toHaveBeenCalledOnce();
   });
 
+  it('starts a resumed review on the prompt and grades the original attempt after a local reveal', async () => {
+    vi.mocked(beginClozePilot).mockResolvedValue(response('revealed'));
+    render(<ClozePilotReview targetId="target-1" />);
+    const reveal = await screen.findByRole('button', { name: /Reveal answer/i });
+    expect(screen.queryByText('postpone')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Good' })).not.toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: '3' });
+    await userEvent.click(reveal);
+    expect(actOnClozePilot).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Good' }));
+    expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'good');
+  });
+
   it('regenerates the displayed example and keeps the same revealed attempt for grading', async () => {
     const published = {
       sentence: '試合を延期しました。',
@@ -273,7 +286,8 @@ describe('Rotating cloze review', () => {
         <ClozePilotReview targetId="target-1" />
       </AudioPreviewProvider>
     );
-    await userEvent.click(await screen.findByRole('button', { name: 'More card options' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Reveal answer/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'More card options' }));
     await userEvent.click(screen.getByRole('button', { name: 'Regenerate audio' }));
     const generate = await screen.findByRole('button', { name: 'Regenerate audio' });
     await waitFor(() => expect(generate).toBeEnabled());
@@ -306,7 +320,8 @@ describe('Rotating cloze review', () => {
       expect(pendingClozePlaybacks('1')).toHaveLength(1);
     });
     render(<ClozePilotReview targetId="target-1" />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Play answer audio' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Reveal answer/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Play answer audio' }));
     await waitFor(() => expect(recordClozePlayback).toHaveBeenCalledOnce());
     fireEvent.keyDown(document.body, { key: '3' });
     await screen.findByRole('button', { name: 'Retry the same action' });

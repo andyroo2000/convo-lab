@@ -33,11 +33,9 @@ type ClozeCardProps = {
 
 function useQuizReveal({ attempt, disabled, act }: Omit<ClozeCardProps, 'selectedGrade'>) {
   const [quizRevealed, setQuizRevealed] = useState(false);
-  const revealed = attempt.status === 'revealed' && (!attempt.initialLearning || quizRevealed);
+  const revealed = quizRevealed && attempt.status === 'revealed';
   const layout = useClozeQuizLayout();
-  const answerAudioRef = useRevealedAudio(
-    layout.face === 'mobile-focus' && quizRevealed && revealed && !disabled
-  );
+  const answerAudioRef = useRevealedAudio(layout.face === 'mobile-focus' && revealed && !disabled);
   const answer = (action: Parameters<PilotSession['act']>[0]) => {
     if (action === 'reveal') {
       setQuizRevealed(true);
