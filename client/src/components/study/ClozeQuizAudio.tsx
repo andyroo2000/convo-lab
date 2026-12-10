@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StudyMediaRef } from '@languageflow/shared/src/types';
-import VoiceSelect from '../common/VoiceSelect';
+import ClozeVoiceSelect from './ClozeVoiceSelect';
 import useClozeGeneration from '../../hooks/useClozeGeneration';
 import type { ClozeContext } from '../../lib/clozeContextApi';
 import { loadQuizContext, saveQuizVoice, publishQuizAudio } from '../../lib/clozeQuizAudio';
@@ -33,11 +33,7 @@ const ClozeQuizAudio = ({ target, contextId, attempt, onSaved, onClose }: Props)
           return;
         }
         setContext(current);
-        setVoice(
-          current.draft?.voice_id ??
-            current.published?.voice_id ??
-            'fishaudio:875668667eb94c20b09856b971d9ca2f'
-        );
+        setVoice((current.draft ?? current.published)?.voice_id ?? '');
       })
       .catch((failure: Error) => {
         if (active) setError(failure.message);
@@ -81,10 +77,8 @@ const ClozeQuizAudio = ({ target, contextId, attempt, onSaved, onClose }: Props)
 
   return (
     <section aria-label={t('editor.regenerateAudio')} className="mx-auto w-full max-w-xl space-y-3">
-      <VoiceSelect
+      <ClozeVoiceSelect
         id="quiz-audio-voice"
-        label={t('form.answerAudioVoice')}
-        language="ja"
         value={voice}
         onChange={setVoice}
         disabled={!context || busy || Boolean(job.request)}

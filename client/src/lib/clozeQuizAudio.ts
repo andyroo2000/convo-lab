@@ -41,11 +41,11 @@ export async function loadQuizContext(
 
 export async function saveQuizVoice(context: ClozeContext, voice: string) {
   const content = context.draft ?? context.published;
-  if (!content || voice === content.voice_id) return context;
+  if (!content || voice === (content.voice_id ?? '')) return context;
   const result = await changeClozeContext(context.targetId, context.id, {
     action: 'save',
     expectedVersion: context.editorVersion,
-    content: { ...content, voice_id: voice },
+    content: { ...content, voice_id: voice || null },
   });
   return result.context;
 }

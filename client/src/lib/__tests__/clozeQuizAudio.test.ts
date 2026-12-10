@@ -38,6 +38,16 @@ it('saves the chosen voice on the displayed example before requesting speech', a
   });
 });
 
+it('clears an assigned voice when the learner requests random audio', async () => {
+  vi.mocked(changeClozeContext).mockResolvedValue({ context });
+  await saveQuizVoice(context, '');
+  expect(changeClozeContext).toHaveBeenCalledWith('target', 'example', {
+    action: 'save',
+    expectedVersion: 4,
+    content: { ...context.published, voice_id: null },
+  });
+});
+
 it.each([
   { editorVersion: 6, draft: null },
   { editorVersion: 5, draft: { sentence: '別の例文' } },
