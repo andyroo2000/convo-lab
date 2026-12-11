@@ -11,6 +11,8 @@ import type {
   StudyPromptPayload,
 } from '@languageflow/shared/src/types';
 
+import { STUDY_CANDIDATE_VISUAL_POS_LABELS_JA } from '@languageflow/shared/src/studyConstants';
+
 import { isAudioLedPromptCard } from './studyCardUtils';
 
 export interface StudyCardFormValues {
@@ -74,9 +76,16 @@ function displayOverride(value: string | null | undefined, fallback: string | nu
   return value === fallback ? '' : (value ?? '');
 }
 
-function frontHint({ prompt, answer }: StudyCardSummary, kind: StudyCardCreationKind) {
-  const imageOnly = kind === 'production-image' && !prompt.cueText;
-  if (imageOnly && prompt.cueMeaning === answer.meaning) return '';
+const visualLabels = new Set<string>(STUDY_CANDIDATE_VISUAL_POS_LABELS_JA);
+
+function hiddenImageMeaning(prompt: StudyPromptPayload, kind?: StudyCardCreationKind) {
+  if (kind !== 'production-image' || prompt.cueText) return null;
+  const hint = prompt.cueMeaning ?? '';
+  return visualLabels.has(hint) ? null : hint;
+}
+
+function frontHint({ prompt }: StudyCardSummary, kind: StudyCardCreationKind) {
+  if (hiddenImageMeaning(prompt, kind)) return '';
   return prompt.cueMeaning ?? '';
 }
 
@@ -199,11 +208,26 @@ export function defaultCueText(values: StudyCardFormValues, kind?: StudyCardCrea
   return '';
 }
 
-function standardPrompt(
+function imageHintFields(
   values: StudyCardFormValues,
-  previous: StudyPromptPayload,
+  card?: StudyCardSummary,
   kind?: StudyCardCreationKind
 ) {
+  const cueMeaning = emptyToNull(values.cueMeaning);
+  if (!card) return { cueMeaning };
+  const hidden = hiddenImageMeaning(card.prompt, kind);
+  if (!hidden || hidden === card.answer.meaning) return { cueMeaning };
+  if (!values.cueText && !cueMeaning) return { cueMeaning: hidden };
+  // Text prompts display cueMeaning. Preserve unrelated hidden import text outside that hint.
+  return { cueMeaning, legacyImageCueMeaning: hidden };
+}
+
+function standardPrompt(
+  values: StudyCardFormValues,
+  card?: StudyCardSummary,
+  kind?: StudyCardCreationKind
+) {
+  const previous = card?.prompt ?? {};
   // Audio-led cards have no editable front text. Keep imported metadata untouched.
   if (kind === 'audio-recognition')
     return { cueText: null, cueReading: null, cueMeaning: null, ...previous };
@@ -212,7 +236,7 @@ function standardPrompt(
     ...previous,
     cueText: emptyToNull(values.cueText || fallback),
     cueReading: emptyToNull(values.cueReading),
-    cueMeaning: emptyToNull(values.cueMeaning),
+    ...imageHintFields(values, card, kind),
   };
 }
 
@@ -224,7 +248,7 @@ export const buildStudyCardFormPayload = (
   if (values.cardType === 'cloze') return clozePayload(values, card);
   return {
     cardType: values.cardType,
-    prompt: standardPrompt(values, card?.prompt ?? {}, kind),
+    prompt: standardPrompt(values, card, kind),
     answer: standardAnswer(values, card?.answer ?? {}),
   };
 };

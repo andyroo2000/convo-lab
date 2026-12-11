@@ -240,11 +240,12 @@ function updateAudio(
 ) {
   const prompt = { ...payload.prompt };
   const answer = { ...payload.answer };
+  const selectedDefault = answer.answerAudioVoiceId === (defaultVoice || null);
   if (regenerated) {
     if (regenerated.prompt.cueAudio || prompt.cueAudio)
       prompt.cueAudio = regenerated.prompt.cueAudio;
     answer.answerAudio = regenerated.answer.answerAudio;
-  } else if (!original.answer.answerAudioVoiceId && answer.answerAudioVoiceId === defaultVoice) {
+  } else if (!original.answer.answerAudioVoiceId && selectedDefault) {
     delete answer.answerAudioVoiceId;
   }
   return { prompt, answer };

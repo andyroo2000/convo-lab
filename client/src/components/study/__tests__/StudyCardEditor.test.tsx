@@ -70,6 +70,25 @@ describe('StudyCardEditor', () => {
     expect(screen.getByTestId('study-answer-audio-source')).toHaveAttribute('src', audioPrompt.url);
   });
 
+  it.each([undefined, 'default-voice'])(
+    'does not add a voice when editing notes with default %s',
+    async (defaultVoice) => {
+      const card = { ...audioRecognitionCard, answer: { expression: '会社' } };
+      const onSave = vi.fn();
+      render(
+        <StudyCardEditor
+          card={card}
+          onSave={onSave}
+          onCancel={vi.fn()}
+          defaultAnswerAudioVoiceId={defaultVoice}
+        />
+      );
+      await userEvent.type(screen.getByLabelText('Notes'), 'Updated');
+      await userEvent.click(screen.getByRole('button', { name: 'Save card' }));
+      expect(onSave.mock.calls[0][0].answer).not.toHaveProperty('answerAudioVoiceId');
+    }
+  );
+
   it('preserves independent front and back assets when editing notes', async () => {
     const onSave = vi.fn();
     const card = {

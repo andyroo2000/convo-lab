@@ -55,6 +55,37 @@ describe('studyCardFormModel', () => {
     expect(result.answer.restoredText).toBe(card.answer.restoredText);
   });
 
+  it.each([
+    ['名詞', { cueMeaning: '名詞' }],
+    ['company', { cueMeaning: null }],
+    ['former description', { cueMeaning: null, legacyImageCueMeaning: 'former description' }],
+  ] as const)(
+    'keeps hidden image descriptions separate from visible hints (%s)',
+    (cueMeaning, expected) => {
+      const card = {
+        ...clozeCardWithDerivedHint(),
+        cardType: 'production' as const,
+        prompt: {
+          cueMeaning,
+          cueImage: {
+            url: '/photo.png',
+            filename: 'photo.png',
+            mediaKind: 'image' as const,
+            source: 'generated' as const,
+          },
+        },
+        answer: { expression: '会社', meaning: 'company' },
+      };
+      const values = getStudyCardFormValues({ card });
+      const result = buildStudyCardFormPayload({ ...values, cueText: 'Where?' }, card);
+      expect(result.prompt).toMatchObject({
+        ...expected,
+        cueText: 'Where?',
+        cueImage: card.prompt.cueImage,
+      });
+    }
+  );
+
   it('rebuilds the restored sentence and hidden answer from changed bracket spans', () => {
     const original = clozeCardWithDerivedHint();
     const card = {
