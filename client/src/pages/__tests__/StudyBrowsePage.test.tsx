@@ -484,10 +484,10 @@ describe('StudyBrowsePage', () => {
       expect(window.location.search).toBe('?noteId=note-2&cardId=card-2');
     });
     expect(await screen.findByTestId('study-card-editor')).toBeInTheDocument();
-    expect(screen.getByLabelText('Answer')).toHaveValue('お風呂に虫がいる！');
-    expect(screen.getByLabelText('Answer reading')).toHaveValue('お風呂[ふろ]に虫[むし]がいる！');
-    expect(screen.getByLabelText('Answer reading')).toBeEnabled();
-    expect(screen.getByLabelText('Answer meaning')).toHaveValue('There are bugs in the bath!');
+    expect(screen.getByLabelText('Sentence')).toHaveValue('お風呂に虫[がいる]！');
+    expect(screen.getByLabelText('Reading')).toHaveValue('お風呂[ふろ]に虫[むし]がいる！');
+    expect(screen.getByLabelText('Reading')).toBeEnabled();
+    expect(screen.getByLabelText('Meaning')).toHaveValue('There are bugs in the bath!');
     expect(screen.queryByRole('button', { name: 'Front' })).not.toBeInTheDocument();
   });
 
@@ -586,6 +586,7 @@ describe('StudyBrowsePage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Card preview' })).toBeInTheDocument();
     expect(screen.getByText('Prompt side')).toBeInTheDocument();
+    expect(screen.getByText('かいしゃ', { selector: 'rt' })).toBeInTheDocument();
     expect(screen.getAllByText('会社').length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Answer' }));
     expect(screen.getAllByText('company').length).toBeGreaterThan(0);
@@ -633,8 +634,8 @@ describe('StudyBrowsePage', () => {
     expect(screen.getByLabelText('Answer audio voice')).toHaveTextContent('Naoki');
     expect(screen.getByLabelText('Phonetic audio override')).toHaveValue('かいしゃ');
 
-    await userEvent.clear(screen.getByLabelText('Answer meaning'));
-    await userEvent.type(screen.getByLabelText('Answer meaning'), 'business');
+    await userEvent.clear(screen.getByLabelText('Meaning'));
+    await userEvent.type(screen.getByLabelText('Meaning'), 'business');
     await userEvent.click(screen.getByRole('button', { name: 'Save card' }));
 
     await waitFor(() => {
@@ -746,7 +747,7 @@ describe('StudyBrowsePage', () => {
     const noteItems = await screen.findAllByTestId('study-browser-note-item');
     await userEvent.click(within(noteItems[1]).getByText('お風呂に虫[...]！'));
 
-    expect(await screen.findByLabelText('Answer')).toHaveValue('お風呂に虫がいる！');
+    expect(await screen.findByLabelText('Sentence')).toHaveValue('お風呂に虫[がいる]！');
     await waitFor(() => {
       expect(screen.getByTestId('study-editor-answer-audio-source')).toHaveAttribute(
         'src',

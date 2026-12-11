@@ -125,7 +125,7 @@ describe('StudyPage editing and session actions', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit card' }));
 
-    const meaningInput = screen.getByLabelText('Answer meaning');
+    const meaningInput = screen.getByLabelText('Meaning');
     await userEvent.clear(meaningInput);
     await userEvent.type(meaningInput, 'business');
 

@@ -30,24 +30,24 @@ describe('StudyCreatePage: manual media and card modes', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
     expect(screen.getByLabelText('Image placement')).toHaveValue('none');
 
-    await chooseManualCardType(/Audio recognition/);
+    await chooseManualCardType(/Listen/);
     expect(screen.getByLabelText('Image placement')).toHaveValue('none');
 
-    await chooseManualCardType(/Production from text/);
+    await chooseManualCardType(/Recall from text/);
     expect(screen.getByLabelText('Image placement')).toHaveValue('none');
 
-    await chooseManualCardType(/Production from image/);
+    await chooseManualCardType(/Recall from image/);
     expect(screen.getByLabelText('Image placement')).toHaveValue('prompt');
     await userEvent.type(
       screen.getByLabelText('Image prompt'),
       'A realistic photo of cloudy weather. No text.'
     );
 
-    await chooseManualCardType(/Cloze/);
+    await chooseManualCardType(/Fill in the blank/);
     expect(screen.getByLabelText('Image placement')).toHaveValue('both');
     expect(screen.getByLabelText('Image prompt')).toHaveValue('');
 
-    await chooseManualCardType(/Text recognition/);
+    await chooseManualCardType(/Read/);
     expect(screen.getByLabelText('Image placement')).toHaveValue('none');
   });
 
@@ -84,10 +84,12 @@ describe('StudyCreatePage: manual media and card modes', () => {
         expect.objectContaining({ id: 'draft-1' })
       )
     );
-    expect(screen.getByRole('combobox', { name: 'Card type' })).toHaveTextContent('Cloze');
+    expect(screen.getByRole('combobox', { name: 'Card type' })).toHaveTextContent(
+      'Fill in the blank'
+    );
     expect(screen.getByLabelText('Image placement')).toHaveValue('both');
-    expect(screen.getByLabelText('Cloze text')).toHaveValue('');
-    expect(screen.getByLabelText('Answer')).toHaveValue('');
+    expect(screen.getByLabelText('Sentence')).toHaveValue('');
+    expect(screen.queryByLabelText('Answer')).not.toBeInTheDocument();
   });
 
   it('regenerates manual card audio and submits the refreshed preview audio', async () => {
@@ -237,9 +239,8 @@ describe('StudyCreatePage: manual media and card modes', () => {
     renderPage();
 
     await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
-    await userEvent.type(screen.getByLabelText('Prompt text'), '会社');
-    await userEvent.type(screen.getByLabelText('Answer expression'), '会社');
-    await userEvent.type(screen.getByLabelText('Answer meaning'), 'company');
+    await userEvent.type(screen.getByLabelText('Japanese'), '会社');
+    await userEvent.type(screen.getByLabelText('Meaning'), 'company');
     await userEvent.click(screen.getByRole('button', { name: 'Preview card' }));
 
     expect(screen.getByRole('dialog', { name: 'Card preview' })).toBeInTheDocument();
@@ -256,8 +257,8 @@ describe('StudyCreatePage: manual media and card modes', () => {
     renderPage();
 
     await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
-    await chooseManualCardType(/Cloze/);
-    fireEvent.change(screen.getByLabelText('Cloze text'), {
+    await chooseManualCardType(/Fill in the blank/);
+    fireEvent.change(screen.getByLabelText('Sentence'), {
       target: { value: '試合に[勝ちました]。' },
     });
     await userEvent.click(screen.getByRole('button', { name: 'Preview card' }));
@@ -273,8 +274,8 @@ describe('StudyCreatePage: manual media and card modes', () => {
     renderPage();
 
     await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
-    await chooseManualCardType(/Production from image/);
-    await userEvent.type(screen.getByLabelText('Prompt text'), 'cloudy weather');
+    await chooseManualCardType(/Recall from image/);
+    await userEvent.type(screen.getByLabelText('Front text (optional)'), 'cloudy weather');
     await userEvent.click(screen.getByRole('button', { name: 'Fill remaining fields' }));
 
     expect(createManualDraftMock).toHaveBeenCalledWith(
@@ -286,12 +287,24 @@ describe('StudyCreatePage: manual media and card modes', () => {
     );
   });
 
+  it('requires a hidden span before queueing a cloze draft', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
+    await chooseManualCardType(/Fill in the blank/);
+    fireEvent.change(screen.getByLabelText('Sentence'), {
+      target: { value: '試合に勝ちました。' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Fill remaining fields' }));
+    expect(createManualDraftMock).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Sentence')).toBeInvalid();
+  });
+
   it('queues cloze drafts with both-side image placement', async () => {
     renderPage();
 
     await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
-    await chooseManualCardType(/Cloze/);
-    fireEvent.change(screen.getByLabelText('Cloze text'), {
+    await chooseManualCardType(/Fill in the blank/);
+    fireEvent.change(screen.getByLabelText('Sentence'), {
       target: { value: '試合に[勝ちました]。' },
     });
     await userEvent.click(screen.getByRole('button', { name: 'Fill remaining fields' }));
@@ -310,7 +323,7 @@ describe('StudyCreatePage: manual media and card modes', () => {
     renderPage();
 
     await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
-    await chooseManualCardType(/Production from image/);
+    await chooseManualCardType(/Recall from image/);
 
     expect(screen.getByRole('button', { name: 'Regenerate audio' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Generate image' })).toBeDisabled();

@@ -1,4 +1,5 @@
 import type {
+  StudyCardCreationKind,
   StudyCardImagePlacement,
   StudyCardSummary,
   StudyMediaRef,
@@ -17,19 +18,22 @@ import { useTranslation } from 'react-i18next';
 import StudyAudioPlayer from './StudyAudioPlayer';
 import type { AudioPlayerHandle } from './StudyAudioPlayer';
 import StudyCardAudioSettingsFields from './StudyCardAudioSettingsFields';
+import StudyCandidateCardPreviewModal from './StudyCandidatePreview';
 import StudyCardFormFields from './StudyCardFormFields';
 import StudyCardImageControls from './StudyCardImageControls';
 import {
   useStudyCardForm,
+  studyCardEditorKind,
   type StudyCardFormPayload,
   type StudyCardFormValues,
 } from './studyCardFormModel';
-import { getStudyCardAudio, isAudioLedPromptCard, toAssetUrl } from './studyCardUtils';
+import { getStudyCardAudio, toAssetUrl } from './studyCardUtils';
 import { isCapturedDialogueCard } from './studyCapturedSource';
 
 interface StudyCardEditorProps {
   card: StudyCardSummary;
   onCancel: () => void;
+  preview?: { open: boolean; onClose: () => void; onEdit: () => void };
   onSave: (payload: {
     prompt: StudyCardSummary['prompt'];
     answer: StudyCardSummary['answer'];
@@ -96,6 +100,7 @@ interface EditorActionsProps {
   isSaving: boolean;
   onCancel: () => void;
   onDelete?: () => Promise<void> | void;
+  onPreview?: () => void;
   onRegenerateAudio?: () => void;
 }
 
@@ -209,22 +214,39 @@ const useRegeneratedAudioPlayback = (
   }, [answerAudioUrl, playRequest, playerRef]);
 };
 
-const attachCurrentMedia = (
+function updateImage(
   payload: StudyCardFormPayload,
-  imageRole: StudyCardImagePlacement,
-  image: StudyMediaRef | null,
-  answerAudio: StudyMediaRef | null
-) => ({
-  prompt: {
-    ...payload.prompt,
-    cueImage: imageRole === 'prompt' || imageRole === 'both' ? image : null,
-  },
-  answer: {
-    ...payload.answer,
-    answerAudio,
-    answerImage: imageRole === 'answer' || imageRole === 'both' ? image : null,
-  },
-});
+  original: StudyCardSummary,
+  role: StudyCardImagePlacement,
+  image: StudyMediaRef | null
+) {
+  // Separate prompt and answer assets may coexist on imported cards.
+  const initial = getCardMediaSnapshot(original);
+  if (image === initial.image && role === initial.imageRole) return payload;
+  return {
+    ...payload,
+    prompt: { ...payload.prompt, cueImage: role === 'prompt' || role === 'both' ? image : null },
+    answer: { ...payload.answer, answerImage: role === 'answer' || role === 'both' ? image : null },
+  };
+}
+
+function updateAudio(
+  payload: StudyCardFormPayload,
+  original: StudyCardSummary,
+  regenerated: StudyCardSummary | null,
+  defaultVoice?: string
+) {
+  const prompt = { ...payload.prompt };
+  const answer = { ...payload.answer };
+  if (regenerated) {
+    if (regenerated.prompt.cueAudio || prompt.cueAudio)
+      prompt.cueAudio = regenerated.prompt.cueAudio;
+    answer.answerAudio = regenerated.answer.answerAudio;
+  } else if (!original.answer.answerAudioVoiceId && answer.answerAudioVoiceId === defaultVoice) {
+    delete answer.answerAudioVoiceId;
+  }
+  return { prompt, answer };
+}
 
 const getRegeneratedImage = (card: StudyCardSummary, imageRole: StudyCardImagePlacement) => {
   if (imageRole === 'prompt') return card.prompt.cueImage;
@@ -232,7 +254,15 @@ const getRegeneratedImage = (card: StudyCardSummary, imageRole: StudyCardImagePl
   return card.answer.answerImage;
 };
 
-const StudyCardEditorHeader = ({ cardType }: { cardType: StudyCardSummary['cardType'] }) => {
+const kindLabel = {
+  'text-recognition': 'form.textRecognition',
+  'audio-recognition': 'form.audioRecognition',
+  'production-image': 'form.productionImage',
+  'production-text': 'form.productionText',
+  cloze: 'form.cloze',
+} as const;
+
+const StudyCardEditorHeader = ({ kind }: { kind: StudyCardCreationKind }) => {
   const { t } = useTranslation('study');
 
   return (
@@ -242,7 +272,7 @@ const StudyCardEditorHeader = ({ cardType }: { cardType: StudyCardSummary['cardT
         <p className="text-sm text-gray-500">{t('editor.description')}</p>
       </div>
       <span className="rounded-full bg-cream px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-gray-600">
-        {cardType}
+        {t(kindLabel[kind])}
       </span>
     </div>
   );
@@ -264,28 +294,33 @@ const EditorImageControls = ({
   const { t } = useTranslation('study');
 
   return (
-    <StudyCardImageControls
-      allowGeneration={allowGeneration}
-      altText={t('editor.currentImage')}
-      imagePlacement={imageRole}
-      imagePrompt={imagePrompt}
-      imagePromptId="study-edit-image-prompt"
-      imagePromptLabel={t('editor.imagePrompt')}
-      imagePromptMaxLength={imagePromptMaxLength}
-      imagePromptRequired={false}
-      isRegenerateDisabled={!canRegenerate || isBusy}
-      isRegenerating={isRegenerating}
-      onImagePlacementChange={onImagePlacementChange}
-      onImagePromptChange={onImagePromptChange}
-      onRegenerate={onRegenerate}
-      previewUrl={imageUrl}
-      regenerateLabel={
-        isRegenerating
-          ? t(imageUrl ? 'editor.regeneratingImage' : 'editor.generatingImage')
-          : t(imageUrl ? 'editor.regenerateImage' : 'editor.generateImage')
-      }
-      title={t('editor.currentImage')}
-    />
+    <details className="space-y-3" open={Boolean(imageUrl)}>
+      <summary className="cursor-pointer text-sm font-medium text-gray-700">
+        {t('form.imageSettings')}
+      </summary>
+      <StudyCardImageControls
+        allowGeneration={allowGeneration}
+        altText={t('editor.currentImage')}
+        imagePlacement={imageRole}
+        imagePrompt={imagePrompt}
+        imagePromptId="study-edit-image-prompt"
+        imagePromptLabel={t('editor.imagePrompt')}
+        imagePromptMaxLength={imagePromptMaxLength}
+        imagePromptRequired={false}
+        isRegenerateDisabled={!canRegenerate || isBusy}
+        isRegenerating={isRegenerating}
+        onImagePlacementChange={onImagePlacementChange}
+        onImagePromptChange={onImagePromptChange}
+        onRegenerate={onRegenerate}
+        previewUrl={imageUrl}
+        regenerateLabel={
+          isRegenerating
+            ? t(imageUrl ? 'editor.regeneratingImage' : 'editor.generatingImage')
+            : t(imageUrl ? 'editor.regenerateImage' : 'editor.generateImage')
+        }
+        title={t('editor.currentImage')}
+      />
+    </details>
   );
 };
 
@@ -320,6 +355,7 @@ const EditorActions = ({
   isSaving,
   onCancel,
   onDelete,
+  onPreview,
   onRegenerateAudio,
 }: EditorActionsProps) => {
   const { t } = useTranslation('study');
@@ -329,6 +365,16 @@ const EditorActions = ({
       <button type="submit" disabled={isBusy} className="app-button-primary">
         {isSaving ? t('editor.saving') : t('editor.save')}
       </button>
+      {onPreview && (
+        <button
+          type="button"
+          onClick={onPreview}
+          disabled={isBusy}
+          className="app-button-secondary"
+        >
+          {t('create.previewCard')}
+        </button>
+      )}
       {onRegenerateAudio ? (
         <button
           type="button"
@@ -353,6 +399,7 @@ const EditorActions = ({
 
 const StudyCardEditor = ({
   card,
+  preview,
   onCancel,
   onSave,
   onRegenerateAudio,
@@ -367,6 +414,11 @@ const StudyCardEditor = ({
   defaultAnswerAudioVoiceId,
 }: StudyCardEditorProps) => {
   const formCard = useCardFormSnapshot(card);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const regeneratedAudio = useRef<StudyCardSummary | null>(null);
+  useEffect(() => {
+    regeneratedAudio.current = null;
+  }, [formCard]);
   const { values, setField, setValues, buildPayload } = useStudyCardForm({ card: formCard });
   const [currentAnswerAudio, setCurrentAnswerAudio] = useState(getStudyCardAudio(card));
   const [currentImage, setCurrentImage] = useState(
@@ -394,14 +446,21 @@ const StudyCardEditor = ({
   });
   useRegeneratedAudioPlayback(answerAudioUrl, audioPlayRequest, audioPlayerRef);
 
+  const kind = studyCardEditorKind({
+    ...formCard,
+    prompt: {
+      ...formCard.prompt,
+      cueImage: imageRole === 'prompt' || imageRole === 'both' ? currentImage : null,
+    },
+  });
+  const currentPayload = () => {
+    const payload = updateImage(buildPayload(kind), formCard, imageRole, currentImage);
+    return updateAudio(payload, formCard, regeneratedAudio.current, defaultAnswerAudioVoiceId);
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    const payload = buildPayload();
-    if (isAudioLedPromptCard(card)) {
-      // The form snapshot preserves unsaved text, but its audio may have been retired by regeneration.
-      payload.prompt = { ...payload.prompt, cueAudio: currentAnswerAudio };
-    }
-    await onSave(attachCurrentMedia(payload, imageRole, currentImage, currentAnswerAudio));
+    await onSave(currentPayload());
   };
 
   const handleRegenerateImage = async () => {
@@ -428,6 +487,7 @@ const StudyCardEditor = ({
         answerAudioTextOverride: values.answerAudioTextOverride || null,
       });
       if (!updatedCard) return;
+      regeneratedAudio.current = updatedCard;
       setCurrentAnswerAudio(getStudyCardAudio(updatedCard));
       setAudioPlayRequest((requestId) => requestId + 1);
     } catch {
@@ -437,13 +497,13 @@ const StudyCardEditor = ({
 
   return (
     <form data-testid="study-card-editor" className="space-y-5" onSubmit={handleSubmit}>
-      <StudyCardEditorHeader cardType={card.cardType} />
+      <StudyCardEditorHeader kind={kind} />
       <StudyCardFormFields
         values={values}
         idPrefix="study-edit"
         includeAudioSettings={false}
         includeSentenceFields
-        hidePromptFields={isAudioLedPromptCard(card)}
+        creationKind={kind}
         onFieldChange={setField}
       />
       <EditorImageControls
@@ -477,8 +537,16 @@ const StudyCardEditor = ({
         isSaving={isSaving}
         onCancel={onCancel}
         onDelete={onDelete}
+        onPreview={preview ? undefined : () => setPreviewOpen(true)}
         onRegenerateAudio={onRegenerateAudio ? handleRegenerateAudio : undefined}
       />
+      {(preview?.open ?? previewOpen) && (
+        <StudyCandidateCardPreviewModal
+          card={{ ...card, ...currentPayload(), presentation: null }}
+          onClose={preview?.onClose ?? (() => setPreviewOpen(false))}
+          onEdit={preview?.onEdit}
+        />
+      )}
     </form>
   );
 };

@@ -71,7 +71,7 @@ describe('StudyCardEditor regenerated audio', () => {
       };
       const { rerender } = render(<StudyCardEditor {...props} />);
       await userEvent.clear(screen.getByDisplayValue('company'));
-      await userEvent.type(screen.getByLabelText('Answer meaning'), 'A company.');
+      await userEvent.type(screen.getByLabelText('Meaning'), 'A company.');
       await userEvent.click(screen.getByRole('button', { name: 'Regenerate audio' }));
       await waitFor(() =>
         expect(screen.getByTestId('study-editor-answer-audio-source')).toHaveAttribute(

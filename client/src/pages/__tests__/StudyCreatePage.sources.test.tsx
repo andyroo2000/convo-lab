@@ -24,9 +24,8 @@ describe('card creation source placement', () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
     await chooseSource();
-    await userEvent.type(screen.getByLabelText('Prompt text'), '会社');
-    await userEvent.type(screen.getByLabelText('Answer expression'), '会社');
-    await userEvent.type(screen.getByLabelText('Answer meaning'), 'company');
+    await userEvent.type(screen.getByLabelText('Japanese'), '会社');
+    await userEvent.type(screen.getByLabelText('Meaning'), 'company');
     await userEvent.click(screen.getByRole('button', { name: 'Fill remaining fields' }));
     expect(createManualDraftMock).toHaveBeenCalledWith(expect.objectContaining(placement));
   });
