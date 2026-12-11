@@ -96,7 +96,8 @@ function frontValues(card: StudyCardSummary, kind: StudyCardCreationKind) {
   }
   const isRead = kind === 'text-recognition';
   const defaultText = isRead ? answer.expression : null;
-  const defaultReading = isRead ? answer.expressionReading : null;
+  const sharedFront = isRead && prompt.cueText === answer.expression;
+  const defaultReading = sharedFront ? answer.expressionReading : null;
   return {
     cueText: displayOverride(prompt.cueText, defaultText),
     cueReading: displayOverride(prompt.cueReading, defaultReading),

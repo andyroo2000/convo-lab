@@ -37,7 +37,10 @@ describe('studyCardFormModel', () => {
     const result = buildStudyCardFormPayload(values, card);
     expect(result.prompt).toMatchObject({ cueText: '校舎', cueReading: null });
     expect(result.answer.expressionReading).toBe('校舎[こうしゃ]');
-    const custom = { ...card, prompt: { cueText: 'これは？', cueMeaning: 'place' } };
+    const custom = {
+      ...card,
+      prompt: { ...card.prompt, cueText: 'これは？', cueMeaning: 'place' },
+    };
     expect(
       buildStudyCardFormPayload(getStudyCardFormValues({ card: custom }), custom).prompt
     ).toMatchObject(custom.prompt);
