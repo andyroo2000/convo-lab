@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import PracticeBubble, { type PracticePortraits } from './PracticeBubble';
+import PracticeTranscript from './PracticeTranscript';
 import PracticeTeaching from './PracticeTeaching';
 import PracticeTopics from './PracticeTopics';
 import type usePracticeSession from './usePracticeSession';
@@ -13,6 +14,7 @@ type Props = {
 const PracticeComplete = ({ session, workflow, portraits }: Props) => (
   <>
     <h1>Practice finished</h1>
+    <PracticeTranscript turns={session.state.turns} portraits={portraits} complete />
     <PracticeBubble portraits={portraits}>
       <p className="practice-speech">
         We can stop here. You can come back whenever you’d like to practice more.

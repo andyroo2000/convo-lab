@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import dialogueOutline from '../journal/dialogueOutline';
 import JournalAvatar from '../journal/JournalAvatar';
 import { tutorAvatar, type JournalTutor } from '../journal/journalTutor';
 
@@ -11,7 +12,7 @@ const LearnTutorCard = ({
   tutor?: JournalTutor;
   action?: ReactNode;
 }) => (
-  <section className="learn-tutor-card" aria-label="Your tutor">
+  <section className={`learn-tutor-card ${dialogueOutline('tutor')}`} aria-label="Your tutor">
     <header className="learn-tutor-card-header">
       <JournalAvatar
         src={tutor && tutorAvatar(tutor)}

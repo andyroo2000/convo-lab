@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { ThumbsUp } from 'lucide-react';
+import { transcriptRows, type Reaction } from './practiceReactions';
 import JournalRuby from '../journal/JournalRuby';
 import PracticeBubble, { type PracticePortraits } from './PracticeBubble';
 import PracticeBlocks from './PracticeBlocks';
@@ -30,65 +30,55 @@ const Answer = ({ turn }: { turn: PracticeTurn }) => {
   );
 };
 
-type TranscriptRow = { turn: PracticeTurn; receipt?: PracticeTurn };
-
-function transcriptRows(turns: PracticeTurn[]) {
-  const rows: TranscriptRow[] = [];
-  turns.forEach((turn, index) => {
-    const previous = turns[index - 1];
-    const correct = turn.role === 'tutor' && turn.kind === 'correct';
-    const answer = previous?.role === 'learner' && previous.kind === 'answer';
-    if (correct && answer) {
-      rows[rows.length - 1].receipt = turn;
-    } else {
-      rows.push({ turn });
-    }
-  });
-  return rows;
-}
-
-const AnswerReaction = ({ receipt }: { receipt: PracticeTurn }) => {
-  const note = receipt.reinforcement?.trim();
-  return (
-    <div
-      id={receipt.id}
-      role="status"
-      className="scroll-mt-40 text-[#34633d] motion-safe:animate-fadeIn [.dark_&]:text-[#d5e8c7]"
+const AnswerReaction = ({ reaction }: { reaction: Reaction }) => (
+  <span
+    id={reaction.id}
+    role="status"
+    className={clsx(
+      'absolute -bottom-[21px] left-[9px] z-[1] grid h-[41px] w-[41px] scroll-mt-[min(12rem,30vh)] max-[366px]:scroll-mt-[min(14rem,33vh)] place-items-center',
+      'rounded-full border border-[#7499c2] bg-[color:var(--practice-blue)] shadow-[0_2px_4px_#3c526511]',
+      '[.dark_&]:border-[#8db1d7] motion-safe:animate-fadeIn'
+    )}
+  >
+    <span className="sr-only">Correct</span>
+    <span
+      aria-hidden="true"
+      className="font-['Apple_Color_Emoji','Segoe_UI_Emoji','Noto_Color_Emoji',sans-serif] text-[22px] leading-none"
     >
-      <span className="sr-only">Correct. </span>
-      {note && (
-        <p className="mt-3 border-t border-[color:var(--practice-green-line)] pt-2 font-['Crimson_Pro','Noto_Serif_JP',serif] text-xl leading-snug [overflow-wrap:anywhere]">
-          {note}
-        </p>
-      )}
-      <PracticeBlocks blocks={receipt.blocks} />
-      <span
-        className={clsx(
-          // Extend 14px past the bubble's 26px desktop / 18px mobile padding.
-          'relative -mb-[40px] max-[600px]:-mb-[32px] ml-auto mt-2 flex w-fit max-w-full items-center gap-2',
-          'rounded-full border border-[color:var(--practice-green-line)] px-3 py-1 shadow-sm',
-          "font-['Noto_Serif_JP',serif] text-base font-semibold",
-          'bg-[#fffef9] [.dark_&]:bg-[#242a29]'
-        )}
-        lang="ja"
-      >
-        <ThumbsUp size={17} className="shrink-0" aria-hidden="true" />
-        いいですね！
-      </span>
-    </div>
-  );
-};
+      {reaction.emoji}
+    </span>
+  </span>
+);
+
+const TutorIntroduction = ({ note, question }: { note: string; question: string }) => (
+  <>
+    <p className="practice-speech !mb-2.5 border-b border-[#c6d9ee] pb-2.5 !text-xl !font-medium !leading-snug [.dark_&]:border-[#536f8d]">
+      {note}
+    </p>
+    {!/^now try this one\b/i.test(question.trimStart()) && (
+      <p className="practice-speech !text-xl !font-medium">Now try this one.</p>
+    )}
+  </>
+);
 
 const PracticeTranscript = ({
   turns,
   portraits,
+  complete,
 }: {
   turns: PracticeTurn[];
   portraits: PracticePortraits;
+  complete?: boolean;
 }) => (
   <div className="practice-transcript">
-    {transcriptRows(turns).map(({ turn, receipt }) => (
-      <PracticeBubble key={turn.id} speaker={turn.role} portraits={portraits}>
+    {transcriptRows(turns, complete).map(({ turn, reaction, introduction }) => (
+      <PracticeBubble
+        key={turn.id}
+        speaker={turn.role}
+        portraits={portraits}
+        reacted={Boolean(reaction)}
+      >
+        {introduction && <TutorIntroduction note={introduction} question={turn.text} />}
         <p
           role={turn.kind === 'correct' ? 'status' : undefined}
           id={turn.kind === 'correct' ? turn.id : undefined}
@@ -97,7 +87,7 @@ const PracticeTranscript = ({
           {turn.role === 'learner' ? <Answer turn={turn} /> : <JournalRuby text={turn.text} />}
         </p>
         <PracticeBlocks blocks={turn.blocks} />
-        {receipt && <AnswerReaction receipt={receipt} />}
+        {reaction && <AnswerReaction reaction={reaction} />}
       </PracticeBubble>
     ))}
   </div>

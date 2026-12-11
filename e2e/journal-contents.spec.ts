@@ -56,6 +56,10 @@ const analysis = {
 async function fixture(page: Page, correction = false) {
   // These flows test writing and recovery; keyboard onboarding has its own suite.
   await page.addInitScript(() => localStorage.setItem('convolab:journal-keyboard:v1', 'device'));
+  // The original tutor ribbon only opens when this entry has a saved conversation reply.
+  await page.addInitScript((key) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ body: '昨日' }));
+  }, `convolab:journal-answer:reader:${entry.id}:${analysis.id}:conversation`);
   let selectedId = 'hana';
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }));
   await page.route('**/fixture-*.png', async (route) => {
@@ -195,6 +199,11 @@ test('a tutor reply uses notebook paper and restores multiline writing on a phon
   const reply = page
     .getByRole('article', { name: 'Reply notebook' })
     .getByRole('textbox', { name: 'Your answer' });
+  await expect(reply).toHaveValue('昨日');
+  await expect(page.getByRole('region', { name: 'Continue the conversation' })).toHaveCSS(
+    'border-top-color',
+    'rgb(182, 205, 229)'
+  );
   await expect(reply).toHaveAttribute('placeholder', '返事を書く…');
   const answer = '先生、ありがとうございます。\n次は友達と京都へ行きたいです。'.repeat(5);
   await reply.fill(answer);
@@ -297,6 +306,8 @@ test('mixed-language correction stays readable inside rounded paper', async ({ p
   const popup = page.getByRole('dialog', { name: 'Correction', exact: true });
   await expect(popup).toBeVisible();
   await expect(popup).toContainText('canceling');
+  const edge = await popup.evaluate((el) => getComputedStyle(el).borderTopColor);
+  await expect(popup.locator('.journal-note-pointer path')).toHaveCSS('stroke', edge);
   const box = (await popup.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);

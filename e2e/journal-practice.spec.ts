@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import { entry, journalKeyboardFixture } from './fixtures/journalKeyboard';
 import type { PracticeSession } from '../client/src/features/journal-practice/types';
 
@@ -124,6 +124,26 @@ function advance(session: PracticeSession, action: string, text: string) {
   if (action === 'next') session.state.phase = 'complete';
 }
 
+async function expectOutline(bubble: Locator, learner = false) {
+  const color = learner ? 'rgb(173, 202, 158)' : 'rgb(182, 205, 229)';
+  await expect(bubble).toHaveCSS('border-top-color', color);
+  await expect(bubble).toHaveCSS('border-top-width', '1px');
+  const tail = await bubble.evaluate((element, right) => {
+    const style = getComputedStyle(element, '::before');
+    return right ? style.borderRight : style.borderLeft;
+  }, learner);
+  expect(tail).toBe(`1px solid ${color}`);
+}
+
+test('Draft and Final use the same outlined practice invitation', async ({ page }) => {
+  await journalKeyboardFixture(page);
+  await page.goto(`/app/journal/${entry.id}`);
+  for (const name of ['Draft', 'Final']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expectOutline(page.locator('.practice-invitation .practice-bubble'));
+  }
+});
+
 for (const width of [1280, 320]) {
   test(`correct answers keep the reaction on the bubble and the next question in view at ${width}px`, async ({
     page,
@@ -166,17 +186,34 @@ for (const width of [1280, 320]) {
     const answer = page.getByRole('textbox', { name: 'Your answer' });
     await answer.fill('映画はおもしろかったです。');
     await answer.press('Enter');
-    const chip = page.getByText('いいですね！', { exact: true });
+    const chip = page.locator('#receipt');
     await expect(chip).toBeInViewport({ ratio: 1 });
-    await expect(page.getByText(note)).toBeInViewport({ ratio: 1 });
+    await expect(chip).toContainText('Correct');
+    const followUp = page.locator('.practice-bubble').filter({ hasText: next });
+    await expectOutline(followUp);
+    await expect(followUp.getByText(`That’s right, ${note}`)).toBeInViewport({ ratio: 1 });
+    await expect(followUp.getByText('Now try this one.')).toBeVisible();
     await expect(page.getByText(next)).toBeInViewport({ ratio: 1 });
     await expect(answer).toHaveValue('');
     const bubble = page.locator('.practice-bubble').filter({ has: chip });
-    const edge = await bubble.evaluate((el) => el.getBoundingClientRect().bottom);
-    const { y, height } = (await chip.boundingBox())!;
-    expect(y).toBeLessThan(edge);
-    expect(y + height).toBeGreaterThan(edge);
-    await page.screenshot({ path: `/tmp/journal-practice-reaction-${width}.png` });
+    await expectOutline(bubble, true);
+    const bounds = (await bubble.boundingBox())!;
+    const { x, y, height } = (await chip.boundingBox())!;
+    expect(x - bounds.x).toBe(10);
+    expect(height).toBe(41);
+    expect(Math.abs(y + height / 2 - bounds.y - bounds.height)).toBeLessThan(1);
+    expect((await followUp.boundingBox())!.y - y - height).toBeGreaterThanOrEqual(20);
+    const before = await chip.textContent();
+    await page.reload();
+    await expect(chip).toHaveText(before!);
+    await expect(followUp).toContainText(note);
+    await page.evaluate(() => document.fonts.ready);
+    const top = (await page.locator('.journal-topbar').boundingBox())!;
+    expect((await bubble.boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height);
+    await page.screenshot({
+      path: `/tmp/journal-practice-reaction-${width}.png`,
+      animations: 'disabled',
+    });
   });
 }
 

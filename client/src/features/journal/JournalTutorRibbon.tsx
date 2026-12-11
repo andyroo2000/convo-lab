@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import dialogueOutline from './dialogueOutline';
 import { ListenButton, RibbonProgress } from './JournalPlaybackControls';
 import type useJournalPlayer from './useJournalPlayer';
 
@@ -15,7 +16,7 @@ const JournalTutorRibbon = ({
   player,
   label = 'tutor question',
 }: TutorRibbonSlots & { player?: Player; label?: string }) => (
-  <div className="min-w-0 rounded-xl border border-[#dae5f2] bg-white">
+  <div className={`min-w-0 rounded-xl border bg-white ${dialogueOutline('tutor')}`}>
     <div className="journal-tutor-audio-header">
       {portrait}
       {player && <ListenButton player={player} label={label} />}

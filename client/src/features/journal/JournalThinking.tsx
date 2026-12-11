@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
+import dialogueOutline from './dialogueOutline';
 import JournalAvatar from './JournalAvatar';
 import JournalThinkingDelay from './JournalThinkingDelay';
 import JournalThinkingOrnament, { ThinkingDots } from './JournalThinkingOrnament';
@@ -17,7 +18,7 @@ const JournalThinking = ({ avatar, lastAnswer, children }: Props) => {
   return (
     <section
       aria-label="Your tutor is thinking"
-      className="overflow-hidden rounded-2xl border border-[#d8e4f2]"
+      className={`overflow-hidden rounded-2xl border ${dialogueOutline('tutor')}`}
     >
       <div className="flex min-h-[390px] flex-col items-center bg-[#fffdf6] px-5 py-10 text-center text-[#542006] sm:py-12">
         <p role="status" className="sr-only">
