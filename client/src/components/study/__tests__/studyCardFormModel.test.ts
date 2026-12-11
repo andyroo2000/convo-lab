@@ -43,6 +43,18 @@ describe('studyCardFormModel', () => {
     ).toMatchObject(custom.prompt);
   });
 
+  it('preserves a display-only import when editing notes without touching the sentence', () => {
+    const card = {
+      ...clozeCardWithDerivedHint(),
+      prompt: { clozeDisplayText: '母が帰る[...]、本を読みます。', clozeAnswerText: 'まで' },
+    };
+    const values = getStudyCardFormValues({ card });
+    expect(values.cueText).toBe('母が帰る[まで]、本を読みます。');
+    const result = buildStudyCardFormPayload({ ...values, notes: 'Keep the wording.' }, card);
+    expect(result.prompt).toEqual(card.prompt);
+    expect(result.answer.restoredText).toBe(card.answer.restoredText);
+  });
+
   it('rebuilds the restored sentence and hidden answer from changed bracket spans', () => {
     const original = clozeCardWithDerivedHint();
     const card = {

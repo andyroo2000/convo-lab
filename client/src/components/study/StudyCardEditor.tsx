@@ -57,7 +57,6 @@ interface StudyCardEditorProps {
 }
 
 interface CardMediaSnapshot {
-  answerAudio: StudyMediaRef | null;
   image: StudyMediaRef | null;
   imageRole: StudyCardImagePlacement;
   imagePrompt: string;
@@ -86,7 +85,7 @@ interface AudioPreviewProps {
 interface CardMediaResetConfig {
   cardResetKey: string;
   snapshotRef: MutableRefObject<CardMediaSnapshot>;
-  setAnswerAudio: Dispatch<SetStateAction<StudyMediaRef | null>>;
+  setRegeneratedAudio: Dispatch<SetStateAction<StudyCardSummary | null>>;
   setImage: Dispatch<SetStateAction<StudyMediaRef | null>>;
   setImageRole: Dispatch<SetStateAction<StudyCardImagePlacement>>;
   setImagePrompt: Dispatch<SetStateAction<string>>;
@@ -141,7 +140,6 @@ const useCardFormSnapshot = (card: StudyCardSummary) => {
 };
 
 const getCardMediaSnapshot = (card: StudyCardSummary): CardMediaSnapshot => ({
-  answerAudio: getStudyCardAudio(card),
   image: card.prompt.cueImage ?? card.answer.answerImage ?? null,
   imageRole: getCardImageRole(card),
   imagePrompt: getCardImagePrompt(card),
@@ -163,7 +161,7 @@ const useDefaultAnswerVoice = (
 const useCardMediaReset = ({
   cardResetKey,
   snapshotRef,
-  setAnswerAudio,
+  setRegeneratedAudio,
   setImage,
   setImageRole,
   setImagePrompt,
@@ -176,14 +174,14 @@ const useCardMediaReset = ({
 
     const snapshot = snapshotRef.current;
     lastResetKeyRef.current = cardResetKey;
-    setAnswerAudio(snapshot.answerAudio);
+    setRegeneratedAudio(null);
     setImage(snapshot.image);
     setImageRole(snapshot.imageRole);
     setImagePrompt(snapshot.imagePrompt);
     setPlayRequest(0);
   }, [
     cardResetKey,
-    setAnswerAudio,
+    setRegeneratedAudio,
     setImage,
     setImagePrompt,
     setImageRole,
@@ -214,6 +212,10 @@ const useRegeneratedAudioPlayback = (
   }, [answerAudioUrl, playRequest, playerRef]);
 };
 
+function sameImage(left: StudyMediaRef | null, right: StudyMediaRef | null) {
+  return left?.id === right?.id && left?.url === right?.url;
+}
+
 function updateImage(
   payload: StudyCardFormPayload,
   original: StudyCardSummary,
@@ -222,7 +224,7 @@ function updateImage(
 ) {
   // Separate prompt and answer assets may coexist on imported cards.
   const initial = getCardMediaSnapshot(original);
-  if (image === initial.image && role === initial.imageRole) return payload;
+  if (sameImage(image, initial.image) && role === initial.imageRole) return payload;
   return {
     ...payload,
     prompt: { ...payload.prompt, cueImage: role === 'prompt' || role === 'both' ? image : null },
@@ -415,12 +417,9 @@ const StudyCardEditor = ({
 }: StudyCardEditorProps) => {
   const formCard = useCardFormSnapshot(card);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const regeneratedAudio = useRef<StudyCardSummary | null>(null);
-  useEffect(() => {
-    regeneratedAudio.current = null;
-  }, [formCard]);
+  const [regeneratedAudio, setRegeneratedAudio] = useState<StudyCardSummary | null>(null);
   const { values, setField, setValues, buildPayload } = useStudyCardForm({ card: formCard });
-  const [currentAnswerAudio, setCurrentAnswerAudio] = useState(getStudyCardAudio(card));
+  const currentAnswerAudio = getStudyCardAudio(regeneratedAudio ?? formCard);
   const [currentImage, setCurrentImage] = useState(
     card.prompt.cueImage ?? card.answer.answerImage ?? null
   );
@@ -438,7 +437,7 @@ const StudyCardEditor = ({
   useCardMediaReset({
     cardResetKey,
     snapshotRef: mediaSnapshotRef,
-    setAnswerAudio: setCurrentAnswerAudio,
+    setRegeneratedAudio,
     setImage: setCurrentImage,
     setImageRole,
     setImagePrompt,
@@ -455,7 +454,7 @@ const StudyCardEditor = ({
   });
   const currentPayload = () => {
     const payload = updateImage(buildPayload(kind), formCard, imageRole, currentImage);
-    return updateAudio(payload, formCard, regeneratedAudio.current, defaultAnswerAudioVoiceId);
+    return updateAudio(payload, formCard, regeneratedAudio, defaultAnswerAudioVoiceId);
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -487,8 +486,7 @@ const StudyCardEditor = ({
         answerAudioTextOverride: values.answerAudioTextOverride || null,
       });
       if (!updatedCard) return;
-      regeneratedAudio.current = updatedCard;
-      setCurrentAnswerAudio(getStudyCardAudio(updatedCard));
+      setRegeneratedAudio(updatedCard);
       setAudioPlayRequest((requestId) => requestId + 1);
     } catch {
       // The owning mutation surfaces the user-facing error; avoid an unhandled rejection.

@@ -56,7 +56,7 @@ function editableCloze(text = '') {
   return normalizeLooseClozeText(shorthand) === text ? shorthand : text;
 }
 
-function clozeSentence({ prompt, answer }: StudyCardSummary) {
+function clozeSentence({ prompt, answer }: StudyCardFormPayload) {
   if (prompt.clozeText) return editableCloze(prompt.clozeText);
   const restored = answer.restoredText ?? '';
   const [before, after, extra] = (prompt.clozeDisplayText ?? '').split('[...]');
@@ -142,21 +142,28 @@ function commonAnswer(values: StudyCardFormValues, previous: StudyAnswerPayload)
   };
 }
 
+function updateClozeHint(
+  previous: StudyPromptPayload | undefined,
+  value: string
+): StudyPromptPayload {
+  if (previous && value === clozeHint(previous)) return { ...previous };
+  const prompt = { ...previous, clozeHint: emptyToNull(value.trim()) };
+  delete prompt.clozeResolvedHint;
+  return prompt;
+}
+
 function clozePayload(
   values: StudyCardFormValues,
   card?: StudyCardFormPayload
 ): StudyCardFormPayload {
-  const previous = card?.prompt ?? {};
   const derived = deriveClozePresentation(values.cueText);
-  const changed = derived.normalizedClozeText !== previous.clozeText;
-  const prompt = { ...previous, clozeText: derived.normalizedClozeText };
+  // Falling back to a display-only import must not rewrite the original when editing notes.
+  const changed = !card || values.cueText !== clozeSentence(card);
+  const prompt = updateClozeHint(card?.prompt, values.cueMeaning);
   if (changed) {
+    prompt.clozeText = derived.normalizedClozeText;
     delete prompt.clozeDisplayText;
     prompt.clozeAnswerText = derived.answerText;
-  }
-  if (!card || values.cueMeaning !== clozeHint(previous)) {
-    prompt.clozeHint = emptyToNull(values.cueMeaning.trim());
-    delete prompt.clozeResolvedHint;
   }
   return {
     cardType: 'cloze',
@@ -197,6 +204,7 @@ function standardPrompt(
   previous: StudyPromptPayload,
   kind?: StudyCardCreationKind
 ) {
+  // Audio-led cards have no editable front text. Keep imported metadata untouched.
   if (kind === 'audio-recognition')
     return { cueText: null, cueReading: null, cueMeaning: null, ...previous };
   const fallback = defaultCueText(values, kind);
