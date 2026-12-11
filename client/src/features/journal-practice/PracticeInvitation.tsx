@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import useLearnTutor from '../learn/useLearnTutor';
 import { tutorAvatar } from '../journal/journalTutor';
@@ -46,6 +47,27 @@ const Selection = ({ ownerId, id, entryId }: { ownerId: string; id: string; entr
     />
   );
 };
+function usePreparedInvitation(ownerId: string, entryId: string, analysisId: string) {
+  const [openedAnalysis, setOpenedAnalysis] = useState<string>();
+  const opened = openedAnalysis === analysisId;
+  const preparation = useQuery({
+    queryKey: ['journal-practice-invitation', ownerId, entryId, analysisId],
+    queryFn: async () => (await preparePractice(entryId, analysisId)).id,
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    networkMode: 'always',
+  });
+  const open = () => {
+    setOpenedAnalysis(analysisId);
+    if (preparation.isError) preparation.refetch().catch(() => undefined);
+  };
+  const id = opened ? preparation.data : undefined;
+  const busy = opened && preparation.isFetching;
+  return { id, busy, open, failed: opened && preparation.isError && !busy };
+}
+
 const PracticeInvitation = ({
   ownerId,
   entryId,
@@ -56,38 +78,18 @@ const PracticeInvitation = ({
   analysisId: string;
 }) => {
   const tutor = useLearnTutor(ownerId);
-  const [id, setId] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const open = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      setId((await preparePractice(entryId, analysisId)).id);
-    } catch {
-      setError('Practice could not be opened. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { id, busy, open, failed } = usePreparedInvitation(ownerId, entryId, analysisId);
   return (
     <section className="journal-practice practice-invitation" aria-label="Practice from this entry">
       <PracticeBubble portraits={{ tutor: tutor && tutorAvatar(tutor) }}>
         <p className="practice-speech">Would you like to work on a few points from this entry?</p>
         {!id && (
-          <button
-            type="button"
-            className="practice-primary"
-            disabled={busy}
-            onClick={() => {
-              open().catch(() => undefined);
-            }}
-          >
+          <button type="button" className="practice-primary" disabled={busy} onClick={open}>
             {busy ? 'Opening…' : 'Choose practice topics'}
           </button>
         )}
       </PracticeBubble>
-      {error && <p role="alert">{error}</p>}
+      {failed && <p role="alert">Practice could not be opened. Please try again.</p>}
       {id && <Selection ownerId={ownerId} id={id} entryId={entryId} />}
     </section>
   );
