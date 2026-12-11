@@ -124,6 +124,62 @@ function advance(session: PracticeSession, action: string, text: string) {
   if (action === 'next') session.state.phase = 'complete';
 }
 
+for (const width of [1280, 320]) {
+  test(`correct answers keep the reaction on the bubble and the next question in view at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await journalKeyboardFixture(page);
+    await page.addInitScript(() => localStorage.setItem('convolab:journal-keyboard:v1', 'device'));
+    const session = initial();
+    advance(session, 'ready', '');
+    const note = 'かった marks the past tense.';
+    const next = 'Say that the weather was cold.';
+    await page.route('**/api/journal/practice/**', async (route) => {
+      const body = route.request().postDataJSON();
+      if (body?.action === 'answer') {
+        session.version++;
+        session.state.turns.push(
+          {
+            id: 'reply',
+            role: 'learner',
+            kind: 'answer',
+            text: body.text,
+            blocks: [],
+            segments: [],
+          },
+          {
+            id: 'receipt',
+            role: 'tutor',
+            kind: 'correct',
+            text: 'いいですね！',
+            reinforcement: note,
+            blocks: [],
+            segments: [],
+          },
+          { id: 'next', role: 'tutor', kind: 'question', text: next, blocks: [], segments: [] }
+        );
+      }
+      await route.fulfill({ json: { data: session } });
+    });
+    await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
+    const answer = page.getByRole('textbox', { name: 'Your answer' });
+    await answer.fill('映画はおもしろかったです。');
+    await answer.press('Enter');
+    const chip = page.getByText('いいですね！', { exact: true });
+    await expect(chip).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText(note)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText(next)).toBeInViewport({ ratio: 1 });
+    await expect(answer).toHaveValue('');
+    const bubble = page.locator('.practice-bubble').filter({ has: chip });
+    const edge = await bubble.evaluate((el) => el.getBoundingClientRect().bottom);
+    const { y, height } = (await chip.boundingBox())!;
+    expect(y).toBeLessThan(edge);
+    expect(y + height).toBeGreaterThan(edge);
+    await page.screenshot({ path: `/tmp/journal-practice-reaction-${width}.png` });
+  });
+}
+
 for (const width of [1280, 390]) {
   test(`journal practice completes at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });

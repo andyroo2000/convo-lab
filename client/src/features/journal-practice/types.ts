@@ -21,6 +21,7 @@ export interface PracticeTurn {
   role: 'tutor' | 'learner';
   kind: string;
   text: string;
+  reinforcement?: string;
   blocks: PracticeBlock[];
   segments: JournalSegment[];
 }
