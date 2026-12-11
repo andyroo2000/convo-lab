@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import useReplyMotion from './useReplyMotion';
+import useReplyScroll from './useReplyScroll';
 import PracticeBubble from './PracticeBubble';
 import PracticePhase from './PracticePhase';
 import PracticeInteraction from './PracticeInteraction';
@@ -10,18 +11,11 @@ import type { PracticeSession } from './types';
 import './practice.css';
 
 type Workflow = ReturnType<typeof usePracticeSession>;
-function useTranscriptScroll(turns: PracticeSession['state']['turns']) {
-  const end = useRef<HTMLDivElement>(null);
-  const latest = turns[turns.length - 1];
-  const receipt = latest?.kind === 'question' ? turns[turns.length - 2] : latest;
-  const receiptId = receipt?.kind === 'correct' ? receipt.id : undefined;
-  useEffect(() => {
-    if (receiptId) {
-      document.getElementById(receiptId)?.scrollIntoView({ block: 'start' });
-    } else if (turns.length) end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [turns.length, receiptId]);
-  return end;
-}
+const ReplyStatus = ({ pending, quiet }: { pending: string | null; quiet: boolean }) => (
+  <p role="status" className={quiet ? 'sr-only' : 'practice-status'}>
+    {pending ? 'Your tutor is reading your reply…' : 'Your tutor is preparing your practice…'}
+  </p>
+);
 
 const PracticeContent = ({
   ownerId,
@@ -34,23 +28,32 @@ const PracticeContent = ({
 }) => {
   const portraits = usePracticePortraits(ownerId, session);
   const { phase, turns } = session.state;
-  const end = useTranscriptScroll(turns);
+  const reply = useReplyMotion(session, workflow);
+  const live = reply.motion;
+  useReplyScroll(turns, reply);
   return (
     <>
       <PracticePhase session={session} workflow={workflow} portraits={portraits} />
-      {phase !== 'complete' && <PracticeTranscript turns={turns} portraits={portraits} />}
-      {session.pendingText && (
+      {phase !== 'complete' && (
+        <PracticeTranscript turns={turns} portraits={portraits} live={live} />
+      )}
+      {!live && session.pendingText && (
         <PracticeBubble portraits={portraits} speaker="learner">
           <p className="practice-answer">{session.pendingText}</p>
         </PracticeBubble>
       )}
-      <PracticeInteraction
-        ownerId={ownerId}
-        session={session}
-        workflow={workflow}
-        portraits={portraits}
-      />
-      <div ref={end} />
+      <div className={live && (!live.reveal || live.waiting) ? 'hidden' : 'contents'}>
+        <PracticeInteraction
+          ownerId={ownerId}
+          session={session}
+          workflow={{ ...workflow, send: reply.send }}
+          portraits={portraits}
+        />
+      </div>
+      {session.busy && (
+        <ReplyStatus pending={session.pendingText} quiet={Boolean(live && !live.reveal)} />
+      )}
+      <div ref={reply.end} />
     </>
   );
 };
@@ -73,13 +76,7 @@ const PracticeWorkspace = ({
       {workflow.session && (
         <PracticeContent ownerId={ownerId} session={workflow.session} workflow={workflow} />
       )}
-      {workflow.session?.busy && (
-        <p role="status" className="practice-status">
-          {workflow.session.pendingText
-            ? 'Your tutor is reading your reply…'
-            : 'Your tutor is preparing your practice…'}
-        </p>
-      )}
+
       {(workflow.error || workflow.interrupted) && (
         <div role="alert" className="practice-error">
           <p>

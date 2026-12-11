@@ -186,6 +186,9 @@ for (const width of [1280, 320]) {
     const answer = page.getByRole('textbox', { name: 'Your answer' });
     await answer.fill('映画はおもしろかったです。');
     await answer.press('Enter');
+    const typing = page.locator('[data-practice-dots]');
+    await expect(typing).toBeVisible();
+    const tutor = await page.locator('[data-practice-incoming] .practice-avatar').elementHandle();
     const chip = page.locator('#receipt');
     await expect(chip).toBeInViewport({ ratio: 1 });
     await expect(chip).toContainText('Correct');
@@ -195,6 +198,8 @@ for (const width of [1280, 320]) {
     await expect(followUp.getByText('Now try this one.')).toBeVisible();
     await expect(page.getByText(next)).toBeInViewport({ ratio: 1 });
     await expect(answer).toHaveValue('');
+    await expect(page.locator('[data-practice-incoming]')).toHaveCount(0);
+    expect(await tutor!.evaluate((image) => image.isConnected)).toBe(true);
     const bubble = page.locator('.practice-bubble').filter({ has: chip });
     await expectOutline(bubble, true);
     const bounds = (await bubble.boundingBox())!;
@@ -207,6 +212,7 @@ for (const width of [1280, 320]) {
     await page.reload();
     await expect(chip).toHaveText(before!);
     await expect(followUp).toContainText(note);
+    await expect(typing).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     const top = (await page.locator('.journal-topbar').boundingBox())!;
     expect((await bubble.boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height);
@@ -220,6 +226,7 @@ for (const width of [1280, 320]) {
 for (const width of [1280, 390]) {
   test(`journal practice completes at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
+    if (width === 390) await page.emulateMedia({ reducedMotion: 'reduce' });
     await journalKeyboardFixture(page);
     await page.addInitScript(() => localStorage.setItem('convolab:journal-keyboard:v1', 'device'));
     const session = initial();

@@ -1,4 +1,6 @@
 import clsx from 'clsx';
+import { motion } from 'framer-motion';
+import type { ReplyMotion } from './useReplyMotion';
 import { transcriptRows, type Reaction } from './practiceReactions';
 import JournalRuby from '../journal/JournalRuby';
 import PracticeBubble, { type PracticePortraits } from './PracticeBubble';
@@ -30,14 +32,20 @@ const Answer = ({ turn }: { turn: PracticeTurn }) => {
   );
 };
 
-const AnswerReaction = ({ reaction }: { reaction: Reaction }) => (
-  <span
+const pop = {
+  initial: { opacity: 0, scale: 0.68 },
+  animate: { opacity: 1, scale: [0.68, 1.08, 1] },
+  transition: { duration: 0.22, times: [0, 0.65, 1], ease: 'easeOut' as const },
+};
+const AnswerReaction = ({ reaction, fresh }: { reaction: Reaction; fresh: boolean }) => (
+  <motion.span
+    {...(fresh ? pop : { initial: false as const })}
     id={reaction.id}
     role="status"
     className={clsx(
       'absolute -bottom-[21px] left-[9px] z-[1] grid h-[41px] w-[41px] scroll-mt-[min(12rem,30vh)] max-[366px]:scroll-mt-[min(14rem,33vh)] place-items-center',
       'rounded-full border border-[#7499c2] bg-[color:var(--practice-blue)] shadow-[0_2px_4px_#3c526511]',
-      '[.dark_&]:border-[#8db1d7] motion-safe:animate-fadeIn'
+      '[.dark_&]:border-[#8db1d7]'
     )}
   >
     <span className="sr-only">Correct</span>
@@ -47,7 +55,7 @@ const AnswerReaction = ({ reaction }: { reaction: Reaction }) => (
     >
       {reaction.emoji}
     </span>
-  </span>
+  </motion.span>
 );
 
 const TutorIntroduction = ({ note, question }: { note: string; question: string }) => (
@@ -61,33 +69,72 @@ const TutorIntroduction = ({ note, question }: { note: string; question: string 
   </>
 );
 
+const Speech = ({ turn, introduction }: { turn: PracticeTurn; introduction?: string }) => (
+  <>
+    {introduction && <TutorIntroduction note={introduction} question={turn.text} />}
+    <p
+      {...(turn.kind === 'correct' && { role: 'status', id: turn.id })}
+      className={turn.role === 'learner' ? 'practice-answer' : 'practice-speech'}
+    >
+      {turn.role === 'learner' ? <Answer turn={turn} /> : <JournalRuby text={turn.text} />}
+    </p>
+    <PracticeBlocks blocks={turn.blocks} />
+  </>
+);
+
+function pending(role: PracticeTurn['role'], text = ''): PracticeTurn {
+  return { id: `waiting-${role}`, role, kind: 'pending', text, blocks: [], segments: [] };
+}
+
+function appendWaitingRows(rows: ReturnType<typeof transcriptRows>, live: ReplyMotion) {
+  const last = rows[rows.length - 1]?.turn;
+  const delivered = last?.role === 'tutor' && last.id === live.latestId;
+  if (live.pendingText) rows.push({ turn: pending('learner', live.pendingText) });
+  if (live.waiting && !delivered) rows.push({ turn: pending('tutor') });
+
+  return delivered || live.waiting;
+}
+
+function incomingReply(live: ReplyMotion | undefined, rows: ReturnType<typeof transcriptRows>) {
+  if (!live) return undefined;
+  if (appendWaitingRows(rows, live)) return live;
+  return undefined;
+}
+
+function displayRows(turns: PracticeTurn[], complete?: boolean, live?: ReplyMotion) {
+  const rows = transcriptRows(turns, complete);
+  const incoming = incomingReply(live, rows);
+  // Turns append within a topic. Keep each speaker's seat (and loaded portrait) when
+  // the pending answer, dots and standalone note become the real transcript rows.
+  return rows.map((row, position) => ({
+    ...row,
+    slot: `${row.turn.role}-${position}`,
+    incoming: position === rows.length - 1 ? incoming : undefined,
+  }));
+}
+
 const PracticeTranscript = ({
   turns,
   portraits,
   complete,
+  live,
 }: {
   turns: PracticeTurn[];
   portraits: PracticePortraits;
   complete?: boolean;
+  live?: ReplyMotion;
 }) => (
   <div className="practice-transcript">
-    {transcriptRows(turns, complete).map(({ turn, reaction, introduction }) => (
+    {displayRows(turns, complete, live).map(({ slot, turn, reaction, introduction, incoming }) => (
       <PracticeBubble
-        key={turn.id}
+        key={slot}
         speaker={turn.role}
         portraits={portraits}
+        incoming={incoming}
         reacted={Boolean(reaction)}
       >
-        {introduction && <TutorIntroduction note={introduction} question={turn.text} />}
-        <p
-          role={turn.kind === 'correct' ? 'status' : undefined}
-          id={turn.kind === 'correct' ? turn.id : undefined}
-          className={turn.role === 'learner' ? 'practice-answer' : 'practice-speech'}
-        >
-          {turn.role === 'learner' ? <Answer turn={turn} /> : <JournalRuby text={turn.text} />}
-        </p>
-        <PracticeBlocks blocks={turn.blocks} />
-        {reaction && <AnswerReaction reaction={reaction} />}
+        <Speech turn={turn} introduction={introduction} />
+        {reaction && <AnswerReaction reaction={reaction} fresh={reaction.id === live?.receiptId} />}
       </PracticeBubble>
     ))}
   </div>
