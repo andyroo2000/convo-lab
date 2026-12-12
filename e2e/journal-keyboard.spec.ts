@@ -39,11 +39,8 @@ test('native picker works in draft, final and reply, with browser-local settings
   await draft.pressSequentially('.');
   await expect(draft).toHaveValue('雨が降る。');
   await page.screenshot({ path: info.outputPath('draft.png'), fullPage: true });
-  expect(
-    await page.evaluate(() =>
-      Object.values(localStorage).some((value) => value.includes('雨が降る。'))
-    )
-  ).toBe(true);
+  // Online autosave removes the local copy after the server accepts it.
+  await expect.poll(() => writes.some((write) => write.body.body === '雨が降る。')).toBe(true);
   // Only entries with an existing conversation still show the reply notebook.
   await page.evaluate(
     (key) => localStorage.setItem(key, JSON.stringify({ body: '昨日' })),
