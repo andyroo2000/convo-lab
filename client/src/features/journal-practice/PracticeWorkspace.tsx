@@ -94,7 +94,7 @@ const PracticeContent = ({
   const controls = { ...workflow, send: exit.guarded };
   const { message, setMessage, askTutor, showInteraction } = useFollowUp(session, view);
   const Actions = actionContainer(session.state.phase, message);
-  useReplyScroll(turns, reply, message);
+  useReplyScroll(turns, reply, message, view.resetScroll);
   return (
     <>
       <PracticeDiscard exit={exit} />
@@ -116,7 +116,10 @@ const PracticeContent = ({
       )}
 
       {view.status && (
-        <ReplyStatus pending={session.pendingText} quiet={Boolean(live && !live.reveal)} />
+        <ReplyStatus
+          pending={session.pendingText}
+          quiet={view.intro.busy || Boolean(live && !live.reveal)}
+        />
       )}
       <div ref={reply.end} />
       {composerAvailable(session) ? (

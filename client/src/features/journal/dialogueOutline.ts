@@ -1,12 +1,8 @@
 import clsx from 'clsx';
 
-type DialogueSurface = 'tutor' | 'learner' | 'teaching' | 'clarification';
+type DialogueSurface = 'tutor' | 'learner' | 'clarification';
 
 function edgeClasses(surface: DialogueSurface) {
-  // Keep the original accent stripes on the lesson and clarification panels.
-  if (surface === 'teaching') {
-    return 'border-y border-r border-y-[color:var(--dialogue-edge)] border-r-[color:var(--dialogue-edge)]';
-  }
   if (surface === 'clarification') {
     return '!border-x-[color:var(--dialogue-edge)] !border-b-[color:var(--dialogue-edge)]';
   }

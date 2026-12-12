@@ -1,12 +1,9 @@
-import { useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import JournalHighlight from '../journal/JournalHighlight';
 import JournalRuby from '../journal/JournalRuby';
 import type { JournalTutor } from '../journal/journalTutor';
 import PracticeBubble from '../journal-practice/PracticeBubble';
 import type { LessonIntro } from '../journal-practice/usePracticePresentation';
-import { WorkbookPrompt } from './LearnLessonContent';
-import LearnTeaching from './LearnTeaching';
 import LearnTutorCard from './LearnTutorCard';
 import type { LearnTurn } from './types';
 
@@ -56,24 +53,13 @@ const LearnerReply = ({ turn }: { turn: LearnTurn | string }) => {
   );
 };
 
-const EarlierPrompt = ({ turn, tutor }: { turn: LearnTurn; tutor?: JournalTutor }) => {
-  if (!turn.prompt) return null;
-  return turn.stepKey.startsWith('exercise:') ? (
-    <WorkbookPrompt prompt={turn.prompt} tutor={tutor} />
-  ) : (
-    <LearnTeaching prompt={turn.prompt} tutor={tutor} />
-  );
-};
-
 export const LearnExchange = ({
   turn,
-  showPrompt = false,
   tutor,
   intro,
   outgoing,
 }: {
   turn: LearnTurn | string;
-  showPrompt?: boolean;
   tutor?: JournalTutor;
   intro?: LessonIntro;
   outgoing?: boolean;
@@ -81,7 +67,6 @@ export const LearnExchange = ({
   const pending = typeof turn === 'string';
   return (
     <article tabIndex={-1}>
-      {showPrompt && !pending && <EarlierPrompt turn={turn} tutor={tutor} />}
       <PracticeBubble speaker="learner" portraits={{}} outgoing={outgoing}>
         <LearnerReply turn={turn} />
       </PracticeBubble>
@@ -93,31 +78,6 @@ export const LearnExchange = ({
         )}
       </LearnTutorCard>
     </article>
-  );
-};
-
-export const LearnHistory = ({ turns, stepKey, tutor }: TranscriptProps) => {
-  const [open, setOpen] = useState(false);
-  const previous = turns.filter((turn) => turn.stepKey !== stepKey);
-  if (!previous.length) return null;
-  return (
-    <details
-      className="mb-6 border-b border-[#cad0c9] pb-3"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="cursor-pointer py-2 text-sm font-medium text-[#407936] [.dark_&]:text-[#badaad]">
-        Earlier questions and feedback
-      </summary>
-      {open &&
-        previous.map((turn, index) => (
-          <LearnExchange
-            key={turn.id}
-            turn={turn}
-            tutor={tutor}
-            showPrompt={turn.stepKey !== previous[index - 1]?.stepKey}
-          />
-        ))}
-    </details>
   );
 };
 

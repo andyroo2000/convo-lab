@@ -462,10 +462,18 @@ async function checkIntroduction(page: Page, width: number) {
   await expect(page.locator('.practice-actions button')).toHaveCount(1);
   const questionBox = (await question.boundingBox())!;
   expect((await start.boundingBox())!.y).toBeGreaterThan(questionBox.y + questionBox.height);
+  const bubbles = page.locator('.practice-row--tutor .practice-bubble');
+  const notes = bubbles.filter({ has: page.getByRole('region', { name: 'Explanation' }) });
+  await expect(notes).toContainText('Talking about the past');
+  await expect(notes).toContainText('It was cold yesterday.');
+  await expect(notes).toHaveCSS('background-color', 'rgb(229, 239, 252)');
+  const size = await question.evaluate((el) => getComputedStyle(el).fontSize);
+  await expect(notes.locator('.practice-speech')).toHaveCSS('font-family', /^"Crimson Pro"/);
+  await expect(notes.locator('.practice-japanese')).toHaveCSS('font-size', size);
+  await expect(notes.locator('.practice-translation')).toHaveCSS('font-size', size);
   if (width === 1280) {
-    const bubble = (await page.locator('.practice-bubble').boundingBox())!;
-    const paper = (await page.locator('.practice-teaching').boundingBox())!;
-    expect(bubble.width).toBeLessThan(paper.width * 0.6);
+    const bubble = (await bubbles.filter({ has: question }).boundingBox())!;
+    expect(bubble.width).toBeLessThan((await notes.boundingBox())!.width * 0.6);
   }
 }
 
@@ -573,18 +581,42 @@ test('prepares the selected second point once and opens saved explanations witho
   expect(submitted).toEqual([['point-2']]);
 });
 
-test('advancing to another point shows preparation instead of a stale composer or choices', async ({
+async function checkNextLesson(page: Page) {
+  await expect(page.getByText('The next lesson')).toBeInViewport();
+  const start = page.getByRole('button', { name: 'Start exercise' });
+  await expect(start).toBeEnabled({ timeout: 8000 });
+  await expect(start).toBeInViewport({ ratio: 1 });
+  const notes = page.locator('[data-point-notes]');
+  await expect(notes).toHaveCount(2);
+  const header = (await page.locator('.practice-navigation').boundingBox())!;
+  expect((await notes.last().boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+  await page.screenshot({ path: test.info().outputPath('next-lesson.png') });
+}
+
+test('a slow next point keeps the conversation and extends the second typing pause', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1366, height: 904 });
   await journalKeyboardFixture(page);
   const session = initial();
   advance(session, 'ready', '');
   advance(session, 'answer', 'おもしろいでした');
   session.state.topicIds = ['point-1', 'point-2'];
   const calls: string[] = [];
+  const lesson = session.state.lesson!;
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route('**/api/journal/practice/**', async (route) => {
     if (route.request().url().includes('/events?')) {
-      await route.fulfill({ status: 204 });
+      await ready;
+      session.version++;
+      session.busy = false;
+      session.state.phase = 'explanation';
+      session.state.lesson = lesson;
+      lesson.teaching.title = 'The next lesson';
+      await route.fulfill({ contentType: 'text/event-stream', body: 'data: changed\n\n' });
       return;
     }
     if (route.request().method() === 'POST') {
@@ -599,9 +631,26 @@ test('advancing to another point shows preparation instead of a stale composer o
   });
   await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
   await page.getByRole('button', { name: 'Next point' }).click();
-  await expect(page.getByText('Your tutor is preparing your practice…')).toBeInViewport();
-  await expect(page.locator('.practice-dock button, .practice-dock textarea')).toHaveCount(0);
-  await expect(page.locator('.practice-row')).toHaveCount(0);
+  const dots = page.locator('[data-practice-dots]');
+  const bridge = page.getByText('Nice, let’s take a look at the next point.');
+  const original = page.getByRole('heading', { name: 'Talking about the past' });
+  try {
+    await expect(dots).toBeInViewport();
+    await expect(bridge).toHaveCount(0);
+    await expect(original).toBeVisible();
+    await expect(bridge).toBeInViewport();
+    await expect(dots).toHaveCount(0);
+    await expect(dots).toBeInViewport();
+    await expect(page.locator('.practice-dock button, .practice-dock textarea')).toHaveCount(0);
+    await expect(page.locator('mark')).toHaveText('いでした');
+    await expect(page.getByText('The next lesson')).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath('next-typing.png') });
+  } finally {
+    release();
+  }
+  await checkNextLesson(page);
+  await expect(original).toBeVisible();
+  await expect(bridge).toHaveCount(1);
   expect(calls).toEqual(['next']);
 });
 
@@ -733,7 +782,9 @@ test('pinned lesson navigation follows the selected points and preserves a draft
   await field.clear();
   await page.getByRole('button', { name: 'Next point' }).click();
   await expect(page.getByRole('heading', { name: /2 \/ 2 Natural phrasing/ })).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Finish practice' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Finish practice' })).toBeEnabled({
+    timeout: 10000,
+  });
   await page.screenshot({ path: '/tmp/journal-practice-next-point-320.png' });
   await page.getByRole('button', { name: 'Finish practice' }).click();
   await expect(page.getByRole('heading', { name: 'Practice finished' })).toBeVisible();

@@ -23,8 +23,8 @@ function position({ state, nextStep }: LearnSession, lesson: LearnLesson) {
 
 function afterExplanation(session: LearnSession, lesson: LearnLesson) {
   const { reviewing } = session.state;
-  if (reviewing || !lesson.exerciseCount)
-    return { label: reviewing ? 'Finish review' : 'Finish lesson', short: 'Finish', finish: true };
+  if (reviewing) return { label: 'Finish review', short: 'Finish', finish: true };
+  if (!lesson.exerciseCount) return { label: 'Finish lesson', short: 'Finish', finish: true };
   return { label: 'Continue to workbook', short: 'Next' };
 }
 
@@ -60,7 +60,7 @@ function destinations(
     links.push({ action: 'previous', label: 'Previous explanation' });
   if (phase !== 'check') links.push({ action: 'understand', label: 'Back to explanations' });
   if (phase === 'exercise') links.push({ action: 'ready', label: 'Workbook introduction' });
-  if (lesson.exerciseCount && phase !== 'exercise' && phase !== 'ready')
+  if (lesson.exerciseCount && ['check', 'complete'].includes(phase))
     links.push({ action: 'workbook', label: 'Go to workbook' });
   if (phase !== 'complete' && (completed || reviewing))
     links.push({ action: 'reflect', label: 'Return to summary' });
@@ -132,7 +132,14 @@ const LessonOptions = ({ session, lesson, busy, onNavigate }: Props) => {
   );
 };
 
-const LearnStageNavigation = (props: Props) => {
+type NavigationProps = Props & { hasHistory: boolean };
+
+function hasMessages({ hasHistory, session }: NavigationProps) {
+  // A learner can move past explanations without sending a reply.
+  return hasHistory || session.state.turns.length > 0;
+}
+
+const LearnStageNavigation = (props: NavigationProps) => {
   const { session, lesson } = props;
   return (
     <LessonNavigation
@@ -141,7 +148,7 @@ const LearnStageNavigation = (props: Props) => {
       back={{ label: 'Back to chapter', short: 'Chapter', to: '/app/learn' }}
       forward={forward(props)}
       options={<LessonOptions key={session.state.phase} {...props} />}
-      hasMessages={session.state.turns.length > 0}
+      hasMessages={hasMessages(props)}
     />
   );
 };

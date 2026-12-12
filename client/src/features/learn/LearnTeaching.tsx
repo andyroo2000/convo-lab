@@ -9,10 +9,14 @@ const LearnTeaching = ({
   prompt,
   tutor,
   intro = 'settled',
+  notes,
+  position,
 }: {
   prompt: LearnPrompt;
   tutor?: JournalTutor;
   intro?: LessonIntro;
+  notes?: LessonIntro;
+  position: string;
 }) => {
   if (!prompt.teaching)
     return (
@@ -31,6 +35,8 @@ const LearnTeaching = ({
       prompt={prompt.prompt}
       portraits={{ tutor: tutor && tutorAvatar(tutor) }}
       intro={intro}
+      notes={notes}
+      position={position}
     />
   );
 };

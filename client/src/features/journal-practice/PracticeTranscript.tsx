@@ -42,10 +42,18 @@ const pop = {
     ease: 'easeOut' as const,
   },
 };
-const AnswerReaction = ({ reaction, fresh }: { reaction: Reaction; fresh: boolean }) => (
+const AnswerReaction = ({
+  reaction,
+  fresh,
+  archived,
+}: {
+  reaction: Reaction;
+  fresh: boolean;
+  archived?: boolean;
+}) => (
   <motion.span
     {...(fresh ? pop : { initial: false as const })}
-    id={reaction.id}
+    id={archived ? undefined : reaction.id}
     role="status"
     className={clsx(
       'absolute -bottom-[21px] left-[9px] z-[1] grid h-[41px] w-[41px] scroll-mt-[clamp(calc(4.5rem+84px),30vh,12rem)] max-[366px]:scroll-mt-[clamp(calc(4.5rem+84px),33vh,14rem)] place-items-center',
@@ -74,11 +82,19 @@ const TutorIntroduction = ({ note, question }: { note: string; question: string 
   </>
 );
 
-const Speech = ({ turn, introduction }: { turn: PracticeTurn; introduction?: string }) => (
+const Speech = ({
+  turn,
+  introduction,
+  archived,
+}: {
+  turn: PracticeTurn;
+  introduction?: string;
+  archived?: boolean;
+}) => (
   <>
     {introduction && <TutorIntroduction note={introduction} question={turn.text} />}
     <p
-      {...(turn.kind === 'correct' && { role: 'status', id: turn.id })}
+      {...(!archived && turn.kind === 'correct' && { role: 'status', id: turn.id })}
       className={turn.role === 'learner' ? 'practice-answer' : 'practice-speech'}
     >
       {turn.role === 'learner' ? <Answer turn={turn} /> : <JournalRuby text={turn.text} />}
@@ -131,13 +147,15 @@ const PracticeTranscript = ({
   portraits,
   complete,
   live,
+  archived,
 }: {
   turns: PracticeTurn[];
   portraits: PracticePortraits;
   complete?: boolean;
   live?: ReplyMotion;
+  archived?: boolean;
 }) => (
-  <div className="practice-transcript">
+  <div className={archived ? 'practice-history' : 'practice-transcript'}>
     {displayRows(turns, complete, live).map(
       ({ slot, turn, reaction, introduction, incoming, outgoing }) => (
         <PracticeBubble
@@ -148,9 +166,13 @@ const PracticeTranscript = ({
           outgoing={outgoing}
           reacted={Boolean(reaction)}
         >
-          <Speech turn={turn} introduction={introduction} />
+          <Speech turn={turn} introduction={introduction} archived={archived} />
           {reaction && (
-            <AnswerReaction reaction={reaction} fresh={reaction.id === live?.receiptId} />
+            <AnswerReaction
+              reaction={reaction}
+              fresh={reaction.id === live?.receiptId}
+              archived={archived}
+            />
           )}
         </PracticeBubble>
       )

@@ -2,15 +2,14 @@ import { Link } from 'react-router-dom';
 import PracticeNavigation from './PracticeNavigation';
 import PracticeBubble, { type PracticePortraits } from './PracticeBubble';
 import PracticeTranscript from './PracticeTranscript';
-import PracticeTeaching from './PracticeTeaching';
-import PracticePreparing from './PracticePreparing';
-import type { LessonIntro } from './usePracticePresentation';
+import PracticePoints from './PracticePoints';
+import type usePointIntro from './usePointIntro';
 import PracticeTopics from './PracticeTopics';
 import type usePracticeSession from './usePracticeSession';
-import type { PracticeSession } from './types';
+import type { Conversation } from './practiceHistory';
 
 type Props = {
-  session: PracticeSession;
+  session: Conversation;
   workflow: ReturnType<typeof usePracticeSession>;
   portraits: PracticePortraits;
 };
@@ -48,8 +47,12 @@ const PracticePhase = ({
   askTutor,
   intro,
   preparing,
-}: Props & { askTutor?: () => void; intro: LessonIntro; preparing: boolean }) => {
-  const { phase, lesson } = session.state;
+}: Props & {
+  askTutor?: () => void;
+  intro: ReturnType<typeof usePointIntro>;
+  preparing: boolean;
+}) => {
+  const { phase } = session.state;
   if (phase === 'complete')
     return <PracticeComplete session={session} workflow={workflow} portraits={portraits} />;
   if (phase === 'topics')
@@ -73,10 +76,7 @@ const PracticePhase = ({
   return (
     <>
       <PracticeNavigation session={session} workflow={workflow} askTutor={askTutor} />
-      {preparing && <PracticePreparing avatar={portraits.tutor} />}
-      {phase === 'explanation' && lesson && (
-        <PracticeTeaching teaching={lesson.teaching} portraits={portraits} intro={intro} />
-      )}
+      <PracticePoints session={session} portraits={portraits} intro={intro} />
     </>
   );
 };

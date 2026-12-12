@@ -5,7 +5,7 @@ import type { PracticeTurn } from './types';
 
 type Reply = Pick<ReturnType<typeof useReplyMotion>, 'request' | 'motion' | 'end'>;
 
-function visibleTop() {
+export function visibleTop() {
   const header =
     document.querySelector('.practice-navigation') ?? document.querySelector('.journal-topbar');
   return (header?.getBoundingClientRect().bottom ?? 72) + 20;
@@ -28,12 +28,12 @@ function ease(progress: number) {
   return (1 - Math.cos(Math.PI * progress)) / 2;
 }
 
-function dockTop(root: HTMLElement) {
+export function dockTop(root: HTMLElement) {
   return root.querySelector('.practice-dock')?.getBoundingClientRect().top ?? window.innerHeight;
 }
 
 function outgoingOffset(root: HTMLElement) {
-  const log = root.querySelector('.practice-transcript');
+  const log = Array.from(root.querySelectorAll('.practice-transcript')).at(-1);
   const bottom = log?.getBoundingClientRect().bottom ?? 0;
   return Math.max(0, bottom + 40 - dockTop(root));
 }
@@ -48,7 +48,7 @@ function typingOffset(root: HTMLElement) {
   return Math.min(0, bounds.top - visibleTop());
 }
 
-function glide(offset: number, stopped: () => boolean, duration: number) {
+export function glide(offset: number, stopped: () => boolean, duration: number) {
   if (Math.abs(offset) < 1) return undefined;
   const start = performance.now();
   const y = window.scrollY;
@@ -143,7 +143,8 @@ function scrollToEnd(anchor: HTMLElement | null) {
 export function showStaticReply(anchor: HTMLElement | null) {
   const root = anchor?.parentElement;
   if (!root) return;
-  const latest = root.querySelector('.practice-transcript article:last-child .practice-row--tutor');
+  const active = Array.from(root.querySelectorAll('.practice-transcript')).at(-1);
+  const latest = active?.querySelector('article:last-child .practice-row--tutor');
   const bounds = latest?.getBoundingClientRect();
   if (bounds && bounds.height > dockTop(root) - visibleTop()) {
     window.scrollBy({ top: bounds.top - visibleTop(), behavior: 'instant' });
@@ -163,10 +164,15 @@ function useConversationPosition(empty: boolean, end: Reply['end'], message: boo
   }, [message, end]);
 }
 
-export default function useReplyScroll(turns: PracticeTurn[], reply: Reply, message = false) {
+export default function useReplyScroll(
+  turns: PracticeTurn[],
+  reply: Reply,
+  message = false,
+  resetScroll = false
+) {
   useLiveScroll(reply);
   const { end, request } = reply;
-  useConversationPosition(turns.length === 0, end, message);
+  useConversationPosition(resetScroll, end, message);
   const receiptId = lastReceipt(turns);
   const handled = useRef<PracticeTurn[]>();
   useEffect(() => {

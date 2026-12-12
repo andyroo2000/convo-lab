@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { JsonRequestError } from '../../lib/apiClient';
 import usePracticeEvents from './usePracticeEvents';
+import continuePractice, { type Conversation } from './practiceHistory';
 import { getPractice, retryPractice, sendPractice } from './practiceApi';
 import {
   clearRetriedDraft,
@@ -41,8 +42,7 @@ export default function usePracticeSession(ownerId: string, id: string) {
     queryKey,
     queryFn: async ({ signal }) => {
       const response = await getPractice(id, signal);
-      const current = client.getQueryData<PracticeSession>(queryKey);
-      return current && current.version > response.version ? current : response;
+      return continuePractice(client.getQueryData<Conversation>(queryKey), response);
     },
     retry: false,
   });
@@ -58,7 +58,7 @@ export default function usePracticeSession(ownerId: string, id: string) {
     try {
       const result = await work();
       if (pending.current?.action === 'restart') clearRestartedDrafts(prefix);
-      client.setQueryData(queryKey, result);
+      client.setQueryData<Conversation>(queryKey, (current) => continuePractice(current, result));
       remember(null);
       return result;
     } catch (failure) {

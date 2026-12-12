@@ -2,16 +2,19 @@ import JournalRuby from '../journal/JournalRuby';
 import type { JournalTutor } from '../journal/journalTutor';
 import PracticeBlocks from '../journal-practice/PracticeBlocks';
 import type { LessonIntro } from '../journal-practice/usePracticePresentation';
-import type { LearnLesson, LearnPrompt, LearnSession } from './types';
+import type { LearnLesson, LearnPrompt } from './types';
+import type { LearnStep } from './useLearnStepFocus';
 import LearnSourceAudio from './LearnSourceAudio';
 import LearnTeaching from './LearnTeaching';
 import LearnTutorCard from './LearnTutorCard';
 
 interface QuestionProps {
-  session: LearnSession;
+  session: Pick<LearnStep, 'prompt' | 'state'>;
   lesson: LearnLesson;
   tutor?: JournalTutor;
   intro?: LessonIntro;
+  notes?: LessonIntro;
+  historical?: boolean;
 }
 
 export const LearnReference = ({ lesson }: { lesson: LearnLesson }) => (
@@ -45,7 +48,14 @@ export const WorkbookPrompt = ({
   </LearnTutorCard>
 );
 
-export const LearnQuestion = ({ session, lesson, tutor, intro }: QuestionProps) => {
+export const LearnQuestion = ({
+  session,
+  lesson,
+  tutor,
+  intro,
+  notes,
+  historical,
+}: QuestionProps) => {
   const { phase, index } = session.state;
   const { prompt } = session;
   if (phase === 'ready')
@@ -69,10 +79,19 @@ export const LearnQuestion = ({ session, lesson, tutor, intro }: QuestionProps) 
       </LearnTutorCard>
     );
   if (!prompt) return null;
-  if (phase === 'check') return <LearnTeaching prompt={prompt} tutor={tutor} intro={intro} />;
+  if (phase === 'check')
+    return (
+      <LearnTeaching
+        prompt={prompt}
+        tutor={tutor}
+        intro={intro}
+        notes={notes}
+        position={`Point ${index + 1} of ${lesson.checkCount}`}
+      />
+    );
   return (
     <WorkbookPrompt
-      prompt={prompt}
+      prompt={historical ? { ...prompt, sourceAudio: undefined } : prompt}
       tutor={tutor}
       intro={intro}
       position={`Workbook question ${index + 1} of ${lesson.exerciseCount}`}

@@ -2,10 +2,10 @@ import LessonNavigation from './LessonNavigation';
 import JournalOverflow from '../journal/JournalOverflow';
 import hasNextPoint, { canSkipPoint } from './practiceProgress';
 import type usePracticeSession from './usePracticeSession';
-import type { PracticeSession } from './types';
+import type { Conversation } from './practiceHistory';
 
 type Props = {
-  session: PracticeSession;
+  session: Conversation;
   workflow: Pick<ReturnType<typeof usePracticeSession>, 'busy' | 'send'>;
   askTutor?: () => void;
 };
@@ -30,10 +30,13 @@ const PracticeOptions = ({ session, workflow, askTutor }: Props) => {
   );
 };
 
-function topicTitle({ state }: PracticeSession) {
+function topicTitle({ state }: Conversation) {
   const { topics, topicIds, topicIndex, lesson } = state;
   const selected = topics.find((topic) => topic.id === topicIds[topicIndex]);
   return selected?.title ?? lesson?.teaching.title ?? 'Exercises';
+}
+function hasMessages({ history, state }: Conversation) {
+  return Boolean(history?.length) || state.turns.length > 1;
 }
 const PracticeNavigation = (props: Props) => {
   const { session, workflow, askTutor } = props;
@@ -55,7 +58,7 @@ const PracticeNavigation = (props: Props) => {
         onClick: () => workflow.send(more ? 'next' : 'finish').catch(() => undefined),
       }}
       options={<PracticeOptions {...props} />}
-      hasMessages={session.state.turns.length > 1}
+      hasMessages={hasMessages(session)}
     />
   );
 };

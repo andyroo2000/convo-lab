@@ -6,7 +6,15 @@ import type { LearnSession } from '../types';
 const second: LearnSession = {
   ...saved,
   state: { ...saved.state, index: 1 },
-  prompt: { id: 'second', prompt: 'What does the phrase mean?' },
+  prompt: {
+    id: 'second',
+    prompt: 'What does the phrase mean?',
+    teaching: {
+      title: 'Typical qualities',
+      explanation: 'Describe something characteristic.',
+      example: { japanese: '春らしいね。', english: 'It’s springlike.' },
+    },
+  },
   version: 2,
   nextStep: null,
 };
@@ -71,6 +79,7 @@ describe('Immediate lesson advancement', () => {
     expect(next).toBeDisabled();
     expect(screen.getByText('Saving progress…')).toHaveAttribute('role', 'status');
     expect(screen.getByText('What does the phrase mean?')).toBeInTheDocument();
+    expect(screen.getByText(/let’s take a look at the next point/)).toBeVisible();
     expect(options().getByRole('button', { name: 'Previous explanation' })).toBeDisabled();
     expect(navigation().getByRole('button', { name: 'Go to workbook' })).toBeDisabled();
     expect(navigation().getByRole('button', { name: 'Start this lesson over' })).toBeDisabled();
@@ -90,6 +99,9 @@ describe('Immediate lesson advancement', () => {
     await waitFor(() => expect(current()?.state.index).toBe(0));
     expect(await screen.findByRole('alert')).toHaveTextContent('Save failed');
     expect(current()?.prompt?.id).toBe('first');
+    expect(screen.getAllByText('Does that make sense so far?')).toHaveLength(1);
+    expect(screen.queryByText('What does the phrase mean?')).not.toBeInTheDocument();
+    expect(screen.queryByText(/let’s take a look at the next point/)).not.toBeInTheDocument();
     expect(reply()).toHaveValue('My draft');
     expect(refresh).toHaveBeenCalled();
   });

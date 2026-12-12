@@ -146,14 +146,16 @@
     serif;
   margin: 16px 0 0;
 }
-.practice-teaching {
-  background: var(--practice-green);
-  border-left: 3px solid #477f35;
-  border-radius: 0 16px 16px 0;
-  padding: 28px;
-  margin: 28px 0;
-}
+/* Crimson Pro covers Latin. Japanese falls through to the learner's Journal font. */
 .practice-bubble .practice-speech,
+.practice-bubble .practice-japanese,
+.practice-bubble .practice-translation {
+  font-family: 'Crimson Pro', var(--journal-font, 'Klee One', 'Yu Mincho', serif);
+  font-size: var(--journal-size, 26px);
+}
+.practice-bubble .practice-speech {
+  line-height: 1.8;
+}
 .practice-answer,
 .practice-reply {
   font-family: var(--journal-font, 'Klee One', 'Yu Mincho', serif);
@@ -337,9 +339,6 @@
   }
   .practice-example {
     padding: 16px 12px;
-  }
-  .practice-teaching {
-    padding: 22px 18px;
   }
   .practice-heading {
     align-items: flex-start;
