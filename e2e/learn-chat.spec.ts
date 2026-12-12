@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { checks, nara, openLesson, toieba, workbook } from './fixtures/learnChat';
+import { expectMatchingChatType } from './fixtures/chatTypography';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -52,6 +53,7 @@ async function checkConversation(page: Page) {
   await expect(field(page)).toHaveValue('');
   await expect(action(page, 'Next explanation')).toBeEnabled();
   await checkAboveDock(page, last);
+  await expectMatchingChatType(page, last);
   expect(await checkLayout(page)).toEqual(origin);
   await capture(page, 'conversation');
 }
@@ -214,6 +216,70 @@ test('keeps lesson options above the dock in landscape and preserves a reply for
   await expect(page.getByRole('article').getByText(text, { exact: true })).toHaveCount(1);
   await expect(reply).toHaveValue('');
   await expect(page.getByRole('alert')).toBeHidden();
+});
+
+async function delayChatFont(page: Page) {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  let release!: () => void;
+  const delay = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/fonts/Inter-Variable.woff2?delayed', async (route) => {
+    await delay;
+    await route.continue();
+  });
+  // A wider local face makes the final tutor reply wrap after the jump.
+  await page.addStyleTag({
+    content: `
+    @font-face { font-family: LateChat; src: url(/fonts/Inter-Variable.woff2?delayed); font-display: swap; size-adjust: 155%; }
+    .practice-transcript .practice-bubble .practice-speech { font-family: LateChat, sans-serif; }
+  `,
+  });
+  await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loading');
+  return release;
+}
+
+for (const manual of [false, true]) {
+  test(
+    'a late font keeps the latest reply visible unless the learner scrolls away (manual=' +
+      manual +
+      ')',
+    async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openLesson(page, toieba, true);
+      const jump = page.getByRole('button', { name: 'Latest message' });
+      await expect(jump).toBeVisible();
+      const release = await delayChatFont(page);
+      try {
+        await jump.click();
+        await expect(jump).toBeHidden();
+        if (manual) {
+          await page.keyboard.press('Home');
+          await expect(jump).toBeVisible();
+        }
+      } finally {
+        release();
+      }
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      if (manual) await expect(jump).toBeVisible();
+      else await checkAboveDock(page, page.getByText(/That sounds natural/));
+    }
+  );
+}
+
+test('applies saved Journal typography to both sides of the lesson', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'convolab:journal:typography:v1',
+      JSON.stringify({ font: 'sans', size: 18 })
+    )
+  );
+  await openLesson(page, toieba, true);
+  const tutor = page.getByText('Yes, try pairing Sapporo with something it makes you think of.');
+  await expectMatchingChatType(page, tutor);
+  await expect(tutor).toHaveCSS('font-size', '18px');
+  await expect(tutor).toHaveCSS('font-family', /system-ui/);
 });
 
 test('asks before leaving an unsent workbook follow-up and keeps it if saving fails', async ({

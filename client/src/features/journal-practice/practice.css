@@ -153,6 +153,7 @@
   padding: 28px;
   margin: 28px 0;
 }
+.practice-bubble .practice-speech,
 .practice-answer,
 .practice-reply {
   font-family: var(--journal-font, 'Klee One', 'Yu Mincho', serif);

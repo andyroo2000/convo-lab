@@ -4,6 +4,8 @@ import type { PracticeSession } from '../client/src/features/journal-practice/ty
 
 import { analysis, entry, journalKeyboardFixture } from './fixtures/journalKeyboard';
 
+import { expectMatchingChatType } from './fixtures/chatTypography';
+
 const practiceId = '01arz3ndektsv4rrffq69g5fax';
 test.use({ serviceWorkers: 'block' });
 
@@ -407,6 +409,8 @@ for (const width of [1280, 320]) {
     await expect(followUp.getByText(`That’s right, ${note}`)).toBeInViewport({ ratio: 1 });
     await expect(followUp.getByText('Now try this one.')).toBeVisible();
     await expect(page.getByText(next)).toBeInViewport({ ratio: 1 });
+    await expectMatchingChatType(page, page.getByText(next));
+    await expectMatchingChatType(page, followUp.getByText(`That’s right, ${note}`));
     await expect(answer).toHaveValue('');
     await checkExerciseBar(page);
     await expect(send).toBeHidden();

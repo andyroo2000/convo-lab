@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { stopOnInput } from './useReplyScroll';
 
 function latestTarget(lesson: HTMLElement) {
   // The dock spacer already includes both the resized field and the software keyboard.
@@ -10,6 +11,25 @@ function jumpOffset(lesson: HTMLElement) {
   const depth = target.getBoundingClientRect().bottom - window.innerHeight;
   if (depth < 70) return null;
   return target === lesson ? 18 : target.offsetHeight + 12;
+}
+
+function jumpToLatest(target: HTMLElement) {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const align = () =>
+    target.scrollIntoView({ block: 'end', behavior: reduced ? 'instant' : 'smooth' });
+  align();
+  if (document.fonts?.status !== 'loading') return;
+
+  // A font swap can move the end of a long transcript below the composer.
+  // Follow it once, unless the learner has taken control of scrolling.
+  let stopped = false;
+  const cleanup = stopOnInput(() => {
+    stopped = true;
+  });
+  document.fonts.ready.then(() => {
+    cleanup();
+    if (!stopped && target.isConnected) align();
+  });
 }
 
 export default function useLessonScroll() {
@@ -38,9 +58,7 @@ export default function useLessonScroll() {
 
   function jump() {
     const lesson = header.current?.closest('main');
-    if (!lesson) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    latestTarget(lesson).scrollIntoView({ block: 'end', behavior: reduced ? 'instant' : 'smooth' });
+    if (lesson) jumpToLatest(latestTarget(lesson));
   }
 
   return { header, scrolled, offset, jump };

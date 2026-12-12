@@ -66,7 +66,7 @@ function glide(offset: number, stopped: () => boolean, duration: number) {
   return () => cancelAnimationFrame(frame);
 }
 
-function stopOnInput(stop: () => void) {
+export function stopOnInput(stop: () => void) {
   // A local Enter can mount this listener before the same event reaches window's
   // bubble phase. Watch future gestures in capture and only count scrolling keys.
   const gestures = ['wheel', 'touchmove', 'pointerdown'];
