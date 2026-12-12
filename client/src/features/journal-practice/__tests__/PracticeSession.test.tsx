@@ -51,11 +51,15 @@ it('persists an uncertain request and retries the same ID and exact answer after
   view.unmount();
   const utils = renderHook(() => usePracticeSession('owner', 'session'), { wrapper });
   await waitFor(() => expect(utils.result.current.loading).toBe(false));
+  expect(utils.result.current.interrupted).toBe(true);
   act(() => utils.result.current.retry());
-  await waitFor(() => expect(utils.result.current.interrupted).toBe(false));
+  // Starting a retry also clears "interrupted". Wait for the server's actual revision.
+  await waitFor(() => expect(utils.result.current.session?.version).toBe(5));
+  expect(utils.result.current.interrupted).toBe(false);
+  expect(utils.result.current.busy).toBe(false);
+  expect(sendPractice).toHaveBeenCalledTimes(2);
   expect(sendPractice).toHaveBeenLastCalledWith('session', request);
   expect(request.text).toBe('答え。\n');
-  expect(utils.result.current.session?.version).toBe(5);
 });
 
 it('does not call an active submission interrupted or permit a duplicate send', async () => {
