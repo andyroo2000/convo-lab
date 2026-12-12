@@ -65,7 +65,10 @@ function initial(): PracticeSession {
 }
 function advance(session: PracticeSession, action: string, text: string) {
   session.version++;
-  if (action === 'select') session.state.phase = 'explanation';
+  if (action === 'select') {
+    session.state.topicIds = ['point-1'];
+    session.state.phase = 'explanation';
+  }
   if (action === 'ready') {
     session.state.phase = 'exercise';
     session.state.turns = [
@@ -126,10 +129,15 @@ function advance(session: PracticeSession, action: string, text: string) {
   if (action === 'next') session.state.phase = 'complete';
 }
 
+async function askTutor(page: Page) {
+  await page.getByLabel('Practice options').click();
+  await page.getByRole('button', { name: 'Ask your tutor' }).click();
+}
+
 async function checkExerciseBar(page: Page) {
   const answer = page.getByRole('textbox', { name: 'Your answer' });
   await expect(answer).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: 'Let’s move on' })).toBeHidden();
+  await expect(page.locator('.practice-dock .practice-actions')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Say something else' })).toBeHidden();
   await expect(page.locator('.practice-bubble textarea')).toHaveCount(0);
   await expect(page.getByText('Submit answer', { exact: true })).toHaveCount(0);
@@ -145,20 +153,20 @@ async function checkExerciseBar(page: Page) {
 }
 
 async function checkFollowUpDraft(page: Page) {
-  const ask = page.getByRole('button', { name: 'Say something else' });
-  const next = page.getByRole('button', { name: 'Let’s move on' });
-  const close = page.getByRole('button', { name: 'Back to choices' });
+  const ask = page.getByLabel('Practice options');
+  const next = page.getByRole('button', { name: 'Finish practice' });
+  const close = page.getByRole('button', { name: 'Cancel message' });
   const field = page.getByRole('textbox', { name: 'Message your tutor' });
   await expect(next).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(0);
-  await ask.click();
+  await askTutor(page);
   await expect(field).toBeFocused();
   await expect(ask).toBeHidden();
   await expect(next).toBeHidden();
   await field.fill('どうしてですか？');
   await close.click();
   await expect(field).toBeHidden();
-  await ask.click();
+  await askTutor(page);
   await expect(field).toHaveValue('どうしてですか？');
   await close.click();
   await expect(next).toBeVisible();
@@ -255,8 +263,8 @@ test('a follow-up stays visible once while waiting and returns to feedback choic
     await route.fulfill({ json: { data: session } });
   });
   await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
-  const ask = page.getByRole('button', { name: 'Say something else' });
-  await ask.click();
+  const ask = page.getByLabel('Practice options');
+  await askTutor(page);
   await page.getByRole('textbox', { name: 'Message your tutor' }).fill(message);
   await checkKeyboardInset(page);
   await page.getByRole('button', { name: 'Send message' }).click();
@@ -271,10 +279,10 @@ test('a follow-up stays visible once while waiting and returns to feedback choic
   }
   await expect(page.getByText(explanation)).toBeInViewport();
   await expect(reply).toHaveCount(1);
-  await expect(ask).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Keep practicing' })).toBeInViewport();
   await expect(page.locator('[data-practice-dots]')).toHaveCount(0);
   expect(calls).toEqual(['message']);
-  await ask.click();
+  await askTutor(page);
   await expect(page.getByRole('textbox', { name: 'Message your tutor' })).toHaveValue('');
 });
 
@@ -395,6 +403,13 @@ for (const width of [1280, 320]) {
     const bubble = page.locator('.practice-bubble').filter({ has: chip });
     await expectOutline(bubble, true);
     const bounds = (await bubble.boundingBox())!;
+    const column = (await page.locator('.practice-transcript').boundingBox())!;
+    const tutorBounds = (await followUp.boundingBox())!;
+    expect(bounds.x - column.x).toBeGreaterThan(column.width * 0.05);
+    expect(column.x + column.width - tutorBounds.x - tutorBounds.width).toBeGreaterThan(
+      column.width * 0.05
+    );
+    if (width === 1280) expect(bounds.width).toBeLessThan(column.width * 0.65);
     const { x, y, height } = (await chip.boundingBox())!;
     expect(x - bounds.x).toBe(10);
     expect(height).toBe(41);
@@ -413,6 +428,28 @@ for (const width of [1280, 320]) {
       animations: 'disabled',
     });
   });
+}
+
+async function checkIntroduction(page: Page, width: number) {
+  const question = page.getByText('Does that make sense so far?');
+  const start = page.getByRole('button', { name: 'Start exercise' });
+  const dots = page.locator('[data-practice-dots]');
+  if (width === 1280) {
+    await expect(dots).toBeVisible();
+    await expect(question).toBeHidden();
+    await expect(start).toBeHidden();
+  }
+  await expect(question).toBeVisible();
+  await expect(start).toBeVisible();
+  await expect(dots).toHaveCount(0);
+  await expect(page.locator('.practice-actions button')).toHaveCount(1);
+  const questionBox = (await question.boundingBox())!;
+  expect((await start.boundingBox())!.y).toBeGreaterThan(questionBox.y + questionBox.height);
+  if (width === 1280) {
+    const bubble = (await page.locator('.practice-bubble').boundingBox())!;
+    const paper = (await page.locator('.practice-teaching').boundingBox())!;
+    expect(bubble.width).toBeLessThan(paper.width * 0.6);
+  }
 }
 
 for (const width of [1280, 390]) {
@@ -436,7 +473,8 @@ for (const width of [1280, 390]) {
     await page.getByRole('checkbox', { name: /Past descriptions/ }).check();
     await page.getByRole('button', { name: 'Start practice' }).click();
     await expect(page.getByText('Talking about the past')).toBeVisible();
-    await page.getByRole('button', { name: 'I understand' }).click();
+    await checkIntroduction(page, width);
+    await page.getByRole('button', { name: 'Start exercise' }).click();
     const answer = await checkExerciseBar(page);
     await answer.fill('おもしろいでした');
     const single = await answer.boundingBox();
@@ -455,9 +493,96 @@ for (const width of [1280, 390]) {
     await page.screenshot({
       path: `/tmp/journal-practice-web-feedback-${width}.png`,
     });
-    await page.getByRole('button', { name: 'Let’s move on' }).click();
+    await page.getByRole('button', { name: 'Finish practice' }).click();
     await expect(page.getByRole('heading', { name: 'Practice finished' })).toBeVisible();
-    await page.getByRole('link', { name: 'Back to Journal', exact: true }).last().click();
+    await expect(page.getByRole('link', { name: /Back to Journal/ })).toHaveCount(1);
+    await page.getByRole('link', { name: 'Back to Journal', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/app/journal/${entry.id}$`));
   });
 }
+
+test('prepares the selected second point once and opens saved explanations without retyping', async ({
+  page,
+}) => {
+  await journalKeyboardFixture(page);
+  const session = initial();
+  const lesson = session.state.lesson!;
+  session.state.lesson = null;
+  const submitted: string[][] = [];
+  let release!: () => void;
+  const prepared = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/journal/practice/**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const { topicIds } = request.postDataJSON();
+      submitted.push(topicIds);
+      session.state.topicIds = topicIds;
+      session.busy = true;
+      session.version++;
+    }
+    if (request.url().includes('/events?')) {
+      await prepared;
+      session.version++;
+      session.busy = false;
+      session.state.phase = 'explanation';
+      session.state.lesson = lesson;
+      await route.fulfill({ contentType: 'text/event-stream', body: 'data: changed\n\n' });
+      return;
+    }
+    await route.fulfill({ json: { data: session } });
+  });
+  await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
+  await page.getByRole('checkbox', { name: /Natural phrasing/ }).check();
+  const start = page.getByRole('button', { name: 'Start practice' });
+  await start.click();
+  try {
+    await expect(page.getByRole('status')).toContainText('Your tutor is preparing your practice');
+    await expect(start).toHaveCount(0);
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(page.locator('.practice-dock')).toHaveCount(0);
+    await expect.poll(() => submitted).toEqual([['point-2']]);
+  } finally {
+    release();
+  }
+  await expect(page.getByText(lesson.teaching.title)).toBeVisible();
+  await checkIntroduction(page, 1280);
+  await page.reload();
+  await expect(page.getByText(lesson.teaching.title)).toBeVisible();
+  await expect(page.locator('[data-practice-incoming]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Start exercise' })).toBeVisible();
+  expect(submitted).toEqual([['point-2']]);
+});
+
+test('advancing to another point shows preparation instead of a stale composer or choices', async ({
+  page,
+}) => {
+  await journalKeyboardFixture(page);
+  const session = initial();
+  advance(session, 'ready', '');
+  advance(session, 'answer', 'おもしろいでした');
+  session.state.topicIds = ['point-1', 'point-2'];
+  const calls: string[] = [];
+  await page.route('**/api/journal/practice/**', async (route) => {
+    if (route.request().url().includes('/events?')) {
+      await route.fulfill({ status: 204 });
+      return;
+    }
+    if (route.request().method() === 'POST') {
+      calls.push(route.request().postDataJSON().action);
+      session.version++;
+      session.busy = true;
+      session.state.topicIndex++;
+      session.state.lesson = null;
+      session.state.turns = [];
+    }
+    await route.fulfill({ json: { data: session } });
+  });
+  await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
+  await page.getByRole('button', { name: 'Next point' }).click();
+  await expect(page.getByText('Your tutor is preparing your practice…')).toBeInViewport();
+  await expect(page.locator('.practice-dock button, .practice-dock textarea')).toHaveCount(0);
+  await expect(page.locator('.practice-row')).toHaveCount(0);
+  expect(calls).toEqual(['next']);
+});

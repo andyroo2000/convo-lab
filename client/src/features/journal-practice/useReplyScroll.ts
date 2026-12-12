@@ -12,10 +12,11 @@ function visibleTop() {
 
 function targetOffset(root: HTMLElement) {
   const incoming = root.querySelector('[data-practice-incoming]');
-  const previous = incoming?.previousElementSibling;
+  if (!incoming) return 0;
+  const previous = incoming.previousElementSibling;
   const answer = previous?.classList.contains('practice-row--learner') ? previous : null;
-  const anchor = answer ?? incoming;
-  if (!anchor) return 0;
+  const heading = previous ? null : root.querySelector('.practice-heading');
+  const anchor = answer ?? heading ?? incoming;
   const offset = anchor.getBoundingClientRect().top - visibleTop();
   if (!answer) return offset;
   // For long answers keep the reaction and beginning of the reply in the same viewport.
@@ -135,13 +136,17 @@ function lastReceipt(turns: PracticeTurn[]) {
 
 function scrollToEnd(anchor: HTMLElement | null) {
   const spacer = anchor?.parentElement?.querySelector('[data-practice-space]');
-  (spacer ?? anchor)?.scrollIntoView({ block: 'nearest' });
+  (spacer ?? anchor)?.scrollIntoView?.({ block: 'nearest' });
 }
 
-export default function useReplyScroll(turns: PracticeTurn[], reply: Reply) {
+export default function useReplyScroll(turns: PracticeTurn[], reply: Reply, message = false) {
   useLiveScroll(reply);
   const { end, request } = reply;
   const receiptId = lastReceipt(turns);
+  // Opening the tutor menu can scroll the transcript back to the header.
+  useLayoutEffect(() => {
+    if (message) scrollToEnd(end.current);
+  }, [message, end]);
   const handled = useRef<PracticeTurn[]>();
   useEffect(() => {
     if (handled.current === turns) return;

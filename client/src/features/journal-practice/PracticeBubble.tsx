@@ -7,6 +7,8 @@ import JournalAvatar from '../journal/JournalAvatar';
 import TutorReply from './TutorReply';
 import type { ReplyMotion } from './useReplyMotion';
 
+type Incoming = Pick<ReplyMotion, 'receiptId' | 'reveal'>;
+
 export interface PracticePortraits {
   tutor?: string;
   narrator?: string;
@@ -27,9 +29,16 @@ const Person = ({
     {speaker === 'tutor' && <span lang="ja">先生</span>}
   </div>
 );
-function entrance(outgoing?: boolean, incoming?: ReplyMotion) {
+function entrance(outgoing?: boolean, incoming?: Incoming) {
   if (outgoing) return { y: 76, scale: 0.94, opacity: 0.05 };
   return incoming ? { y: 12, scale: 1, opacity: 0 } : (false as const);
+}
+function rowClasses(speaker: 'tutor' | 'learner', reacted?: boolean) {
+  return clsx(
+    `practice-row practice-row--${speaker} max-w-[90%] max-[600px]:max-w-[94%]`,
+    speaker === 'learner' && '!ml-auto',
+    reacted && '!mb-11'
+  );
 }
 const PracticeBubble = ({
   speaker = 'tutor',
@@ -42,14 +51,18 @@ const PracticeBubble = ({
   speaker?: 'tutor' | 'learner';
   portraits: PracticePortraits;
   reacted?: boolean;
-  incoming?: ReplyMotion;
+  incoming?: Incoming;
   outgoing?: boolean;
   children: ReactNode;
 }) => {
-  const bubble = clsx('practice-bubble', dialogueOutline(speaker, true), reacted && '!pb-6');
+  const bubble = clsx(
+    'practice-bubble !flex-initial w-fit [overflow-wrap:anywhere]',
+    dialogueOutline(speaker, true),
+    reacted && '!pb-6'
+  );
   return (
     <motion.div
-      className={clsx(`practice-row practice-row--${speaker}`, reacted && '!mb-11')}
+      className={rowClasses(speaker, reacted)}
       {...(incoming && { 'data-practice-incoming': true, 'aria-live': 'polite' as const })}
       {...(outgoing && { 'data-practice-outgoing': true })}
       initial={entrance(outgoing, incoming)}

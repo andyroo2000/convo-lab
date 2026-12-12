@@ -1,6 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
-import PracticeControls from '../PracticeControls';
+import { render, screen } from '@testing-library/react';
+import { expect, it } from 'vitest';
 import PracticeTranscript from '../PracticeTranscript';
 import type { PracticeTurn } from '../types';
 
@@ -34,13 +33,7 @@ it('pins the emoji to the answer and introduces the next exercise with the note'
       segments: [],
     },
   ];
-  const send = vi.fn();
-  render(
-    <>
-      <PracticeTranscript turns={turns} portraits={{}} />
-      <PracticeControls phase="feedback" busy={false} send={send} onMessage={vi.fn()} />
-    </>
-  );
+  render(<PracticeTranscript turns={turns} portraits={{}} />);
   const status = screen.getByRole('status');
   expect(status).toHaveAttribute('id', receipt.id);
   expect(status).toHaveTextContent('Correct');
@@ -52,9 +45,6 @@ it('pins the emoji to the answer and introduces the next exercise with the note'
   expect(screen.getAllByRole('img', { name: 'Your tutor' })).toHaveLength(1);
   expect(screen.queryByText('正解')).toBeNull();
   expect(screen.getByText('Describe yesterday’s dinner.')).toBeVisible();
-  expect(screen.queryByText('Another example, please')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Let’s move on' }));
-  expect(send).toHaveBeenCalledWith('next');
 });
 
 it('shows just the reaction when the tutor accepts an alternative or the note is absent', () => {

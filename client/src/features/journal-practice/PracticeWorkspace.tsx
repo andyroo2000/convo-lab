@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import usePracticePresentation from './usePracticePresentation';
 import PracticeDock from './PracticeDock';
 import useReplyMotion from './useReplyMotion';
 import useReplyScroll from './useReplyScroll';
@@ -19,19 +20,21 @@ const ReplyStatus = ({ pending, quiet }: { pending: string | null; quiet: boolea
   </p>
 );
 
-function canReply(session: PracticeSession, animating: boolean) {
-  return !animating && !session.busy && !session.pendingText;
-}
-
-function useFollowUp(session: PracticeSession, showControls: boolean) {
+function useFollowUp(session: PracticeSession, view: ReturnType<typeof usePracticePresentation>) {
   const [message, setMessage] = useState(false);
-  const askTutor = showControls && !message ? () => setMessage(true) : undefined;
+  const askTutor = view.choices && !message ? () => setMessage(true) : undefined;
   const topic = session.state.topicIndex;
   const finished = session.state.phase === 'complete';
   useEffect(() => {
     setMessage(false);
   }, [topic, finished]);
-  return { message, setMessage, askTutor };
+  const showInteraction = message ? view.available : view.choices || view.composer;
+  return { message, setMessage, askTutor, showInteraction };
+}
+
+// Keep the first action below its question even when the lesson is taller than the screen.
+function actionContainer(phase: PracticeSession['state']['phase'], message: boolean) {
+  return phase === 'explanation' && !message ? Fragment : PracticeDock;
 }
 
 function composerAvailable(session: PracticeSession) {
@@ -84,10 +87,11 @@ const PracticeContent = ({
   const { turns } = session.state;
   const reply = useReplyMotion(session, workflow);
   const live = reply.motion;
-  const showControls = canReply(session, Boolean(live));
+  const view = usePracticePresentation(session, workflow, Boolean(live));
   const controls = { ...workflow, send: reply.send };
-  const { message, setMessage, askTutor } = useFollowUp(session, showControls);
-  useReplyScroll(turns, reply);
+  const { message, setMessage, askTutor, showInteraction } = useFollowUp(session, view);
+  const Actions = actionContainer(session.state.phase, message);
+  useReplyScroll(turns, reply, message);
   return (
     <>
       <PracticePhase
@@ -95,6 +99,8 @@ const PracticeContent = ({
         workflow={controls}
         portraits={portraits}
         askTutor={askTutor}
+        intro={view.intro}
+        preparing={view.preparing}
       />
       {session.state.phase !== 'complete' && (
         <PracticeTranscript turns={turns} portraits={portraits} live={live} />
@@ -105,14 +111,14 @@ const PracticeContent = ({
         </PracticeBubble>
       )}
 
-      {session.busy && (
+      {view.status && (
         <ReplyStatus pending={session.pendingText} quiet={Boolean(live && !live.reveal)} />
       )}
       <div ref={reply.end} />
       {composerAvailable(session) ? (
-        <PracticeDock>
+        <Actions>
           <Recovery workflow={workflow} onMessageSent={() => setMessage(false)} />
-          {showControls && (
+          {showInteraction && (
             <PracticeInteraction
               ownerId={ownerId}
               session={session}
@@ -121,7 +127,7 @@ const PracticeContent = ({
               setMessage={setMessage}
             />
           )}
-        </PracticeDock>
+        </Actions>
       ) : (
         <Recovery workflow={workflow} />
       )}
@@ -140,12 +146,19 @@ const PracticeWorkspace = ({
   const workflow = usePracticeSession(ownerId, id);
   return (
     <main className="journal-practice" aria-label="Journal practice">
-      <Link className="practice-back" to={`/app/journal/${entryId}`}>
-        ← Back to Journal
-      </Link>
+      {workflow.session?.state.phase !== 'complete' && (
+        <Link className="practice-back" to={`/app/journal/${entryId}`}>
+          ← Back to Journal
+        </Link>
+      )}
       {workflow.loading && <p role="status">Loading practice…</p>}
       {workflow.session && (
-        <PracticeContent ownerId={ownerId} session={workflow.session} workflow={workflow} />
+        <PracticeContent
+          key={id}
+          ownerId={ownerId}
+          session={workflow.session}
+          workflow={workflow}
+        />
       )}
 
       {!workflow.session && <Recovery workflow={workflow} />}
