@@ -1,25 +1,37 @@
+import { tutorAvatar, type JournalTutor } from '../journal/journalTutor';
 import JournalRuby from '../journal/JournalRuby';
+import PracticeTeaching from '../journal-practice/PracticeTeaching';
+import type { LessonIntro } from '../journal-practice/usePracticePresentation';
+import LearnTutorCard from './LearnTutorCard';
 import type { LearnPrompt } from './types';
 
-const LearnTeaching = ({ teaching }: { teaching: LearnPrompt['teaching'] }) => {
-  if (!teaching) return null;
+const LearnTeaching = ({
+  prompt,
+  tutor,
+  intro = 'settled',
+}: {
+  prompt: LearnPrompt;
+  tutor?: JournalTutor;
+  intro?: LessonIntro;
+}) => {
+  if (!prompt.teaching)
+    return (
+      <LearnTutorCard tutor={tutor} intro={intro}>
+        <p className="practice-speech">
+          <JournalRuby text={prompt.prompt} />
+        </p>
+      </LearnTutorCard>
+    );
+
+  const { title, explanation, example } = prompt.teaching;
+  const examples = [{ speaker: '', text: example.japanese, translation: example.english }];
   return (
-    <>
-      <h2>
-        <JournalRuby text={teaching.title} />
-      </h2>
-      <p className="learn-english">
-        <JournalRuby text={teaching.explanation} />
-      </p>
-      <div className="learn-paper learn-step-example">
-        <p className="learn-japanese" lang="ja">
-          <JournalRuby text={teaching.example.japanese} />
-        </p>
-        <p className="learn-english">
-          <JournalRuby text={teaching.example.english} />
-        </p>
-      </div>
-    </>
+    <PracticeTeaching
+      teaching={{ title, explanation, examples }}
+      prompt={prompt.prompt}
+      portraits={{ tutor: tutor && tutorAvatar(tutor) }}
+      intro={intro}
+    />
   );
 };
 

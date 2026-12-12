@@ -41,9 +41,10 @@ const LearnPage = () => {
     enabled: Boolean(user),
     retry: false,
   });
+  const activeLesson = query.data?.lessons.some((lesson) => lesson.id === lessonId);
   return (
     <KnownKanjiProvider key={ownerId}>
-      <div className="learn-app">
+      <div className={activeLesson ? 'learn-lesson' : 'learn-app'}>
         {query.isPending && <p role="status">Opening your learning notebook…</p>}
         {query.isError && (
           <div className="learn-paper" role="alert">

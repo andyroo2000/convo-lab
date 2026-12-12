@@ -1,86 +1,65 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import LearnLessonConversation from '../LearnLessonConversation';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 import learnStepKey from '../learnStepKey';
-import type { LearnLesson, LearnSession } from '../types';
+import { navigation, openLesson, options, saved, send } from './learnLessonFixture';
+import type { LearnSession } from '../types';
 
-const lesson: LearnLesson = {
-  id: 'rashii',
-  title: 'らしい',
-  subtitle: '',
-  source: '',
-  reference: '',
-  checkCount: 9,
-  exerciseCount: 6,
-};
-const session: LearnSession = {
-  id: 'saved',
-  lessonId: 'rashii',
-  version: 3,
-  busy: false,
-  updatedAt: '',
+const completed: LearnSession = {
+  ...saved,
   prompt: null,
-  state: { phase: 'complete', index: 0, answered: false, turns: [] },
+  state: { ...saved.state, phase: 'complete', completed: true },
+};
+
+const reviewing: LearnSession = {
+  ...saved,
+  version: 2,
+  state: { ...saved.state, reviewing: true, reviewRun: 2 },
 };
 
 describe('Reviewing completed explanations', () => {
-  beforeAll(() => {
-    HTMLElement.prototype.scrollIntoView = vi.fn();
+  it('starts review from the header and returns to the summary via the options menu', async () => {
+    send.mockResolvedValueOnce(reviewing).mockResolvedValueOnce({ ...completed, version: 3 });
+    await openLesson(completed);
+    fireEvent.click(navigation().getByRole('button', { name: 'Review explanations' }));
+    expect(await navigation().findByRole('button', { name: 'Next explanation' })).toBeEnabled();
+    fireEvent.click(options().getByRole('button', { name: 'Return to summary' }));
+    expect(await navigation().findByRole('button', { name: 'Review explanations' })).toBeEnabled();
+    expect(send).toHaveBeenNthCalledWith(1, completed, 'review', undefined);
+    expect(send).toHaveBeenNthCalledWith(2, reviewing, 'reflect', undefined);
   });
 
-  it('offers review inside the tutor card without using the next action', () => {
-    const onReview = vi.fn();
-    const onNext = vi.fn();
-    render(
-      <MemoryRouter>
-        <LearnLessonConversation
-          session={session}
-          lesson={lesson}
-          busy={false}
-          onNext={onNext}
-          onReview={onReview}
-        />
-      </MemoryRouter>
-    );
-    fireEvent.click(
-      within(screen.getByRole('region', { name: 'Your tutor' })).getByRole('button', {
-        name: 'Review explanations',
-      })
-    );
-    expect(onReview).toHaveBeenCalledOnce();
-    expect(onNext).not.toHaveBeenCalled();
+  it('finishes the review on its last explanation without restarting the workbook', async () => {
+    send.mockResolvedValueOnce({ ...completed, version: 3 });
+    await openLesson(reviewing, { checkCount: 1 });
+    fireEvent.click(navigation().getByRole('button', { name: 'Finish review' }));
+    expect(await screen.findByText('You’ve finished this set.')).toBeInTheDocument();
+    expect(send).toHaveBeenCalledExactlyOnceWith(reviewing, 'next', undefined);
   });
 
-  it('keeps earlier introduction replies out of the current review step', () => {
-    const reviewing: LearnSession = {
-      ...session,
-      prompt: { id: 'meaning', prompt: 'Does that make sense so far?' },
-      state: {
-        phase: 'check',
-        index: 0,
-        answered: false,
-        reviewing: true,
-        reviewRun: 2,
-        turns: [
-          {
-            id: 'old',
-            stepKey: 'check:0',
-            kind: 'clarify',
-            text: 'Why?',
-            message: 'An earlier explanation',
-            segments: [],
-          },
-        ],
-      },
+  it('keeps earlier introductions and past review runs in history', async () => {
+    const original = {
+      id: 'old',
+      stepKey: 'check:0',
+      kind: 'clarify' as const,
+      text: 'Why?',
+      message: 'An earlier explanation',
+      segments: [],
     };
-    render(
-      <LearnLessonConversation session={reviewing} lesson={lesson} busy={false} onNext={vi.fn()} />
-    );
-    const current = screen.getAllByRole('region', { name: 'Your tutor' })[0];
-    expect(within(current).getByRole('button', { name: 'I understand' })).toBeVisible();
+    const turns = [
+      original,
+      { ...original, id: 'past', stepKey: 'review:1:0', message: 'First review' },
+      { ...original, id: 'current', stepKey: 'review:2:0', message: 'Current review' },
+    ];
+    await openLesson({ ...reviewing, state: { ...reviewing.state, turns } });
+    expect(screen.getByText('Current review')).toBeInTheDocument();
+    expect(screen.queryByText('An earlier explanation')).toBeNull();
+    expect(screen.queryByText('First review')).toBeNull();
+    fireEvent.click(screen.getByText('Earlier questions and feedback'));
+    await waitFor(() => expect(screen.getByText('An earlier explanation')).toBeVisible());
+    expect(screen.getByText('First review')).toBeVisible();
+    expect(screen.getAllByText('Current review')).toHaveLength(1);
     expect(learnStepKey(reviewing.state)).toBe('review:2:0');
     expect(learnStepKey({ ...reviewing.state, reviewRun: 1 })).toBe('review:1:0');
-    expect(learnStepKey(session.state)).toBe('complete:0');
+    expect(learnStepKey(completed.state)).toBe('complete:0');
   });
 });

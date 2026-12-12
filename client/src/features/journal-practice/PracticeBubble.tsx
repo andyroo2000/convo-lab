@@ -5,6 +5,7 @@ import { replyTiming } from './replyTiming';
 import dialogueOutline from '../journal/dialogueOutline';
 import JournalAvatar from '../journal/JournalAvatar';
 import TutorReply from './TutorReply';
+import type { LessonIntro } from './usePracticePresentation';
 import type { ReplyMotion } from './useReplyMotion';
 
 type Incoming = Pick<ReplyMotion, 'receiptId' | 'reveal'>;
@@ -12,6 +13,10 @@ type Incoming = Pick<ReplyMotion, 'receiptId' | 'reveal'>;
 export interface PracticePortraits {
   tutor?: string;
   narrator?: string;
+}
+function portraitLabel(speaker: string, portraits: PracticePortraits) {
+  if (speaker === 'tutor') return 'Your tutor';
+  return portraits.narrator ? 'Your selected narrator' : 'You';
 }
 const Person = ({
   speaker,
@@ -23,7 +28,7 @@ const Person = ({
   <div className="practice-person">
     <JournalAvatar
       src={speaker === 'tutor' ? portraits.tutor : portraits.narrator}
-      alt={speaker === 'tutor' ? 'Your tutor' : 'Your selected narrator'}
+      alt={portraitLabel(speaker, portraits)}
       className="practice-avatar"
     />
     {speaker === 'tutor' && <span lang="ja">先生</span>}
@@ -84,4 +89,24 @@ const PracticeBubble = ({
     </motion.div>
   );
 };
+export const TutorPrompt = ({
+  portraits,
+  intro = 'settled',
+  children,
+}: {
+  portraits: PracticePortraits;
+  intro?: LessonIntro;
+  children: ReactNode;
+}) => {
+  if (intro === 'reading') return null;
+  return (
+    <PracticeBubble
+      portraits={portraits}
+      incoming={intro === 'settled' ? undefined : { reveal: intro === 'revealing' }}
+    >
+      {children}
+    </PracticeBubble>
+  );
+};
+
 export default PracticeBubble;

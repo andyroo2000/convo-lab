@@ -20,8 +20,7 @@ function showLesson() {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
-function useLessonIntro({ phase, topicIndex, lesson }: PracticeSession['state']) {
-  const topic = phase === 'explanation' && lesson ? topicIndex : null;
+export function useLessonIntro(topic: number | string | null) {
   // A saved explanation is history. Only animate the transition into a new lesson.
   const previous = useRef(topic);
   const reduced = useReducedMotion();
@@ -67,12 +66,15 @@ function hasQuestion({ phase, turns }: PracticeSession['state']) {
   return phase === 'exercise' && turns.length > 0;
 }
 
+function explanationIndex({ phase, lesson, topicIndex }: PracticeSession['state']) {
+  return phase === 'explanation' && lesson ? topicIndex : null;
+}
 export default function usePracticePresentation(
   session: PracticeSession,
   workflow: Workflow,
   replying: boolean
 ) {
-  const intro = useLessonIntro(session.state);
+  const intro = useLessonIntro(explanationIndex(session.state));
   const recovery = workflow.interrupted || Boolean(workflow.error);
   const preparing = preparingLesson(session, workflow.busy && !recovery);
   const available = canReply(session, replying || intro !== 'settled');

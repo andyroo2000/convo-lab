@@ -65,11 +65,11 @@ const AnswerReaction = ({ reaction, fresh }: { reaction: Reaction; fresh: boolea
 
 const TutorIntroduction = ({ note, question }: { note: string; question: string }) => (
   <>
-    <p className="practice-speech !mb-2.5 border-b border-[#c6d9ee] pb-2.5 !text-xl !font-medium !leading-snug [.dark_&]:border-[#536f8d]">
+    <p className="practice-speech !mb-2.5 border-b border-[#c6d9ee] pb-2.5 [.dark_&]:border-[#536f8d]">
       {note}
     </p>
     {!/^now try this one\b/i.test(question.trimStart()) && (
-      <p className="practice-speech !text-xl !font-medium">Now try this one.</p>
+      <p className="practice-speech">Now try this one.</p>
     )}
   </>
 );

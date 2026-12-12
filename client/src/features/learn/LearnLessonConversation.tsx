@@ -1,56 +1,38 @@
-import learnStepKey from './learnStepKey';
 import type { JournalTutor } from '../journal/journalTutor';
+import type { LessonIntro } from '../journal-practice/usePracticePresentation';
+import type useLearnReply from './useLearnReply';
 import { LearnQuestion } from './LearnLessonContent';
-import { LearnNext } from './LearnSessionControls';
-import LearnTranscript from './LearnTranscript';
+import LearnTranscript, { LearnHistory } from './LearnTranscript';
 import type { LearnLesson, LearnSession } from './types';
+import learnStepKey from './learnStepKey';
 
 interface Props {
   session: LearnSession;
   lesson: LearnLesson;
   tutor?: JournalTutor;
-  busy: boolean;
-  onNext: () => void;
-  onReview?: () => void;
-  onPrevious?: () => void;
+  intro: LessonIntro;
+  reply: ReturnType<typeof useLearnReply>;
 }
 
-const LearnLessonConversation = ({
-  session,
-  lesson,
-  tutor,
-  busy,
-  onNext,
-  onReview,
-  onPrevious,
-}: Props) => {
-  const { phase, turns, answered } = session.state;
+const LearnLessonConversation = ({ session, lesson, tutor, intro, reply }: Props) => {
   const stepKey = learnStepKey(session.state);
-  const hasCurrentReply = turns.some((turn) => turn.stepKey === stepKey);
-  const nextAction =
-    phase !== 'exercise' || answered ? (
-      <LearnNext
-        session={session}
-        lesson={lesson}
-        busy={busy}
-        onNext={onNext}
-        onReview={onReview}
-        onPrevious={onPrevious}
-      />
-    ) : undefined;
+  const { motion, turns } = reply;
+  const pending = motion?.pendingText ?? undefined;
   return (
     <>
-      <div id="learn-current-step">
-        <LearnQuestion
-          session={session}
-          lesson={lesson}
-          tutor={tutor}
-          action={hasCurrentReply ? undefined : nextAction}
-        />
+      <LearnHistory key={stepKey} turns={turns} stepKey={stepKey} tutor={tutor} />
+      <div id="learn-current-step" className="scroll-mt-[164px]">
+        <LearnQuestion session={session} lesson={lesson} tutor={tutor} intro={intro} />
       </div>
-      <LearnTranscript turns={turns} stepKey={stepKey} tutor={tutor} action={nextAction} />
+      <LearnTranscript
+        turns={turns}
+        stepKey={stepKey}
+        tutor={tutor}
+        pending={pending}
+        typing={reply.typing}
+        reveal={motion?.reveal}
+      />
     </>
   );
 };
-
 export default LearnLessonConversation;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 interface Draft {
   text: string;
@@ -25,17 +25,30 @@ export function clearLessonDrafts(prefix: string) {
   }
 }
 
+function writeDraft(key: string, text: string) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ text }));
+  } catch {
+    /* Keep the in-memory draft. */
+  }
+}
+
+export function clearMatchingDraft(storageKey: string, sent: string) {
+  if (readDraft(storageKey).text === sent) writeDraft(storageKey, '');
+}
+
 export default function useLearnDraft(storageKey: string) {
-  const [draft, setDraft] = useState(() => readDraft(storageKey));
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(storageKey, JSON.stringify(draft));
-    } catch {
-      /* Keep the in-memory draft. */
-    }
-  }, [storageKey, draft]);
+  const [text, update] = useState(() => readDraft(storageKey).text);
   return {
-    ...draft,
-    setText: (text: string) => setDraft((current) => ({ ...current, text })),
+    text,
+    setText(value: string) {
+      writeDraft(storageKey, value);
+      update(value);
+    },
+    clearSent(sent: string) {
+      // A reply can arrive after changing steps or starting a different draft.
+      clearMatchingDraft(storageKey, sent);
+      update((current) => (current === sent ? '' : current));
+    },
   };
 }

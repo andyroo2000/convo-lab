@@ -24,6 +24,7 @@ function mount(onSend = vi.fn().mockResolvedValue(true), step = 'answer') {
 }
 it('starts with a one-line field, showing the plane only for nonempty input', async () => {
   mount();
+  expect(screen.getByRole('textbox')).toHaveAttribute('placeholder', '返事を書く…');
   expect(screen.queryByRole('img')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '   ' } });
@@ -59,7 +60,7 @@ it('ignores both the key that closes a native IME and a repeated Enter', () => {
 
 it.each([true, false])(
   'lets the next Enter send after confirming Japanese text (keyup %s)',
-  (released) => {
+  async (released) => {
     const { onSend } = mount();
     const input = screen.getByRole('textbox');
     const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
@@ -77,6 +78,7 @@ it.each([true, false])(
     } finally {
       clock.mockRestore();
     }
+    await waitFor(() => expect(input).toHaveValue(''));
   }
 );
 

@@ -1,33 +1,67 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import dialogueOutline from '../journal/dialogueOutline';
+import { useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import JournalHighlight from '../journal/JournalHighlight';
 import JournalRuby from '../journal/JournalRuby';
-import type { LearnTurn } from './types';
+import type { JournalTutor } from '../journal/journalTutor';
+import PracticeBubble from '../journal-practice/PracticeBubble';
+import type { LessonIntro } from '../journal-practice/usePracticePresentation';
+import { WorkbookPrompt } from './LearnLessonContent';
 import LearnTeaching from './LearnTeaching';
 import LearnTutorCard from './LearnTutorCard';
-import type { JournalTutor } from '../journal/journalTutor';
+import type { LearnTurn } from './types';
 
-const replyLabels = { answer: 'Your answer', clarify: 'Your question', acknowledge: 'Your reply' };
+interface TranscriptProps {
+  turns: LearnTurn[];
+  stepKey: string;
+  tutor?: JournalTutor;
+}
+
+interface Delivery {
+  pending?: string;
+  typing?: boolean;
+  reveal?: boolean;
+}
+
+const replyLabels = {
+  answer: 'Your annotated answer',
+  clarify: 'Your question',
+  acknowledge: 'Your reply',
+};
 
 function anchoredSegments(turn: LearnTurn) {
   let offset = 0;
   return turn.segments.map((segment) => {
     const key = `${turn.id}:${offset}`;
-    offset += segment.text.length;
+    // A correction may insert a missing word without replacing any characters.
+    offset += Math.max(segment.text.length, 1);
     return { key, segment };
   });
 }
 
-const EarlierPrompt = ({ turn }: { turn: LearnTurn }) => {
-  if (!turn.prompt) return null;
+const LearnerReply = ({ turn }: { turn: LearnTurn | string }) => {
+  if (typeof turn === 'string') return <div className="practice-answer">{turn}</div>;
+  const annotated = turn.kind === 'answer' && turn.segments.length > 0;
+  const hasEdits = turn.segments.some(({ kind }) => kind === 'correction' || kind === 'optional');
   return (
-    <div className="learn-history-prompt">
-      {turn.stepKey.startsWith('exercise:') && <p className="learn-source">{turn.prompt.source}</p>}
-      <LearnTeaching teaching={turn.prompt.teaching} />
-      <p>
-        <JournalRuby text={turn.prompt.prompt} />
-      </p>
-    </div>
+    <>
+      <div className="practice-answer" role="group" aria-label={replyLabels[turn.kind]}>
+        {annotated
+          ? anchoredSegments(turn).map(({ key, segment }) => (
+              <JournalHighlight key={key} segment={segment} />
+            ))
+          : turn.text}
+      </div>
+      {hasEdits && <p className="mt-2 text-sm">Tap a highlight to explore the edit.</p>}
+    </>
+  );
+};
+
+const EarlierPrompt = ({ turn, tutor }: { turn: LearnTurn; tutor?: JournalTutor }) => {
+  if (!turn.prompt) return null;
+  return turn.stepKey.startsWith('exercise:') ? (
+    <WorkbookPrompt prompt={turn.prompt} tutor={tutor} />
+  ) : (
+    <LearnTeaching prompt={turn.prompt} tutor={tutor} />
   );
 };
 
@@ -35,79 +69,87 @@ export const LearnExchange = ({
   turn,
   showPrompt = false,
   tutor,
-  action,
+  intro,
+  outgoing,
 }: {
-  turn: LearnTurn;
+  turn: LearnTurn | string;
   showPrompt?: boolean;
   tutor?: JournalTutor;
-  action?: ReactNode;
-}) => (
-  <article className="learn-exchange" tabIndex={-1}>
-    {showPrompt && <EarlierPrompt turn={turn} />}
-    <p className="learn-eyebrow">{replyLabels[turn.kind]}</p>
-    <div
-      className={`learn-answer ${dialogueOutline('learner')}`}
-      aria-label={turn.kind === 'answer' ? 'Your annotated answer' : replyLabels[turn.kind]}
-    >
-      {turn.kind === 'answer' && turn.segments.length
-        ? anchoredSegments(turn).map(({ key, segment }) => (
-            <JournalHighlight key={key} segment={segment} />
-          ))
-        : turn.text}
-    </div>
-    {turn.segments.some((segment) => segment.kind !== 'plain' && segment.kind !== 'keep') && (
-      <p className="learn-source">Tap a highlight to explore the edit.</p>
-    )}
-    <LearnTutorCard tutor={tutor} action={action}>
-      <div className="learn-tutor-message">
-        <JournalRuby text={turn.message} />
-      </div>
-    </LearnTutorCard>
-  </article>
-);
-
-const LearnTranscript = ({
-  turns,
-  stepKey,
-  tutor,
-  action,
-}: {
-  turns: LearnTurn[];
-  stepKey: string;
-  tutor?: JournalTutor;
-  action?: ReactNode;
+  intro?: LessonIntro;
+  outgoing?: boolean;
 }) => {
-  const current = turns.filter((turn) => turn.stepKey === stepKey);
-  const previous = turns.filter((turn) => turn.stepKey !== stepKey);
-  const transcript = useRef<HTMLDivElement>(null);
-  const latest = current.at(-1)?.id;
-  useEffect(() => {
-    if (!latest) return;
-    const reply = transcript.current?.lastElementChild as HTMLElement | null;
-    reply?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    reply?.focus({ preventScroll: true });
-  }, [latest]);
+  const pending = typeof turn === 'string';
   return (
-    <>
-      {previous.length > 0 && (
-        <details className="learn-history">
-          <summary>Earlier questions and feedback</summary>
-          {previous.map((turn) => (
-            <LearnExchange key={turn.id} turn={turn} showPrompt tutor={tutor} />
-          ))}
-        </details>
-      )}
-      <div className="learn-transcript" ref={transcript}>
-        {current.map((turn) => (
+    <article tabIndex={-1}>
+      {showPrompt && !pending && <EarlierPrompt turn={turn} tutor={tutor} />}
+      <PracticeBubble speaker="learner" portraits={{}} outgoing={outgoing}>
+        <LearnerReply turn={turn} />
+      </PracticeBubble>
+      <LearnTutorCard tutor={tutor} intro={intro}>
+        {!pending && (
+          <p className="practice-speech">
+            <JournalRuby text={turn.message} />
+          </p>
+        )}
+      </LearnTutorCard>
+    </article>
+  );
+};
+
+export const LearnHistory = ({ turns, stepKey, tutor }: TranscriptProps) => {
+  const [open, setOpen] = useState(false);
+  const previous = turns.filter((turn) => turn.stepKey !== stepKey);
+  if (!previous.length) return null;
+  return (
+    <details
+      className="mb-6 border-b border-[#cad0c9] pb-3"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer py-2 text-sm font-medium text-[#407936] [.dark_&]:text-[#badaad]">
+        Earlier questions and feedback
+      </summary>
+      {open &&
+        previous.map((turn, index) => (
           <LearnExchange
             key={turn.id}
             turn={turn}
             tutor={tutor}
-            action={turn.id === latest ? action : undefined}
+            showPrompt={turn.stepKey !== previous[index - 1]?.stepKey}
           />
         ))}
-      </div>
-    </>
+    </details>
+  );
+};
+
+function replyPhase({ typing, reveal }: Delivery, pending: boolean): LessonIntro {
+  if (typing) return reveal && !pending ? 'revealing' : 'typing';
+  return pending ? 'reading' : 'settled';
+}
+
+const LearnTranscript = ({ turns, stepKey, tutor, ...delivery }: TranscriptProps & Delivery) => {
+  const reduced = useReducedMotion();
+  const current = turns.filter((turn) => turn.stepKey === stepKey);
+  const { pending } = delivery;
+  const rows = pending === undefined ? current : [...current, pending];
+  // The server ID isn't known at send time. Anchor each exchange to its predecessor
+  // so the same tutor bubble can expand from dots to text when the request resolves.
+  return (
+    <div
+      className="learn-transcript practice-transcript"
+      aria-live={reduced ? 'polite' : undefined}
+    >
+      {rows.map((turn, index) => (
+        <LearnExchange
+          key={`${stepKey}:${current[index - 1]?.id ?? 'start'}`}
+          turn={turn}
+          tutor={tutor}
+          outgoing={typeof turn === 'string' && !reduced}
+          intro={
+            index === rows.length - 1 ? replyPhase(delivery, pending !== undefined) : 'settled'
+          }
+        />
+      ))}
+    </div>
   );
 };
 

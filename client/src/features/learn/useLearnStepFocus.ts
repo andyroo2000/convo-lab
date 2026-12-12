@@ -1,15 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
+import { useLessonIntro } from '../journal-practice/usePracticePresentation';
+import learnStepKey from './learnStepKey';
 import type { LearnSession } from './types';
 
-export default function useLearnStepFocus(session?: LearnSession) {
-  const previous = useRef<string>();
-  const step = session ? `${session.state.phase}:${session.state.index}` : undefined;
-  useEffect(() => {
-    if (previous.current && step !== previous.current) {
+export default function useLearnStepFocus(session: LearnSession) {
+  const key = learnStepKey(session.state);
+  const previous = useRef(key);
+  const checking = session.state.phase === 'check';
+  const intro = useLessonIntro(checking ? key : null);
+  useLayoutEffect(() => {
+    if (previous.current !== key && !checking) {
       document
         .getElementById('learn-current-step')
-        ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        ?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
     }
-    previous.current = step;
-  }, [step]);
+    previous.current = key;
+  }, [key, checking]);
+  return intro;
 }

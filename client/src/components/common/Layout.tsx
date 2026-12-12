@@ -315,11 +315,11 @@ const Layout = () => {
   };
 
   const flashcardsEnabled = isFeatureEnabled('flashcardsEnabled');
-  const showMobileLearningDock = shouldShowMobileLearningDock(
-    flashcardsEnabled,
-    viewAsUserId,
-    isImpersonating
+  const lessonChat = /^\/app\/(?:learn\/[^/]+|journal\/[^/]+\/practice\/[^/]+)\/?$/.test(
+    location.pathname
   );
+  const showMobileLearningDock =
+    !lessonChat && shouldShowMobileLearningDock(flashcardsEnabled, viewAsUserId, isImpersonating);
   const labels = {
     study: t('common:nav.study'),
     studyTime: t('common:nav.studyTime'),
