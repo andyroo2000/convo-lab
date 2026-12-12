@@ -15,6 +15,10 @@ function measure(block: HTMLElement) {
 }
 
 function followBlock(block: HTMLElement) {
+  // Native anchoring can pull the notes behind the header as the question grows.
+  const root = block.closest<HTMLElement>('.journal-practice') ?? block;
+  const previousAnchor = root.style.overflowAnchor;
+  root.style.overflowAnchor = 'none';
   let stopped = false;
   const cleanup = stopOnInput(() => {
     stopped = true;
@@ -32,6 +36,7 @@ function followBlock(block: HTMLElement) {
     cleanup();
     cancel?.();
     observer.disconnect();
+    root.style.overflowAnchor = previousAnchor;
   };
 }
 

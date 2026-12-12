@@ -15,6 +15,7 @@ const PracticePoints = ({ session, portraits, intro }: Props) => {
   const { history = [], state } = session;
   const count = state.topicIds.length;
   const showDots = session.busy && intro.notes === 'typing';
+  const reserveAction = ['typing', 'revealing'].includes(intro.question);
   const label = (index: number) => `Point ${index + 1} of ${count}`;
   return (
     <>
@@ -43,6 +44,8 @@ const PracticePoints = ({ session, portraits, intro }: Props) => {
             position={label(state.topicIndex)}
           />
         )}
+        {/* Include the inline Start exercise row in the scroll measurement before it mounts. */}
+        {reserveAction && <div aria-hidden="true" className="h-[79px]" />}
       </div>
     </>
   );

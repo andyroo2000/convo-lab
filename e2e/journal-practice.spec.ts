@@ -581,9 +581,22 @@ test('prepares the selected second point once and opens saved explanations witho
   expect(submitted).toEqual([['point-2']]);
 });
 
+async function checkNextLesson(page: Page) {
+  await expect(page.getByText('The next lesson')).toBeInViewport();
+  const start = page.getByRole('button', { name: 'Start exercise' });
+  await expect(start).toBeEnabled({ timeout: 8000 });
+  await expect(start).toBeInViewport({ ratio: 1 });
+  const notes = page.locator('[data-point-notes]');
+  await expect(notes).toHaveCount(2);
+  const header = (await page.locator('.practice-navigation').boundingBox())!;
+  expect((await notes.last().boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+  await page.screenshot({ path: test.info().outputPath('next-lesson.png') });
+}
+
 test('a slow next point keeps the conversation and extends the second typing pause', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1366, height: 904 });
   await journalKeyboardFixture(page);
   const session = initial();
   advance(session, 'ready', '');
@@ -635,12 +648,9 @@ test('a slow next point keeps the conversation and extends the second typing pau
   } finally {
     release();
   }
-  await expect(page.getByText('The next lesson')).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Start exercise' })).toBeEnabled({ timeout: 8000 });
+  await checkNextLesson(page);
   await expect(original).toBeVisible();
   await expect(bridge).toHaveCount(1);
-  await expect(page.locator('[data-point-notes]')).toHaveCount(2);
-  await page.screenshot({ path: test.info().outputPath('next-lesson.png'), fullPage: true });
   expect(calls).toEqual(['next']);
 });
 
