@@ -8,11 +8,14 @@ function converting(event: KeyboardEvent<HTMLTextAreaElement>) {
   return event.nativeEvent.isComposing || event.keyCode === 229 || event.defaultPrevented;
 }
 
+// A fallback for IMEs which send compositionend just before the confirming keydown.
+const conversionGraceMs = 55;
+
 function submits(event: KeyboardEvent<HTMLTextAreaElement>, lastConversion: number) {
   if (event.key !== 'Enter' || event.shiftKey) return false;
+  // A repeat or IME confirmation must not insert an extra newline either.
   event.preventDefault();
-  // Some device IMEs finish composition just before the confirming keydown.
-  return !event.repeat && performance.now() - lastConversion > 55;
+  return !event.repeat && performance.now() - lastConversion > conversionGraceMs;
 }
 
 function usePracticeKeys(send: () => void, cancel?: () => void) {
@@ -30,6 +33,10 @@ function usePracticeKeys(send: () => void, cancel?: () => void) {
     submit,
     events: {
       onKeyDown,
+      onKeyUp: (event: KeyboardEvent<HTMLTextAreaElement>) => {
+        // A second, deliberate Return can send immediately after confirmation.
+        if (event.key === 'Enter') lastConversion.current = -Infinity;
+      },
       onCompositionStart: () => {
         composing.current = true;
       },
@@ -134,7 +141,7 @@ const PracticeComposer = ({
         <JournalWritingField
           aria-label={message ? 'Message your tutor' : 'Your answer'}
           fieldRef={field}
-          className="practice-reply !leading-[1.4] [line-break:strict] [&>*]:max-h-[4lh] [&>.journal-writing-field-size]:overflow-hidden [&>textarea]:!overflow-y-auto [&>textarea]:[scrollbar-width:thin] [&>textarea::placeholder]:font-normal [&>textarea::placeholder]:text-[#7c8577] [.dark_&>textarea::placeholder]:text-[#b6c7ac]"
+          className="practice-reply !leading-[1.4] [line-break:strict] [&>*]:max-h-[5.6em] [&>.journal-writing-field-size]:overflow-hidden [&>textarea]:!overflow-y-auto [&>textarea]:[scrollbar-width:thin] [&>textarea::placeholder]:font-normal [&>textarea::placeholder]:text-[#7c8577] [.dark_&>textarea::placeholder]:text-[#b6c7ac]"
           value={draft.text}
           onChange={(event) => draft.setText(event.target.value)}
           {...keys.events}

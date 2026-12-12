@@ -72,7 +72,9 @@ const PracticeHeader = ({ session, workflow, askTutor }: HeaderProps) => {
   const { phase } = session.state;
   return (
     <header className="practice-heading !gap-2 max-[380px]:!pl-2">
-      <h1>{phase === 'topics' ? 'Journal practice' : 'Exercises'}</h1>
+      <h1 className="max-[380px]:!text-[32px]">
+        {phase === 'topics' ? 'Journal practice' : 'Exercises'}
+      </h1>
       <div className="flex items-center gap-1">
         {phase !== 'topics' && (
           <button

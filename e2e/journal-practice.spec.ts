@@ -356,6 +356,7 @@ for (const width of [1280, 320]) {
     await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
     const answer = await checkExerciseBar(page);
     if (width === 320) {
+      await page.evaluate(() => document.fonts.ready);
       const section = (await page.locator('.workspace-single').boundingBox())!;
       const contents = (await page
         .getByRole('button', { name: 'Contents', exact: true })

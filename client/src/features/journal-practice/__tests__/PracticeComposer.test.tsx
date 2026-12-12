@@ -57,6 +57,29 @@ it('ignores both the key that closes a native IME and a repeated Enter', () => {
   expect(onSend).not.toHaveBeenCalled();
 });
 
+it.each([true, false])(
+  'lets the next Enter send after confirming Japanese text (keyup %s)',
+  (released) => {
+    const { onSend } = mount();
+    const input = screen.getByRole('textbox');
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    try {
+      fireEvent.compositionStart(input);
+      fireEvent.change(input, { target: { value: '学校' } });
+      fireEvent.compositionEnd(input);
+      clock.mockReturnValue(1055);
+      expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
+      expect(onSend).not.toHaveBeenCalled();
+      if (released) fireEvent.keyUp(input, { key: 'Enter' });
+      else clock.mockReturnValue(1056);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onSend).toHaveBeenCalledExactlyOnceWith('学校');
+    } finally {
+      clock.mockRestore();
+    }
+  }
+);
+
 it('guards a pending submit against keyboard and pointer double sends', () => {
   const { onSend } = mount(vi.fn().mockReturnValue(new Promise(() => {})));
   const input = screen.getByRole('textbox');
