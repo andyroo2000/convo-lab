@@ -74,9 +74,9 @@ describe('StudyCreatePage: queue and draft selection', () => {
     renderPage();
 
     await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
-    await userEvent.type(screen.getByLabelText('Prompt text'), '会社');
-    await userEvent.type(screen.getByLabelText('Answer expression'), '会社');
-    await userEvent.type(screen.getByLabelText('Answer meaning'), 'company');
+    await userEvent.type(screen.getByLabelText('Japanese'), '会社');
+    await userEvent.type(screen.getByLabelText('Meaning'), 'company');
+    await userEvent.click(screen.getByText('Voice and pronunciation'));
     await chooseAnswerAudioVoice(/Sato\b/);
     await userEvent.type(screen.getByLabelText('Phonetic audio override'), 'かいしゃ');
     expect(screen.queryByRole('button', { name: 'Create card' })).not.toBeInTheDocument();
@@ -104,8 +104,8 @@ describe('StudyCreatePage: queue and draft selection', () => {
       imagePrompt: null,
     });
     expect(createStudyCardMock).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Prompt text')).toHaveValue('');
-    expect(screen.getByLabelText('Answer expression')).toHaveValue('');
+    expect(screen.getByLabelText('Custom front')).toHaveValue('');
+    expect(screen.getByLabelText('Japanese')).toHaveValue('');
     expect(
       await screen.findByText('Draft queued. You can keep entering cards while it fills in.')
     ).toBeInTheDocument();
@@ -149,14 +149,14 @@ describe('StudyCreatePage: queue and draft selection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Fill remaining fields' }));
     await waitFor(() => expect(createManualDraftMock).toHaveBeenCalledTimes(1));
     await userEvent.click(screen.getByTestId('study-manual-draft-row'));
-    expect(screen.getByLabelText('Answer expression')).toHaveValue('天気');
+    expect(screen.getByLabelText('Japanese')).toHaveValue('天気');
 
     await act(async () => {
       resolveQueue(manualDraft({ id: 'new-draft', status: 'generating' }));
       await Promise.resolve();
     });
 
-    expect(screen.getByLabelText('Answer expression')).toHaveValue('天気');
+    expect(screen.getByLabelText('Japanese')).toHaveValue('天気');
     expect(screen.getByRole('heading', { name: 'Review draft' })).toBeInTheDocument();
   });
 
@@ -191,10 +191,11 @@ describe('StudyCreatePage: queue and draft selection', () => {
 
     await userEvent.click(screen.getByTestId('study-manual-draft-row'));
 
-    expect(screen.getByLabelText('Prompt text')).toHaveValue('会社');
-    expect(screen.getByLabelText('Prompt reading')).toHaveValue('会社[かいしゃ]');
-    expect(screen.getByLabelText('Answer expression')).toHaveValue('会社');
-    expect(screen.getByLabelText('Answer meaning')).toHaveValue('company');
+    expect(screen.getByLabelText('Custom front')).toHaveValue('');
+    expect(screen.getByLabelText('Custom front reading')).toHaveValue('');
+    expect(screen.getByLabelText('Reading')).toHaveValue('会社[かいしゃ]');
+    expect(screen.getByLabelText('Japanese')).toHaveValue('会社');
+    expect(screen.getByLabelText('Meaning')).toHaveValue('company');
     expect(screen.getByLabelText('Image prompt')).toHaveValue(
       'A realistic photo of a company office. No text.'
     );
@@ -267,8 +268,8 @@ describe('StudyCreatePage: queue and draft selection', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
     await userEvent.click(screen.getByTestId('study-manual-draft-row'));
-    await userEvent.clear(screen.getByLabelText('Answer meaning'));
-    await userEvent.type(screen.getByLabelText('Answer meaning'), 'enterprise');
+    await userEvent.clear(screen.getByLabelText('Meaning'));
+    await userEvent.type(screen.getByLabelText('Meaning'), 'enterprise');
     await userEvent.click(screen.getByRole('button', { name: 'Retry fill' }));
 
     expect(updateManualDraftMock).toHaveBeenCalledWith({
@@ -302,14 +303,14 @@ describe('StudyCreatePage: queue and draft selection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
     await waitFor(() => expect(deleteManualDraftMock).toHaveBeenCalledWith('draft-a'));
     await userEvent.click(screen.getAllByTestId('study-manual-draft-row')[1]);
-    expect(screen.getByLabelText('Answer expression')).toHaveValue('天気');
+    expect(screen.getByLabelText('Japanese')).toHaveValue('天気');
 
     await act(async () => {
       resolveDeletion();
       await Promise.resolve();
     });
 
-    expect(screen.getByLabelText('Answer expression')).toHaveValue('天気');
+    expect(screen.getByLabelText('Japanese')).toHaveValue('天気');
     expect(screen.getByRole('heading', { name: 'Review draft' })).toBeInTheDocument();
   });
 });

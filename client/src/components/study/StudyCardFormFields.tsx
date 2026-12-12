@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import StudyCardAudioSettingsFields from './StudyCardAudioSettingsFields';
 import StudyFormField from './StudyFormField';
-import type { StudyCardFormValues } from './studyCardFormModel';
+import { defaultCueText, isIncompleteCloze, type StudyCardFormValues } from './studyCardFormModel';
 
 interface StudyCardFormFieldsProps {
   values: StudyCardFormValues;
@@ -13,7 +13,6 @@ interface StudyCardFormFieldsProps {
   includeCardTypeSelect?: boolean;
   includeAudioSettings?: boolean;
   includeNotesField?: boolean;
-  hidePromptFields?: boolean;
   includeSentenceFields?: boolean;
   creationKind?: StudyCardCreationKind;
   onCardTypeChange?: (cardType: StudyCardType) => void;
@@ -324,100 +323,162 @@ const CardTypeField = ({
   );
 };
 
-const PromptFields = ({
-  idPrefix,
-  onFieldChange,
-  values,
-}: Pick<StudyCardFormFieldsProps, 'idPrefix' | 'onFieldChange' | 'values'>) => {
+type TextFieldsProps = Pick<
+  StudyCardFormFieldsProps,
+  'idPrefix' | 'onFieldChange' | 'values' | 'creationKind'
+>;
+
+const inputClass =
+  'block w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700';
+
+const PromptText = ({ idPrefix, onFieldChange, values, creationKind }: TextFieldsProps) => {
   const { t } = useTranslation('study');
+  const isImage = creationKind === 'production-image';
+  const label = isImage ? t('form.imageHint') : t('form.promptText');
+  const fallback = defaultCueText(values, creationKind);
+  return (
+    <StudyFormField htmlFor={`${idPrefix}-cue-text`} label={label}>
+      <input
+        id={`${idPrefix}-cue-text`}
+        value={values.cueText}
+        placeholder={isImage ? t('form.imageHintExample') : fallback}
+        onChange={(event) => onFieldChange('cueText', event.target.value)}
+        className={inputClass}
+        required={creationKind === 'production-text' && !fallback.trim() && !values.cueMeaning}
+      />
+    </StudyFormField>
+  );
+};
+
+const ClozeFields = ({ idPrefix, onFieldChange, values }: TextFieldsProps) => {
+  const { t } = useTranslation('study');
+  const invalid = Boolean(values.cueText) && isIncompleteCloze(values.cueText);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    field.current?.setCustomValidity(invalid ? t('form.brackets') : '');
+  }, [invalid, t]);
+  const helpId = `${idPrefix}-brackets`;
   return (
     <>
-      <StudyFormField
-        htmlFor={`${idPrefix}-cue-text`}
-        label={values.cardType === 'cloze' ? t('form.clozeText') : t('form.promptText')}
-      >
+      <StudyFormField htmlFor={`${idPrefix}-cue-text`} label={t('form.clozeText')}>
         <textarea
+          ref={field}
           id={`${idPrefix}-cue-text`}
+          lang="ja"
           value={values.cueText}
+          aria-invalid={invalid}
+          aria-describedby={helpId}
           onChange={(event) => onFieldChange('cueText', event.target.value)}
-          className="block min-h-28 w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700"
+          className={`min-h-24 ${inputClass}`}
           required
         />
+        <p id={helpId} className={`mt-1 text-sm ${invalid ? 'text-red-600' : 'text-gray-500'}`}>
+          {t('form.brackets')}
+        </p>
       </StudyFormField>
-      {values.cardType === 'cloze' ? (
-        <StudyFormField htmlFor={`${idPrefix}-cloze-hint`} label={t('form.clozeHint')}>
-          <input
-            id={`${idPrefix}-cloze-hint`}
-            value={values.cueMeaning}
-            onChange={(event) => onFieldChange('cueMeaning', event.target.value)}
-            className="block w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700"
-          />
-        </StudyFormField>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          <StudyFormField htmlFor={`${idPrefix}-cue-reading`} label={t('form.promptReading')}>
-            <input
-              id={`${idPrefix}-cue-reading`}
-              value={values.cueReading}
-              onChange={(event) => onFieldChange('cueReading', event.target.value)}
-              className="block w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700"
-            />
-          </StudyFormField>
-          <StudyFormField htmlFor={`${idPrefix}-cue-meaning`} label={t('form.promptMeaning')}>
-            <input
-              id={`${idPrefix}-cue-meaning`}
-              value={values.cueMeaning}
-              onChange={(event) => onFieldChange('cueMeaning', event.target.value)}
-              className="block w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700"
-            />
-          </StudyFormField>
-        </div>
-      )}
+      <StudyFormField htmlFor={`${idPrefix}-cloze-hint`} label={t('form.clozeHint')}>
+        <input
+          id={`${idPrefix}-cloze-hint`}
+          value={values.cueMeaning}
+          onChange={(event) => onFieldChange('cueMeaning', event.target.value)}
+          className={inputClass}
+        />
+      </StudyFormField>
     </>
   );
 };
 
-const AnswerFields = ({
-  idPrefix,
-  onFieldChange,
-  values,
-}: Pick<StudyCardFormFieldsProps, 'idPrefix' | 'onFieldChange' | 'values'>) => {
+const FrontReading = ({ idPrefix, values, onFieldChange }: TextFieldsProps) => {
   const { t } = useTranslation('study');
   return (
+    <StudyFormField htmlFor={`${idPrefix}-cue-reading`} label={t('form.promptReading')}>
+      <input
+        id={`${idPrefix}-cue-reading`}
+        value={values.cueReading}
+        onChange={(event) => onFieldChange('cueReading', event.target.value)}
+        className={inputClass}
+      />
+    </StudyFormField>
+  );
+};
+
+const FrontOptions = (props: TextFieldsProps) => {
+  const { t } = useTranslation('study');
+  const { idPrefix, onFieldChange, values } = props;
+  const isRead = values.cardType === 'recognition';
+  const hasCustomFront = isRead && Boolean(values.cueText);
+  const hasExtra = Boolean(values.cueReading || values.cueMeaning);
+  return (
+    <details className="space-y-3" open={hasCustomFront || hasExtra}>
+      <summary className="cursor-pointer text-sm font-medium text-gray-700">
+        {t('form.frontOptions')}
+      </summary>
+      {isRead && <PromptText {...props} />}
+      {(isRead || values.cueReading) && <FrontReading {...props} />}
+      <StudyFormField htmlFor={`${idPrefix}-cue-meaning`} label={t('form.promptMeaning')}>
+        <input
+          id={`${idPrefix}-cue-meaning`}
+          value={values.cueMeaning}
+          onChange={(event) => onFieldChange('cueMeaning', event.target.value)}
+          className={inputClass}
+        />
+      </StudyFormField>
+    </details>
+  );
+};
+
+const AnswerFields = ({ idPrefix, onFieldChange, values, creationKind }: TextFieldsProps) => {
+  const { t } = useTranslation('study');
+  const isCloze = values.cardType === 'cloze';
+  const label =
+    creationKind === 'audio-recognition' ? t('form.transcript') : t('form.answerExpression');
+  return (
     <>
-      <div className="grid gap-4 md:grid-cols-2">
-        <StudyFormField
-          htmlFor={`${idPrefix}-answer-expression`}
-          label={values.cardType === 'cloze' ? t('form.answer') : t('form.answerExpression')}
-        >
+      {!isCloze && (
+        <StudyFormField htmlFor={`${idPrefix}-answer-expression`} label={label}>
           <input
             id={`${idPrefix}-answer-expression`}
+            lang="ja"
             value={values.answerExpression}
             onChange={(event) => onFieldChange('answerExpression', event.target.value)}
-            className="block w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700"
+            className={inputClass}
             required
           />
         </StudyFormField>
+      )}
+      <div className="grid gap-4 md:grid-cols-2">
         <StudyFormField htmlFor={`${idPrefix}-answer-reading`} label={t('form.answerReading')}>
           <input
             id={`${idPrefix}-answer-reading`}
+            lang="ja"
             value={values.answerReading}
             onChange={(event) => onFieldChange('answerReading', event.target.value)}
-            className="block w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700"
-            placeholder={
-              values.cardType === 'cloze' ? t('form.restoredAnswerReadingPlaceholder') : undefined
-            }
+            className={inputClass}
+            placeholder={t('form.restoredAnswerReadingPlaceholder')}
+          />
+        </StudyFormField>
+        <StudyFormField htmlFor={`${idPrefix}-answer-meaning`} label={t('form.answerMeaning')}>
+          <input
+            id={`${idPrefix}-answer-meaning`}
+            value={values.answerMeaning}
+            onChange={(event) => onFieldChange('answerMeaning', event.target.value)}
+            className={inputClass}
           />
         </StudyFormField>
       </div>
-      <StudyFormField htmlFor={`${idPrefix}-answer-meaning`} label={t('form.answerMeaning')}>
-        <input
-          id={`${idPrefix}-answer-meaning`}
-          value={values.answerMeaning}
-          onChange={(event) => onFieldChange('answerMeaning', event.target.value)}
-          className="block w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700"
-        />
-      </StudyFormField>
+    </>
+  );
+};
+
+const CardContent = (props: TextFieldsProps) => {
+  const { creationKind, values } = props;
+  const isCloze = values.cardType === 'cloze';
+  return (
+    <>
+      {isCloze && <ClozeFields {...props} />}
+      {values.cardType === 'production' && <PromptText {...props} />}
+      <AnswerFields {...props} />
+      {!isCloze && creationKind !== 'audio-recognition' && <FrontOptions {...props} />}
     </>
   );
 };
@@ -429,24 +490,29 @@ const SentenceFields = ({
 }: Pick<StudyCardFormFieldsProps, 'idPrefix' | 'onFieldChange' | 'values'>) => {
   const { t } = useTranslation('study');
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <StudyFormField htmlFor={`${idPrefix}-sentence-jp`} label={t('form.sentenceJp')}>
-        <textarea
-          id={`${idPrefix}-sentence-jp`}
-          value={values.sentenceJp}
-          onChange={(event) => onFieldChange('sentenceJp', event.target.value)}
-          className="block min-h-24 w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700"
-        />
-      </StudyFormField>
-      <StudyFormField htmlFor={`${idPrefix}-sentence-en`} label={t('form.sentenceEn')}>
-        <textarea
-          id={`${idPrefix}-sentence-en`}
-          value={values.sentenceEn}
-          onChange={(event) => onFieldChange('sentenceEn', event.target.value)}
-          className="block min-h-24 w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700"
-        />
-      </StudyFormField>
-    </div>
+    <details className="space-y-3">
+      <summary className="cursor-pointer text-sm font-medium text-gray-700">
+        {values.sentenceJp || values.sentenceEn ? t('form.example') : t('form.addExample')}
+      </summary>
+      <div className="grid gap-4 md:grid-cols-2">
+        <StudyFormField htmlFor={`${idPrefix}-sentence-jp`} label={t('form.sentenceJp')}>
+          <textarea
+            id={`${idPrefix}-sentence-jp`}
+            value={values.sentenceJp}
+            onChange={(event) => onFieldChange('sentenceJp', event.target.value)}
+            className="block min-h-24 w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700"
+          />
+        </StudyFormField>
+        <StudyFormField htmlFor={`${idPrefix}-sentence-en`} label={t('form.sentenceEn')}>
+          <textarea
+            id={`${idPrefix}-sentence-en`}
+            value={values.sentenceEn}
+            onChange={(event) => onFieldChange('sentenceEn', event.target.value)}
+            className="block min-h-24 w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-700"
+          />
+        </StudyFormField>
+      </div>
+    </details>
   );
 };
 
@@ -456,7 +522,6 @@ const StudyCardFormFields = ({
   includeCardTypeSelect = false,
   includeAudioSettings = true,
   includeNotesField = true,
-  hidePromptFields = false,
   includeSentenceFields = false,
   creationKind,
   onCardTypeChange,
@@ -473,10 +538,12 @@ const StudyCardFormFields = ({
         values={values}
       />
     ) : null}
-    {!hidePromptFields ? (
-      <PromptFields idPrefix={idPrefix} onFieldChange={onFieldChange} values={values} />
-    ) : null}
-    <AnswerFields idPrefix={idPrefix} onFieldChange={onFieldChange} values={values} />
+    <CardContent
+      creationKind={creationKind}
+      idPrefix={idPrefix}
+      onFieldChange={onFieldChange}
+      values={values}
+    />
     {includeAudioSettings ? (
       <StudyCardAudioSettingsFields
         values={values}

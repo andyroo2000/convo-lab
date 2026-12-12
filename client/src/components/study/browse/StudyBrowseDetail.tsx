@@ -5,7 +5,6 @@ import type { StudyBrowseController } from '../../../hooks/useStudyBrowseControl
 import ConfirmModal from '../../common/ConfirmModal';
 import StudyCardPlacement from '../piles/StudyCardPlacement';
 import StudyCardEditor from '../StudyCardEditor';
-import StudyCandidateCardPreviewModal from '../StudyCandidatePreview';
 import StudyLearningPathEditor from '../StudyLearningPathEditor';
 import StudySetDueControls from '../StudySetDueControls';
 import StudyBrowseFieldSections from './StudyBrowseFieldSections';
@@ -157,6 +156,11 @@ const StudyBrowseSelectedCard = ({
         <StudyCardEditor
           key={`${selectedCard.id}:${editorResetToken}`}
           card={selectedCard}
+          preview={{
+            open: isPreviewOpen,
+            onClose: closePreview,
+            onEdit: closePreviewAndFocusEditor,
+          }}
           defaultAnswerAudioVoiceId={cardAuthoringCapabilities?.defaultAnswerAudioVoiceId}
           imagePromptMaxLength={cardAuthoringCapabilities?.limits.imagePromptCharacters}
           isSaving={isUpdatePending}
@@ -174,13 +178,6 @@ const StudyBrowseSelectedCard = ({
           <StudyLearningPathEditor card={selectedCard} />
         </div>
       </div>
-      {isPreviewOpen ? (
-        <StudyCandidateCardPreviewModal
-          card={selectedCard}
-          onClose={closePreview}
-          onEdit={closePreviewAndFocusEditor}
-        />
-      ) : null}
     </div>
   );
 };

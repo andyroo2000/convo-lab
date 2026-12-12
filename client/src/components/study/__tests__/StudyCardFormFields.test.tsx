@@ -32,7 +32,7 @@ describe('StudyCardFormFields', () => {
       <StudyCardFormFields values={baseValues} idPrefix="test-study-card" onFieldChange={vi.fn()} />
     );
 
-    const readingInput = screen.getByRole('textbox', { name: /^answer reading$/i });
+    const readingInput = screen.getByRole('textbox', { name: /^reading$/i });
     expect(readingInput).toHaveValue('明日[あす]から早[はや]く起[お]きることにします。');
     expect(readingInput).toHaveAttribute('placeholder', 'Example: 明日[あした]から');
     expect(readingInput).toBeEnabled();
@@ -94,7 +94,7 @@ describe('StudyCardFormFields', () => {
     );
 
     const cardTypeSelect = screen.getByRole('combobox', { name: 'Card type' });
-    expect(cardTypeSelect).toHaveTextContent('Text recognition');
+    expect(cardTypeSelect).toHaveTextContent('Read');
     expect(cardTypeSelect).toHaveTextContent('Read Japanese, recall meaning');
     expect(screen.queryByRole('radiogroup', { name: 'Card type' })).not.toBeInTheDocument();
     const dropdown = screen.getByTestId('test-study-card-creation-kind-dropdown');
@@ -104,7 +104,7 @@ describe('StudyCardFormFields', () => {
     expect(dropdown).toHaveClass('z-40');
     expect(screen.getByRole('listbox', { name: 'Card type' })).toHaveClass('z-40');
 
-    await user.click(screen.getByRole('option', { name: /Production from image/ }));
+    await user.click(screen.getByRole('option', { name: /Recall from image/ }));
 
     expect(onCreationKindChange).toHaveBeenCalledWith('production-image');
   });

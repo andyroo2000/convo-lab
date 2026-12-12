@@ -71,7 +71,7 @@ describe('StudyCardEditor regenerated audio', () => {
       };
       const { rerender } = render(<StudyCardEditor {...props} />);
       await userEvent.clear(screen.getByDisplayValue('company'));
-      await userEvent.type(screen.getByLabelText('Answer meaning'), 'A company.');
+      await userEvent.type(screen.getByLabelText('Meaning'), 'A company.');
       await userEvent.click(screen.getByRole('button', { name: 'Regenerate audio' }));
       await waitFor(() =>
         expect(screen.getByTestId('study-editor-answer-audio-source')).toHaveAttribute(
@@ -87,6 +87,31 @@ describe('StudyCardEditor regenerated audio', () => {
       });
     }
   );
+
+  it('previews the regenerated prompt without inventing a second clip', async () => {
+    const next = {
+      ...card,
+      prompt: { cueAudio: regeneratedAudio },
+      answer: { expression: '会社' },
+    };
+    const onSave = vi.fn();
+    render(
+      <StudyCardEditor
+        card={card}
+        onCancel={vi.fn()}
+        onSave={onSave}
+        onRegenerateAudio={vi.fn().mockResolvedValue(next)}
+      />
+    );
+    await regenerateAndCheckPreview(regeneratedAudio);
+    await userEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect(onSave.mock.calls[0][0].answer.answerAudio).toBeUndefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Preview card' }));
+    expect(screen.getByTestId('study-prompt-audio-source')).toHaveAttribute(
+      'src',
+      regeneratedAudio.url
+    );
+  });
 
   it('saves the last clip after repeated regeneration', async () => {
     const onSave = vi.fn();

@@ -36,7 +36,7 @@ describe('StudyCreatePage: voice defaults and vocab bundles', () => {
     renderPage();
 
     await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
-    await chooseManualCardType(/Audio recognition/);
+    await chooseManualCardType(/Listen/);
 
     expect(screen.getByLabelText('Answer audio voice')).toHaveTextContent('Ren');
     expect(screen.getByTestId('voice-preview')).toHaveTextContent(

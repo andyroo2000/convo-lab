@@ -62,8 +62,8 @@ describe('StudyCreatePage: card creation and generated previews', () => {
         'This card was already created. Finish cleanup to remove its retained draft.'
       )
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('Prompt text')).toBeDisabled();
-    expect(screen.getByLabelText('Answer expression')).toBeDisabled();
+    expect(screen.getByLabelText('Custom front')).toBeDisabled();
+    expect(screen.getByLabelText('Japanese')).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Finish cleanup' }));
 
     expect(updateManualDraftMock).not.toHaveBeenCalled();
@@ -103,7 +103,7 @@ describe('StudyCreatePage: card creation and generated previews', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
     await userEvent.click(screen.getByTestId('study-manual-draft-row'));
 
-    expect(screen.queryByLabelText('Prompt text')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Custom front')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Create card' }));
 
     expect(updateManualDraftMock).toHaveBeenCalledWith({
@@ -114,7 +114,6 @@ describe('StudyCreatePage: card creation and generated previews', () => {
         },
         answer: expect.objectContaining({
           expression: '営業の仕事は楽しいです。',
-          answerAudio: expect.objectContaining({ id: 'audio-vocab' }),
         }),
       }),
     });
@@ -150,7 +149,7 @@ describe('StudyCreatePage: card creation and generated previews', () => {
         expect.objectContaining({ id: 'draft-2' })
       )
     );
-    await waitFor(() => expect(screen.getByLabelText('Prompt text')).toHaveValue(expectedPrompt));
+    await waitFor(() => expect(screen.getByLabelText('Custom front')).toHaveValue(expectedPrompt));
   });
 
   it('does not replace a newer selection when an earlier card creation finishes', async () => {
@@ -190,7 +189,7 @@ describe('StudyCreatePage: card creation and generated previews', () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByLabelText('Answer expression')).toHaveValue('天気');
+    expect(screen.getByLabelText('Japanese')).toHaveValue('天気');
     expect(screen.getByRole('heading', { name: 'Review draft' })).toBeInTheDocument();
   });
 

@@ -18,6 +18,7 @@ import StudyVocabDraftGeneratorPanel from '../components/study/StudyVocabDraftGe
 import {
   buildStudyCardFormPayload,
   getStudyCardFormValues,
+  isIncompleteCloze,
   type StudyCardFormValues,
   useStudyCardForm,
 } from '../components/study/studyCardFormModel';
@@ -66,26 +67,22 @@ const STUDY_CANDIDATE_AUDIO_AFFECTING_FIELDS = new Set<keyof StudyCardFormValues
   'answerAudioTextOverride',
 ]);
 
+function draftCard(result: StudyManualCardDraft): StudyCardSummary {
+  return {
+    id: result.id,
+    noteId: null,
+    cardType: result.cardType,
+    prompt: { ...result.prompt },
+    answer: { ...result.answer },
+    state: { dueAt: null, introducedAt: null, queueState: 'new', scheduler: null, source: {} },
+    answerAudioSource: 'missing',
+    createdAt: result.createdAt,
+    updatedAt: result.updatedAt,
+  };
+}
+
 function getDraftFormValues(result: StudyManualCardDraft) {
-  return getStudyCardFormValues({
-    card: {
-      id: 'manual-draft',
-      noteId: 'manual-draft-note',
-      cardType: result.cardType,
-      prompt: result.prompt,
-      answer: result.answer,
-      state: {
-        dueAt: null,
-        introducedAt: null,
-        queueState: 'new',
-        scheduler: null,
-        source: {},
-      },
-      answerAudioSource: 'missing',
-      createdAt: '1970-01-01T00:00:00.000Z',
-      updatedAt: '1970-01-01T00:00:00.000Z',
-    },
-  });
+  return getStudyCardFormValues({ card: draftCard(result), creationKind: result.creationKind });
 }
 
 function isStaleGeneratingManualDraft(draft: StudyManualCardDraft | null | undefined) {
@@ -104,7 +101,6 @@ function applyStudyCardAudioToPayload(
     return {
       ...payload,
       prompt: { ...payload.prompt, cueAudio: previewAudio },
-      answer: { ...payload.answer, answerAudio: previewAudio },
     };
   }
 
@@ -115,22 +111,30 @@ function applyStudyCardAudioToPayload(
 }
 
 function buildManualPayloadForCreationKind(input: {
+  draft: StudyManualCardDraft | null;
   values: ReturnType<typeof getStudyCardFormValues>;
   creationKind: StudyCardCreationKind;
   cardType: ReturnType<typeof cardTypeForStudyCardCreationKind>;
 }) {
-  const payload = buildStudyCardFormPayload({
-    ...input.values,
-    cardType: input.cardType,
-  });
-  if (input.creationKind !== 'audio-recognition') {
-    return payload;
+  const seed = input.draft ? draftCard(input.draft) : undefined;
+  // The preview controls own draft media and reattach only the current assets.
+  if (seed) {
+    delete seed.prompt.cueImage;
+    delete seed.prompt.cueAudio;
+    delete seed.answer.answerImage;
+    delete seed.answer.answerAudio;
   }
-
-  return {
-    ...payload,
-    prompt: {},
-  };
+  const payload = buildStudyCardFormPayload(
+    { ...input.values, cardType: input.cardType },
+    seed,
+    input.creationKind
+  );
+  if (input.creationKind === 'audio-recognition') {
+    delete payload.prompt.cueText;
+    delete payload.prompt.cueReading;
+    delete payload.prompt.cueMeaning;
+  }
+  return payload;
 }
 
 function nextDraftAfterCreation(drafts: { id: string }[], index: number): string | null {
@@ -278,6 +282,7 @@ const StudyCreatePage = () => {
   });
   const manualCardType = cardTypeForStudyCardCreationKind(creationKind);
   const manualPayloadWithoutMedia = buildManualPayloadForCreationKind({
+    draft: selectedManualDraft,
     values,
     creationKind,
     cardType: manualCardType,
@@ -549,13 +554,20 @@ const StudyCreatePage = () => {
     value: (typeof values)[K]
   ) => {
     setField(field, value);
-    if (STUDY_CANDIDATE_AUDIO_AFFECTING_FIELDS.has(field)) {
+    if (
+      STUDY_CANDIDATE_AUDIO_AFFECTING_FIELDS.has(field) ||
+      (field === 'cueText' && creationKind === 'cloze')
+    ) {
       setManualPreviewAudio(null);
       setManualPreviewAudioRole(null);
     }
   };
 
   const handleFillRemainingFields = async () => {
+    if (creationKind === 'cloze' && isIncompleteCloze(values.cueText)) {
+      document.querySelector<HTMLTextAreaElement>('#study-cue-text')?.reportValidity();
+      return;
+    }
     await runManualAction(async () => {
       setManualSuccess(null);
       const selectedDraftIdAtStart = selectedManualDraftIdRef.current;

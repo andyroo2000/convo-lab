@@ -22,6 +22,89 @@ const clozeCardWithDerivedHint = () => ({
 });
 
 describe('studyCardFormModel', () => {
+  it('keeps custom fronts but follows the main Japanese and reading by default', () => {
+    const card = {
+      ...clozeCardWithDerivedHint(),
+      cardType: 'recognition' as const,
+      prompt: { cueText: '会社', cueReading: '会社[かいしゃ]' },
+      answer: { expression: '会社', expressionReading: '会社[かいしゃ]' },
+    };
+    const values = {
+      ...getStudyCardFormValues({ card }),
+      answerExpression: '校舎',
+      answerReading: '校舎[こうしゃ]',
+    };
+    const result = buildStudyCardFormPayload(values, card);
+    expect(result.prompt).toMatchObject({ cueText: '校舎', cueReading: null });
+    expect(result.answer.expressionReading).toBe('校舎[こうしゃ]');
+    const custom = {
+      ...card,
+      prompt: { ...card.prompt, cueText: 'これは？', cueMeaning: 'place' },
+    };
+    expect(
+      buildStudyCardFormPayload(getStudyCardFormValues({ card: custom }), custom).prompt
+    ).toMatchObject(custom.prompt);
+  });
+
+  it('preserves a display-only import when editing notes without touching the sentence', () => {
+    const card = {
+      ...clozeCardWithDerivedHint(),
+      prompt: { clozeDisplayText: '母が帰る[...]、本を読みます。', clozeAnswerText: 'まで' },
+    };
+    const values = getStudyCardFormValues({ card });
+    expect(values.cueText).toBe('母が帰る[まで]、本を読みます。');
+    const result = buildStudyCardFormPayload({ ...values, notes: 'Keep the wording.' }, card);
+    expect(result.prompt).toEqual(card.prompt);
+    expect(result.answer.restoredText).toBe(card.answer.restoredText);
+  });
+
+  it.each([
+    ['名詞', { cueMeaning: '名詞' }],
+    ['company', { cueMeaning: null }],
+    ['former description', { cueMeaning: null, legacyImageCueMeaning: 'former description' }],
+  ] as const)(
+    'keeps hidden image descriptions separate from visible hints (%s)',
+    (cueMeaning, expected) => {
+      const card = {
+        ...clozeCardWithDerivedHint(),
+        cardType: 'production' as const,
+        prompt: {
+          cueMeaning,
+          cueImage: {
+            url: '/photo.png',
+            filename: 'photo.png',
+            mediaKind: 'image' as const,
+            source: 'generated' as const,
+          },
+        },
+        answer: { expression: '会社', meaning: 'company' },
+      };
+      const values = getStudyCardFormValues({ card });
+      const result = buildStudyCardFormPayload({ ...values, cueText: 'Where?' }, card);
+      expect(result.prompt).toMatchObject({
+        ...expected,
+        cueText: 'Where?',
+        cueImage: card.prompt.cueImage,
+      });
+    }
+  );
+
+  it('rebuilds the restored sentence and hidden answer from changed bracket spans', () => {
+    const original = clozeCardWithDerivedHint();
+    const card = {
+      ...original,
+      prompt: { ...original.prompt, clozeAnswerText: 'まで', clozeDisplayText: 'stale' },
+    };
+    const values = { ...getStudyCardFormValues({ card }), cueText: '明日[は]東京[へ]行く。' };
+    const result = buildStudyCardFormPayload(values, card);
+    expect(result.prompt).toMatchObject({
+      clozeText: '明日{{c1::は}}東京{{c1::へ}}行く。',
+      clozeAnswerText: 'へ',
+    });
+    expect(result.prompt).not.toHaveProperty('clozeDisplayText');
+    expect(result.answer.restoredText).toBe('明日は東京へ行く。');
+  });
+
   it('uses the server-provided default for new and voice-less cards', () => {
     const serverDefaultVoiceId = 'server-default-voice';
     expect(
@@ -224,27 +307,19 @@ describe('studyCardFormModel', () => {
 
   it('builds a cloze payload with null-normalized hint and notes', () => {
     const payload = buildStudyCardFormPayload({
-      cardType: 'cloze',
+      ...getStudyCardFormValues({
+        initialCardType: 'cloze',
+        initialAnswerAudioVoiceId: DEFAULT_NARRATOR_VOICES.ja,
+      }),
       cueText: 'お風呂に虫[がいる]！',
-      cueReading: '',
-      cueMeaning: '',
-      answerExpression: 'お風呂に虫がいる！',
-      answerReading: '',
       answerMeaning: 'There are bugs in the bath!',
-      answerAudioVoiceId: DEFAULT_NARRATOR_VOICES.ja,
-      answerAudioTextOverride: '',
-      notes: '',
-      sentenceJp: '',
-      sentenceEn: '',
     });
 
     expect(payload).toEqual({
       cardType: 'cloze',
       prompt: {
         clozeText: 'お風呂に虫{{c1::がいる}}！',
-        clozeDisplayText: 'お風呂に虫[...]！',
         clozeAnswerText: 'がいる',
-        clozeResolvedHint: null,
         clozeHint: null,
       },
       answer: {
@@ -290,7 +365,7 @@ describe('studyCardFormModel', () => {
 
     expect(values).toMatchObject({
       cardType: 'cloze',
-      cueText: 'お風呂に虫{{c1::がいる}}！',
+      cueText: 'お風呂に虫[がいる]！',
       cueMeaning: 'are',
       answerExpression: 'お風呂に虫がいる！',
       answerReading: 'お風呂[ふろ]に虫[むし]がいる！',
@@ -333,7 +408,7 @@ describe('studyCardFormModel', () => {
     );
 
     expect(payload.prompt.clozeHint).toBe('I will read a book until my mother comes home.');
-    expect(payload.prompt.clozeResolvedHint).toBeNull();
+    expect(payload.prompt).not.toHaveProperty('clozeResolvedHint');
   });
 
   it('preserves a derived cloze hint when the visible hint is not edited', () => {
@@ -352,7 +427,7 @@ describe('studyCardFormModel', () => {
     const payload = buildStudyCardFormPayload({ ...values, cueMeaning: '' }, card);
 
     expect(payload.prompt.clozeHint).toBeNull();
-    expect(payload.prompt.clozeResolvedHint).toBeNull();
+    expect(payload.prompt).not.toHaveProperty('clozeResolvedHint');
   });
 
   it('offers only Fish voices while preserving legacy Japanese voices in the catalog', () => {
