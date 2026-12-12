@@ -131,7 +131,7 @@ const PracticeComposer = ({
           type="button"
           className="-ml-2 grid h-12 w-11 shrink-0 place-items-center text-[#507044] [.dark_&]:text-[#badaad]"
           onClick={onCancel}
-          aria-label="Back to choices"
+          aria-label="Cancel message"
           disabled={busy}
         >
           <X size={22} aria-hidden="true" />

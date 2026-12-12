@@ -24,10 +24,13 @@ const original: PracticeSession = {
   error: null,
   state: {
     phase: 'feedback',
-    lesson: null,
-    topics: [],
+    lesson: {
+      teaching: { title: 'Greetings', explanation: 'Say hello.', examples: [] },
+      exercise: { format: 'reply', instruction: 'Say hello.', blocks: [] },
+    },
+    topics: [{ id: 'one', title: 'Greetings', kind: 'correction', reason: 'Greeting a friend' }],
     topicsReady: true,
-    topicIds: [],
+    topicIds: ['one'],
     topicIndex: 0,
     turns: [
       { id: 'q', role: 'tutor', kind: 'question', text: 'Say hello.', blocks: [], segments: [] },
@@ -41,7 +44,7 @@ const accepted: PracticeSession = {
     ...original.state,
     turns: [
       ...original.state.turns,
-      { id: 'sent', role: 'learner', kind: 'message', text: message, blocks: [], segments: [] },
+      { id: 'sent', role: 'learner', kind: 'clarify', text: message, blocks: [], segments: [] },
       {
         id: 'response',
         role: 'tutor',
@@ -63,9 +66,13 @@ function openLesson() {
     </QueryClientProvider>
   );
 }
+async function askTutor() {
+  fireEvent.click(await screen.findByLabelText('Practice options'));
+  fireEvent.click(screen.getByRole('button', { name: 'Ask your tutor' }));
+}
 async function interrupt() {
   const view = openLesson();
-  fireEvent.click(await screen.findByRole('button', { name: 'Say something else' }));
+  await askTutor();
   fireEvent.change(screen.getByRole('textbox'), { target: { value: message } });
   fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Offline');
@@ -92,6 +99,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('returns to an unfinished answer after a tutor message is canceled', async () => {
+  vi.mocked(getPractice).mockResolvedValue({
+    ...original,
+    state: { ...original.state, phase: 'exercise' },
+  });
+  openLesson();
+  const answer = await screen.findByRole('textbox', { name: 'Your answer' });
+  fireEvent.change(answer, { target: { value: 'こんにちは' } });
+  await askTutor();
+  expect(screen.getByRole('textbox', { name: 'Message your tutor' })).toHaveValue('');
+  expect(screen.queryByLabelText('Practice options')).toBeNull();
+  expect(screen.queryByText('Keep practicing')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel message' }));
+  expect(screen.getByRole('textbox', { name: 'Your answer' })).toHaveValue('こんにちは');
+  expect(sendPractice).not.toHaveBeenCalled();
+});
+
 it.each(['in place', 'after reopening'])(
   'restores choices and clears only the sent draft on retry %s',
   async (mode) => {
@@ -101,7 +125,7 @@ it.each(['in place', 'after reopening'])(
     if (mode === 'after reopening') {
       view.unmount();
       openLesson();
-      await screen.findByRole('button', { name: 'Say something else' });
+      await screen.findByRole('alert');
     }
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await screen.findByText('Try こんにちは.');
@@ -109,8 +133,8 @@ it.each(['in place', 'after reopening'])(
     expect(input).not.toHaveProperty('messageStep');
     expect(screen.getAllByText(message)).toHaveLength(1);
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Let’s move on' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Say something else' }));
+    expect(screen.getByRole('button', { name: 'Finish practice' })).toBeEnabled();
+    await askTutor();
     expect(screen.getByRole('textbox')).toHaveValue('');
     expect(screen.queryByRole('button', { name: 'Send message' })).toBeNull();
   }
@@ -133,6 +157,6 @@ it('leaves a changed follow-up draft intact when replaying the original text', a
   );
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await screen.findByText('Try こんにちは.');
-  fireEvent.click(screen.getByRole('button', { name: 'Say something else' }));
+  await askTutor();
   expect(screen.getByRole('textbox')).toHaveValue('新しい質問');
 });

@@ -85,3 +85,17 @@ it('does not call an active submission interrupted or permit a duplicate send', 
   });
   expect(view.result.current.busy).toBe(false);
 });
+
+it('dismisses the local error on reload without discarding an interrupted request', async () => {
+  vi.mocked(sendPractice).mockRejectedValueOnce(new Error('Offline'));
+  const view = renderHook(() => usePracticeSession('owner', 'session'), { wrapper });
+  await waitFor(() => expect(view.result.current.loading).toBe(false));
+  await act(() => view.result.current.send('answer', { text: '答え' }));
+  expect(view.result.current.error).toBe('Offline');
+  await act(async () => {
+    await view.result.current.refresh();
+  });
+  expect(view.result.current.error).toBeNull();
+  expect(view.result.current.interrupted).toBe(true);
+  expect(sendPractice).toHaveBeenCalledTimes(1);
+});

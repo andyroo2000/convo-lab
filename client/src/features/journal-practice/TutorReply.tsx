@@ -2,6 +2,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { replyTiming } from './replyTiming';
 
+const typingSize = { width: 84, height: 70 };
+
 const Dots = () => (
   <motion.span
     aria-hidden="true"
@@ -36,12 +38,15 @@ const TutorReply = ({
   className: string;
 }) => {
   const body = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(70);
+  const [size, setSize] = useState(typingSize);
   useLayoutEffect(() => {
     const node = body.current;
     if (!node) return undefined;
     // A late question grows this same note bubble without replaying the typing sequence.
-    const measure = () => setHeight(node.getBoundingClientRect().height);
+    const measure = () => {
+      const { width, height } = node.getBoundingClientRect();
+      setSize({ width, height });
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
@@ -49,22 +54,19 @@ const TutorReply = ({
   }, [reveal]);
   return (
     <div className="min-w-0 flex-1 [container-type:inline-size]">
-      <div
-        className={`${className} !p-0 transition-[max-width] ease-out`}
-        style={{ maxWidth: reveal ? '100%' : 86, transitionDuration: `${replyTiming.expansion}ms` }}
-      >
+      <div className={`${className} !p-0`}>
         <AnimatePresence>{!reveal && <Dots />}</AnimatePresence>
         <motion.div
-          className="overflow-hidden rounded-[19px]"
-          initial={{ height: 70 }}
-          animate={{ height }}
+          className="max-w-full overflow-hidden rounded-[19px]"
+          initial={typingSize}
+          animate={reveal ? size : typingSize}
           transition={{ duration: replyTiming.expansion / 1000, ease: 'easeOut' }}
         >
           {reveal && (
             // Measure the final text column even while the balloon around it is expanding.
             <motion.div
               ref={body}
-              className="w-[calc(100cqw-2px)] p-[26px] max-[600px]:px-4 max-[600px]:py-[18px]"
+              className="w-max max-w-[calc(100cqw-2px)] p-[26px] max-[600px]:px-4 max-[600px]:py-[18px]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.36, delay: 0.12 }}

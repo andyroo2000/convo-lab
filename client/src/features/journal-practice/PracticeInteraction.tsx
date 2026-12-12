@@ -18,26 +18,24 @@ const PracticeInteraction = ({
   message: boolean;
   setMessage: (value: boolean) => void;
 }) => {
-  const { phase } = session.state;
-  const step = draftStep(session, message);
   const busy = workflow.busy || Boolean(session.error);
   const reply = async (text: string) => {
     const result = await workflow.send(message ? 'message' : 'answer', { text });
     if (result) setMessage(false);
     return Boolean(result);
   };
-  if (phase !== 'exercise' && !message) {
+  if (session.state.phase !== 'exercise' && !message) {
     return (
       <PracticeControls
-        phase={phase}
+        state={session.state}
         busy={busy}
         send={(action) => {
           workflow.send(action).catch(() => undefined);
         }}
-        onMessage={() => setMessage(true)}
       />
     );
   }
+  const step = draftStep(session, message);
   return (
     <PracticeComposer
       key={`${session.id}:${step}`}

@@ -90,7 +90,11 @@ export default function usePracticeSession(ownerId: string, id: string) {
     session,
     send,
     retry,
-    refresh: query.refetch,
+    refresh: async () => {
+      const result = await query.refetch();
+      if (result.isSuccess) setError(null);
+      return result;
+    },
     loading: query.isPending,
     busy: sending || Boolean(session?.busy) || Boolean(pending.current),
     error: error ?? session?.error ?? (query.error ? 'Practice could not be loaded.' : null),

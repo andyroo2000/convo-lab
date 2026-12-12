@@ -1,3 +1,4 @@
+import type { LessonIntro } from './usePracticePresentation';
 import dialogueOutline from '../journal/dialogueOutline';
 import JournalRuby from '../journal/JournalRuby';
 import PracticeBubble, { type PracticePortraits } from './PracticeBubble';
@@ -7,12 +8,14 @@ import type { PracticeTeaching as Teaching } from './types';
 const PracticeTeaching = ({
   teaching,
   portraits,
+  intro,
 }: {
   teaching: Teaching;
   portraits: PracticePortraits;
+  intro: LessonIntro;
 }) => (
   <>
-    <section className={`practice-teaching ${dialogueOutline('teaching')}`}>
+    <section className={`practice-teaching scroll-mt-24 ${dialogueOutline('teaching')}`}>
       <h2>
         <JournalRuby text={teaching.title} />
       </h2>
@@ -21,9 +24,14 @@ const PracticeTeaching = ({
       </p>
       <PracticeBlocks blocks={teaching.examples} />
     </section>
-    <PracticeBubble portraits={portraits}>
-      <p className="practice-speech">Does that make sense so far?</p>
-    </PracticeBubble>
+    {intro !== 'reading' && (
+      <PracticeBubble
+        portraits={portraits}
+        incoming={intro === 'settled' ? undefined : { reveal: intro === 'revealing' }}
+      >
+        <p className="practice-speech">Does that make sense so far?</p>
+      </PracticeBubble>
+    )}
   </>
 );
 export default PracticeTeaching;

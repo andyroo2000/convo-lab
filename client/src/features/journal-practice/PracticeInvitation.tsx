@@ -1,57 +1,22 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import useLearnTutor from '../learn/useLearnTutor';
 import { tutorAvatar } from '../journal/journalTutor';
 import { preparePractice } from './practiceApi';
-import usePracticeSession from './usePracticeSession';
 import PracticeBubble from './PracticeBubble';
-import PracticeTopics from './PracticeTopics';
+import PracticePreparing from './PracticePreparing';
 import './practice.css';
 
-const Selection = ({ ownerId, id, entryId }: { ownerId: string; id: string; entryId: string }) => {
-  const workflow = usePracticeSession(ownerId, id);
+type Props = { ownerId: string; entryId: string; analysisId: string };
+
+function usePreparedInvitation({ ownerId, entryId, analysisId }: Props) {
   const navigate = useNavigate();
-  const open = () => navigate(`/app/journal/${entryId}/practice/${id}`);
-  const { session } = workflow;
-  if (workflow.error || workflow.interrupted)
-    return (
-      <div role="alert">
-        <p>
-          {workflow.error ?? 'Sending was interrupted. Retry to continue with the same topics.'}
-        </p>
-        <button type="button" className="practice-secondary" onClick={() => workflow.retry()}>
-          Retry
-        </button>
-      </div>
-    );
-  if (!session || session.busy) return <p role="status">Finding points to practice…</p>;
-  if (session.state.phase !== 'topics')
-    return (
-      <button type="button" className="practice-primary" onClick={open}>
-        Open practice
-      </button>
-    );
-  return (
-    <PracticeTopics
-      topics={session.state.topics}
-      busy={workflow.busy}
-      onSelect={(topicIds) => {
-        workflow
-          .send('select', { topicIds })
-          .then((result) => {
-            if (result) open();
-          })
-          .catch(() => undefined);
-      }}
-    />
-  );
-};
-function usePreparedInvitation(ownerId: string, entryId: string, analysisId: string) {
-  const [openedAnalysis, setOpenedAnalysis] = useState<string>();
-  const opened = openedAnalysis === analysisId;
+  const [opened, setOpened] = useState(false);
+  const client = useQueryClient();
+  const queryKey = ['journal-practice-invitation', ownerId, entryId, analysisId];
   const preparation = useQuery({
-    queryKey: ['journal-practice-invitation', ownerId, entryId, analysisId],
+    queryKey,
     queryFn: async () => (await preparePractice(entryId, analysisId)).id,
     staleTime: Infinity,
     retry: false,
@@ -59,39 +24,50 @@ function usePreparedInvitation(ownerId: string, entryId: string, analysisId: str
     refetchOnReconnect: false,
     networkMode: 'always',
   });
+  const id = preparation.data;
   const open = () => {
-    setOpenedAnalysis(analysisId);
-    if (preparation.isError) preparation.refetch().catch(() => undefined);
+    setOpened(true);
+    // A tap can land between the warm-up failing and React rendering that failure.
+    if (client.getQueryState(queryKey)?.status === 'error') {
+      preparation.refetch({ cancelRefetch: false }).catch(() => undefined);
+    }
   };
-  const id = opened ? preparation.data : undefined;
+  useEffect(() => {
+    if (!opened || !id) return;
+    setOpened(false);
+    navigate(`/app/journal/${entryId}/practice/${id}`);
+  }, [opened, id, entryId, navigate]);
   const busy = opened && preparation.isFetching;
-  return { id, busy, open, failed: opened && preparation.isError && !busy };
+  return { busy, open, failed: opened && preparation.isError && !busy };
 }
 
-const PracticeInvitation = ({
-  ownerId,
-  entryId,
-  analysisId,
-}: {
-  ownerId: string;
-  entryId: string;
-  analysisId: string;
-}) => {
+const Invitation = ({ ownerId, entryId, analysisId }: Props) => {
   const tutor = useLearnTutor(ownerId);
-  const { id, busy, open, failed } = usePreparedInvitation(ownerId, entryId, analysisId);
+  const avatar = tutor && tutorAvatar(tutor);
+  const { busy, open, failed } = usePreparedInvitation({ ownerId, entryId, analysisId });
+  if (busy) return <PracticePreparing avatar={avatar} finding />;
   return (
-    <section className="journal-practice practice-invitation" aria-label="Practice from this entry">
-      <PracticeBubble portraits={{ tutor: tutor && tutorAvatar(tutor) }}>
+    <>
+      <PracticeBubble portraits={{ tutor: avatar }}>
         <p className="practice-speech">Would you like to work on a few points from this entry?</p>
-        {!id && (
-          <button type="button" className="practice-primary" disabled={busy} onClick={open}>
-            {busy ? 'Opening…' : 'Choose practice topics'}
-          </button>
-        )}
+        <button type="button" className="practice-primary" onClick={open}>
+          Choose practice topics
+        </button>
       </PracticeBubble>
       {failed && <p role="alert">Practice could not be opened. Please try again.</p>}
-      {id && <Selection ownerId={ownerId} id={id} entryId={entryId} />}
-    </section>
+    </>
   );
 };
+
+const PracticeInvitation = ({ ownerId, entryId, analysisId }: Props) => (
+  <section className="journal-practice practice-invitation" aria-label="Practice from this entry">
+    <Invitation
+      key={`${ownerId}:${entryId}:${analysisId}`}
+      ownerId={ownerId}
+      entryId={entryId}
+      analysisId={analysisId}
+    />
+  </section>
+);
+
 export default PracticeInvitation;

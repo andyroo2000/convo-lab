@@ -3,6 +3,9 @@ import JournalOverflow from '../journal/JournalOverflow';
 import PracticeBubble, { type PracticePortraits } from './PracticeBubble';
 import PracticeTranscript from './PracticeTranscript';
 import PracticeTeaching from './PracticeTeaching';
+import PracticePreparing from './PracticePreparing';
+import hasNextPoint, { canSkipPoint } from './practiceProgress';
+import type { LessonIntro } from './usePracticePresentation';
 import PracticeTopics from './PracticeTopics';
 import type usePracticeSession from './usePracticeSession';
 import type { PracticeSession } from './types';
@@ -41,27 +44,21 @@ const PracticeComplete = ({ session, workflow, portraits }: Props) => (
 
 type HeaderProps = Pick<Props, 'session' | 'workflow'> & { askTutor?: () => void };
 const PracticeOptions = ({ session, workflow, askTutor }: HeaderProps) => {
-  const { phase, turns } = session.state;
-  const skip = phase === 'exercise' && turns.some((turn) => turn.kind === 'correct');
-  if (!askTutor || workflow.busy) return null;
-  if (!['exercise', 'feedback'].includes(phase)) return null;
-  function run(action: 'another' | 'next') {
-    workflow.send(action).catch(() => undefined);
-  }
+  const skip = canSkipPoint(session.state);
+  if (!askTutor || workflow.busy) return <span className="h-10 w-10" aria-hidden="true" />;
   return (
     <JournalOverflow label="Practice options">
-      {phase === 'feedback' && (
-        <button type="button" className="journal-menu-item" onClick={() => run('another')}>
-          Another example, please
-        </button>
-      )}
-      {phase === 'exercise' && (
-        <button type="button" className="journal-menu-item" onClick={askTutor}>
-          Ask your tutor
-        </button>
-      )}
+      <button type="button" className="journal-menu-item" onClick={askTutor}>
+        Ask your tutor
+      </button>
       {skip && (
-        <button type="button" className="journal-menu-item" onClick={() => run('next')}>
+        <button
+          type="button"
+          className="journal-menu-item"
+          onClick={() => {
+            workflow.send('next').catch(() => undefined);
+          }}
+        >
           Skip to next point
         </button>
       )}
@@ -70,17 +67,18 @@ const PracticeOptions = ({ session, workflow, askTutor }: HeaderProps) => {
 };
 const PracticeHeader = ({ session, workflow, askTutor }: HeaderProps) => {
   const { phase } = session.state;
+  const finishInDock = phase === 'feedback' && !hasNextPoint(session.state);
   return (
     <header className="practice-heading !gap-2 max-[380px]:!pl-2">
       <h1 className="max-[380px]:!text-[32px]">
         {phase === 'topics' ? 'Journal practice' : 'Exercises'}
       </h1>
       <div className="flex items-center gap-1">
-        {phase !== 'topics' && (
+        {phase !== 'topics' && !finishInDock && (
           <button
             type="button"
             className="practice-text-button"
-            disabled={workflow.busy}
+            disabled={workflow.busy || Boolean(session.error)}
             onClick={() => {
               workflow.send('finish').catch(() => undefined);
             }}
@@ -88,7 +86,9 @@ const PracticeHeader = ({ session, workflow, askTutor }: HeaderProps) => {
             Finish for now
           </button>
         )}
-        <PracticeOptions session={session} workflow={workflow} askTutor={askTutor} />
+        {phase !== 'topics' && (
+          <PracticeOptions session={session} workflow={workflow} askTutor={askTutor} />
+        )}
       </div>
     </header>
   );
@@ -98,24 +98,30 @@ const PracticePhase = ({
   workflow,
   portraits,
   askTutor,
-}: Props & { askTutor?: () => void }) => {
+  intro,
+  preparing,
+}: Props & { askTutor?: () => void; intro: LessonIntro; preparing: boolean }) => {
   const { phase, lesson } = session.state;
   if (phase === 'complete')
     return <PracticeComplete session={session} workflow={workflow} portraits={portraits} />;
   return (
     <>
       <PracticeHeader session={session} workflow={workflow} askTutor={askTutor} />
-      {phase === 'topics' && session.state.topicsReady && (
+      {phase !== 'topics' && preparing && <PracticePreparing avatar={portraits.tutor} />}
+      {phase === 'topics' && (
         <PracticeTopics
           topics={session.state.topics}
-          busy={workflow.busy}
+          avatar={portraits.tutor}
+          preparing={preparing}
+          finding={!session.state.topicsReady}
+          busy={workflow.busy || Boolean(session.error)}
           onSelect={(topicIds) => {
             workflow.send('select', { topicIds }).catch(() => undefined);
           }}
         />
       )}
       {phase === 'explanation' && lesson && (
-        <PracticeTeaching teaching={lesson.teaching} portraits={portraits} />
+        <PracticeTeaching teaching={lesson.teaching} portraits={portraits} intro={intro} />
       )}
     </>
   );

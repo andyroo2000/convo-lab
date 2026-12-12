@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { saveKeyboardMode } from '../../journal/journalKeyboardPreference';
 import PracticeInteraction from '../PracticeInteraction';
+import { canSkipPoint } from '../practiceProgress';
 import type { PracticeSession } from '../types';
 
 const session: PracticeSession = {
@@ -18,7 +19,7 @@ const session: PracticeSession = {
     phase: 'exercise',
     topics: [],
     topicsReady: true,
-    topicIds: [],
+    topicIds: ['one', 'two'],
     topicIndex: 0,
     lesson: null,
     turns: [
@@ -27,11 +28,14 @@ const session: PracticeSession = {
   },
 };
 
-function mount(phase: PracticeSession['state']['phase']) {
+function mount(
+  phase: PracticeSession['state']['phase'],
+  { topicIndex = 0, startMessage = false } = {}
+) {
   const send = vi.fn().mockResolvedValue(session);
-  const current = { ...session, state: { ...session.state, phase } };
+  const current = { ...session, state: { ...session.state, phase, topicIndex } };
   const Panel = () => {
-    const [message, setMessage] = useState(false);
+    const [message, setMessage] = useState(startMessage);
     return (
       <PracticeInteraction
         session={current}
@@ -64,41 +68,69 @@ it('gives a direct question the answer bar alone', async () => {
   expect(send).toHaveBeenCalledExactlyOnceWith('answer', { text: '今日です。' });
 });
 
-it('shows two feedback choices without a composer and advances to the next point', () => {
-  const { send } = mount('feedback');
-  expect(screen.queryByRole('textbox')).toBeNull();
-  expect(screen.getAllByRole('button')).toHaveLength(2);
-  click('Let’s move on');
-  expect(send).toHaveBeenCalledExactlyOnceWith('next');
-});
+it.each([
+  [0, 'Keep practicing', 'another'],
+  [0, 'Next point', 'next'],
+  [1, 'Keep practicing', 'another'],
+  [1, 'Finish practice', 'next'],
+] as const)(
+  'offers only feedback choices at index %i and handles %s',
+  (topicIndex, label, action) => {
+    const { send } = mount('feedback', { topicIndex });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    click(label);
+    expect(send).toHaveBeenCalledExactlyOnceWith(action);
+  }
+);
 
 it('preserves a follow-up after closing, escaping and reloading until sent', async () => {
-  const view = mount('feedback');
-  click('Say something else');
+  const openMessage = () => mount('feedback', { startMessage: true });
+  const view = openMessage();
   const draft = 'もう一度お願いします。';
   const input = screen.getByRole('textbox', { name: 'Message your tutor' });
   expect(input).toHaveFocus();
+  expect(screen.queryByText('Keep practicing')).toBeNull();
   fireEvent.change(input, { target: { value: draft } });
-  click('Back to choices');
+  click('Cancel message');
   expect(screen.queryByRole('textbox')).toBeNull();
-  click('Say something else');
-  fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+  expect(screen.getByText('Keep practicing')).toBeVisible();
   expect(view.send).not.toHaveBeenCalled();
   view.unmount();
-  const { send } = mount('feedback');
-  click('Say something else');
+  const reopened = openMessage();
+  fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+  expect(screen.getByText('Next point')).toBeVisible();
+  expect(reopened.send).not.toHaveBeenCalled();
+  reopened.unmount();
+  const sent = openMessage();
   expect(screen.getByRole('textbox')).toHaveValue(draft);
   click('Send message');
   await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
-  expect(send).toHaveBeenCalledExactlyOnceWith('message', { text: draft });
-  click('Say something else');
+  expect(sent.send).toHaveBeenCalledExactlyOnceWith('message', { text: draft });
+  sent.unmount();
+  openMessage();
   expect(screen.getByRole('textbox')).toHaveValue('');
 });
 
-it('keeps the explanation choices separate from the feedback actions', () => {
+it('offers just one action to begin the exercise after the explanation', () => {
   const { send } = mount('explanation');
   expect(screen.queryByRole('textbox')).toBeNull();
-  expect(screen.getAllByRole('button')).toHaveLength(2);
-  click('I understand');
+  expect(screen.getAllByRole('button')).toHaveLength(1);
+  click('Start exercise');
   expect(send).toHaveBeenCalledExactlyOnceWith('ready');
+});
+
+it('only allows skipping a new exercise after success when a later point exists', () => {
+  const { state } = session;
+  const [question] = state.turns;
+  const turns = [
+    question,
+    { ...question, id: 'a', role: 'learner' as const, kind: 'answer', text: '今日です。' },
+    { ...question, id: 'correct', kind: 'correct', text: '正解！' },
+    { ...question, id: 'q2' },
+  ];
+  expect(canSkipPoint(state)).toBe(false);
+  expect(canSkipPoint({ ...state, turns })).toBe(true);
+  expect(canSkipPoint({ ...state, turns, topicIndex: 1 })).toBe(false);
+  expect(canSkipPoint({ ...state, turns, phase: 'feedback' })).toBe(false);
 });
