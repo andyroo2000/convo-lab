@@ -139,14 +139,22 @@ function scrollToEnd(anchor: HTMLElement | null) {
   (spacer ?? anchor)?.scrollIntoView?.({ block: 'nearest' });
 }
 
-export default function useReplyScroll(turns: PracticeTurn[], reply: Reply, message = false) {
-  useLiveScroll(reply);
-  const { end, request } = reply;
-  const receiptId = lastReceipt(turns);
+function useConversationPosition(empty: boolean, end: Reply['end'], message: boolean) {
+  // A cached workspace mounts without a loading screen to reset the entry's scroll.
+  useLayoutEffect(() => {
+    if (empty && window.scrollY) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [empty]);
   // Opening the tutor menu can scroll the transcript back to the header.
   useLayoutEffect(() => {
     if (message) scrollToEnd(end.current);
   }, [message, end]);
+}
+
+export default function useReplyScroll(turns: PracticeTurn[], reply: Reply, message = false) {
+  useLiveScroll(reply);
+  const { end, request } = reply;
+  useConversationPosition(turns.length === 0, end, message);
+  const receiptId = lastReceipt(turns);
   const handled = useRef<PracticeTurn[]>();
   useEffect(() => {
     if (handled.current === turns) return;

@@ -63,6 +63,10 @@ function canReply(session: PracticeSession, animating: boolean) {
   return !animating && !session.busy && !session.pendingText;
 }
 
+function hasQuestion({ phase, turns }: PracticeSession['state']) {
+  return phase === 'exercise' && turns.length > 0;
+}
+
 export default function usePracticePresentation(
   session: PracticeSession,
   workflow: Workflow,
@@ -78,7 +82,7 @@ export default function usePracticePresentation(
     status: session.busy && !preparing && !recovery,
     choices: available && !recovery,
     // A failed or interrupted submission must keep the learner's draft visible.
-    composer: available && session.state.phase === 'exercise',
+    composer: available && hasQuestion(session.state),
     available,
   };
 }

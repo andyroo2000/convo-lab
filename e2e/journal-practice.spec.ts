@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { entry, journalKeyboardFixture } from './fixtures/journalKeyboard';
+import { analysis, entry, journalKeyboardFixture } from './fixtures/journalKeyboard';
 import type { PracticeSession } from '../client/src/features/journal-practice/types';
 
 const practiceId = '01arz3ndektsv4rrffq69g5fax';
@@ -585,4 +585,38 @@ test('advancing to another point shows preparation instead of a stale composer o
   await expect(page.locator('.practice-dock button, .practice-dock textarea')).toHaveCount(0);
   await expect(page.locator('.practice-row')).toHaveCount(0);
   expect(calls).toEqual(['next']);
+});
+
+test('a cached picker opens at the first point even from the bottom of a long entry', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await journalKeyboardFixture(page);
+  const session = initial();
+  session.state.topics = Array.from({ length: 4 }, (_, index) => ({
+    ...session.state.topics[0],
+    id: `point-${index}`,
+    title: `Practice point ${index + 1}`,
+  }));
+  const longEntry = { ...entry, body: '雨が降る。'.repeat(80) };
+  const segment = { ...analysis.result.segments[0], text: longEntry.body, reading: longEntry.body };
+  const data = { ...analysis, result: { ...analysis.result, segments: [segment] } };
+  await page.route(`**/api/journal/entries/${entry.id}`, (route) =>
+    route.fulfill({ json: { data: longEntry } })
+  );
+  await page.route(`**/api/journal/entries/${entry.id}/analysis`, (route) =>
+    route.fulfill({ json: { data, entry: longEntry } })
+  );
+  await page.route(/\/api\/journal\/(?:entries\/[^/]+\/practice|practice\/.*)$/, (route) =>
+    route.fulfill({ json: { data: session } })
+  );
+  await page.goto(`/app/journal/${entry.id}`);
+  const choose = page.getByRole('button', { name: 'Choose practice topics' });
+  await choose.click();
+  await page.getByRole('link', { name: /Back to Journal/ }).click();
+  await choose.scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await choose.click();
+  await expect(page.getByRole('checkbox', { name: /Practice point 1/ })).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });

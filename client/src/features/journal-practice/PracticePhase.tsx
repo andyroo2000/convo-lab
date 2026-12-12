@@ -45,7 +45,7 @@ const PracticeComplete = ({ session, workflow, portraits }: Props) => (
 type HeaderProps = Pick<Props, 'session' | 'workflow'> & { askTutor?: () => void };
 const PracticeOptions = ({ session, workflow, askTutor }: HeaderProps) => {
   const skip = canSkipPoint(session.state);
-  if (!askTutor || workflow.busy) return null;
+  if (!askTutor || workflow.busy) return <span className="h-10 w-10" aria-hidden="true" />;
   return (
     <JournalOverflow label="Practice options">
       <button type="button" className="journal-menu-item" onClick={askTutor}>
@@ -78,7 +78,7 @@ const PracticeHeader = ({ session, workflow, askTutor }: HeaderProps) => {
           <button
             type="button"
             className="practice-text-button"
-            disabled={workflow.busy}
+            disabled={workflow.busy || Boolean(session.error)}
             onClick={() => {
               workflow.send('finish').catch(() => undefined);
             }}
