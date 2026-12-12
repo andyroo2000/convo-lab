@@ -1,113 +1,102 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import learnStepKey from './learnStepKey';
+import { readTypography, typographyStyle } from '../journal/journalTypography';
+import PracticeDock from '../journal-practice/PracticeDock';
+import '../journal-practice/practice.css';
+import { DiscardAnswer } from '../journal-practice/PracticeDiscard';
 import LearnStageNavigation from './LearnStageNavigation';
-import { clearLessonDrafts } from './useLearnDraft';
+import useLearnAdvance from './useLearnAdvance';
 import useLearnSession from './useLearnSession';
 import useLearnStepFocus from './useLearnStepFocus';
+import useLearnReply from './useLearnReply';
 import useLearnTutor from './useLearnTutor';
 import LearnComposer from './LearnComposer';
 import LearnLessonConversation from './LearnLessonConversation';
-import { LearnSessionFeedback, LearnRestart } from './LearnSessionControls';
-import { LearnReference } from './LearnLessonContent';
-import type { LearnAction, LearnLesson } from './types';
+import { LearnSessionFeedback } from './LearnSessionControls';
+import type { LearnLesson, LearnSession } from './types';
 
-const LearnLessonWorkspace = ({ ownerId, lesson }: { ownerId: string; lesson: LearnLesson }) => {
-  const [draftGeneration, setDraftGeneration] = useState(0);
-  const query = useLearnSession(ownerId, lesson.id);
+type Props = { ownerId: string; lesson: LearnLesson };
+type Workflow = ReturnType<typeof useLearnSession>;
+type ActiveProps = Props & { query: Workflow; session: LearnSession };
+
+const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
   const tutor = useLearnTutor(ownerId);
-  const session = query.data;
-  useLearnStepFocus(session);
-  if (!session)
-    return (
-      <div className="learn-paper" role="status">
-        {query.isError ? (
-          <>
-            <p>The lesson could not load.</p>
-            <button type="button" className="learn-button" onClick={() => query.refetch()}>
-              Try again
-            </button>
-          </>
-        ) : (
-          'Opening your lesson…'
-        )}
-      </div>
-    );
-  const stepKey = learnStepKey(session.state);
-  const send = async (action: LearnAction, text?: string) => {
-    await query.send({ action, text });
-    if (action === 'restart') {
-      clearLessonDrafts(`learn-draft:${ownerId}:${session.id}:`);
-      setDraftGeneration((generation) => generation + 1);
-    }
-  };
-  const advance = (action: LearnAction) => {
-    send(action).catch(() => {});
-  };
+  const [typography] = useState(readTypography);
+  const intro = useLearnStepFocus(session);
+  const prefix = `learn-draft:${ownerId}:${session.id}:`;
+  const reply = useLearnReply(session, (action, text) => query.send({ action, text }));
+  const busy = query.busy || Boolean(reply.motion);
+  const advance = useLearnAdvance(session, prefix, query.send, busy);
   return (
-    <section aria-labelledby="learn-lesson-title">
-      <div className="learn-breadcrumb">
-        <Link to="/app/learn">Chapter 1</Link>
-        <span>{lesson.title}</span>
-        <span className="learn-source">
-          {query.savingProgress ? 'Saving progress…' : 'Progress saved'}
-        </span>
-      </div>
-      <div className="learn-workspace">
-        <aside className="learn-sidebar">
-          <p className="learn-eyebrow">Your lesson</p>
-          <LearnStageNavigation
-            session={session}
-            busy={query.busy}
-            onNavigate={advance}
-            hasWorkbook={lesson.exerciseCount > 0}
-          />
-          <LearnReference lesson={lesson} />
-          <Link to="/app/learn">Back to chapter</Link>
-        </aside>
-        <div className="learn-lesson-main">
-          <details className="learn-mobile-contents">
-            <summary>Lesson contents · {lesson.title}</summary>
-            <LearnStageNavigation
-              session={session}
-              busy={query.busy}
-              onNavigate={advance}
-              hasWorkbook={lesson.exerciseCount > 0}
-            />
-            <LearnReference lesson={lesson} />
-            <Link to="/app/learn">Back to chapter</Link>
-          </details>
-          <h1 id="learn-lesson-title" lang="ja">
-            {lesson.title}
-          </h1>
-          <p className="learn-lead">{lesson.subtitle}</p>
-          <LearnLessonConversation
-            session={session}
-            lesson={lesson}
-            tutor={tutor}
-            busy={query.busy}
-            onNext={() => advance('next')}
-            onReview={() => advance('review')}
-            onPrevious={() => advance('previous')}
-          />
-          <LearnSessionFeedback
-            busy={query.busy}
-            error={query.sendError}
-            savingProgress={query.savingProgress}
-            onReload={() => query.refetch()}
-          />
-          <LearnComposer
-            key={`${stepKey}:${draftGeneration}`}
-            storageKey={`learn-draft:${ownerId}:${session.id}:${stepKey}`}
-            busy={query.busy}
-            busyLabel={query.savingProgress ? 'Saving progress…' : undefined}
-            onSend={send}
-          />
-          <LearnRestart busy={query.busy} onRestart={() => send('restart')} />
-        </div>
-      </div>
+    <section
+      className="journal-practice !pt-[calc(72px-2rem)] !pb-0"
+      aria-label="Learning lesson"
+      style={typographyStyle(typography)}
+    >
+      <LearnStageNavigation
+        lesson={lesson}
+        session={session}
+        busy={busy}
+        onNavigate={advance.navigate}
+      />
+      {advance.discard && <DiscardAnswer action="workbook" {...advance.discard} />}
+      <LearnLessonConversation
+        session={session}
+        lesson={lesson}
+        tutor={tutor}
+        intro={reply.motion ? 'settled' : intro}
+        reply={reply}
+      />
+      <div ref={reply.end} />
+      <PracticeDock>
+        <LearnSessionFeedback
+          busy={query.busy}
+          error={query.sendError}
+          savingProgress={query.savingProgress}
+          onReload={() => query.refetch()}
+        />
+        <LearnComposer
+          key={`${advance.storageKey}:${advance.generation}`}
+          fieldRef={advance.field}
+          storageKey={advance.storageKey}
+          busy={busy}
+          sending={Boolean(reply.motion)}
+          busyLabel={query.savingProgress ? 'Saving progress…' : undefined}
+          onSend={reply.submit}
+        />
+      </PracticeDock>
     </section>
   );
 };
 
+const LearnLessonWorkspace = ({ ownerId, lesson }: Props) => {
+  const query = useLearnSession(ownerId, lesson.id);
+  if (query.data)
+    return (
+      <ActiveLesson
+        key={query.data.id}
+        ownerId={ownerId}
+        lesson={lesson}
+        session={query.data}
+        query={query}
+      />
+    );
+  return (
+    <div className="journal-practice" role="status">
+      <Link className="practice-back" to="/app/learn">
+        ← Back to chapter
+      </Link>
+      {query.isError ? (
+        <div role="alert" className="practice-error">
+          <p>The lesson could not load.</p>
+          <button type="button" className="practice-secondary" onClick={() => query.refetch()}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        <p className="practice-status">Opening your lesson…</p>
+      )}
+    </div>
+  );
+};
 export default LearnLessonWorkspace;

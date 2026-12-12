@@ -1,29 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { LearnQuestion } from '../LearnLessonContent';
-import LearnTranscript from '../LearnTranscript';
-import LearnLessonConversation from '../LearnLessonConversation';
-import type { LearnLesson, LearnSession, LearnTurn } from '../types';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { navigation, openLesson, refresh, reply, saved, send } from './learnLessonFixture';
+import type { LearnSession, LearnTurn } from '../types';
 
-const lesson: LearnLesson = {
-  id: 'rashii',
-  title: 'らしい',
-  subtitle: '',
-  source: '',
-  reference: '',
-  checkCount: 4,
-  exerciseCount: 6,
-};
-const session: LearnSession = {
-  id: 's',
-  lessonId: 'rashii',
-  version: 1,
-  busy: false,
-  updatedAt: '',
-  state: { phase: 'check', index: 0, answered: false, turns: [] },
-  prompt: { id: 'meaning', prompt: 'Does that make sense so far?' },
-};
-const turn: LearnTurn = {
+const answer: LearnTurn = {
   id: 'first',
   stepKey: 'exercise:0',
   kind: 'answer',
@@ -32,66 +12,90 @@ const turn: LearnTurn = {
   segments: [],
 };
 
-describe('Tutor card actions', () => {
-  beforeAll(() => {
-    HTMLElement.prototype.scrollIntoView = vi.fn();
-  });
-  it('keeps the introduction action inside the tutor card', () => {
-    const onNext = vi.fn();
-    render(
-      <LearnQuestion
-        session={session}
-        lesson={lesson}
-        action={
-          <button type="button" onClick={onNext}>
-            I understand
-          </button>
-        }
-      />
+const clarification: LearnTurn = {
+  ...answer,
+  id: 'second',
+  kind: 'clarify',
+  text: 'Why?',
+  message: 'More explanation',
+};
+
+function expectSingleAction(name: string) {
+  expect(screen.getAllByRole('button', { name })).toHaveLength(1);
+  expect(navigation().getByRole('button', { name })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: /I understand/ })).toBeNull();
+}
+
+describe('Lesson chat actions', () => {
+  it('keeps one advance action in the header before and after a clarification', async () => {
+    const turn = { ...clarification, stepKey: 'check:0' };
+    send.mockResolvedValueOnce({ ...saved, version: 2, state: { ...saved.state, turns: [turn] } });
+    await openLesson();
+    expectSingleAction('Next explanation');
+    fireEvent.change(reply(), { target: { value: turn.text } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(navigation().getByRole('button', { name: 'Next explanation' })).toBeEnabled()
     );
-    fireEvent.click(
-      within(screen.getByRole('region', { name: 'Your tutor' })).getByRole('button', {
-        name: 'I understand',
-      })
-    );
-    expect(onNext).toHaveBeenCalledOnce();
+    expect(screen.getByText(turn.message)).toBeInTheDocument();
+    expectSingleAction('Next explanation');
+    expect(send).toHaveBeenCalledExactlyOnceWith(saved, 'message', turn.text);
   });
 
-  it('puts one action in the latest feedback card, not in earlier replies', () => {
-    render(
-      <LearnTranscript
-        turns={[
-          turn,
-          { ...turn, id: 'second', kind: 'clarify', text: 'Why?', message: 'The explanation' },
-        ]}
-        stepKey="exercise:0"
-        action={<button type="button">I understand</button>}
-      />
+  it('restores a failed message and shows the retried exchange exactly once', async () => {
+    const question: LearnSession = { ...saved, state: { ...saved.state, phase: 'exercise' } };
+    refresh.mockResolvedValueOnce(question);
+    send.mockRejectedValueOnce(new Error('Tutor unavailable')).mockResolvedValueOnce({
+      ...question,
+      version: 2,
+      state: { ...question.state, answered: true, turns: [answer] },
+    });
+    await openLesson(question);
+    fireEvent.change(reply(), { target: { value: answer.text } });
+    fireEvent.keyDown(reply(), { key: 'Enter' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tutor unavailable');
+    expect(reply()).toHaveValue(answer.text);
+    expect(screen.queryByText(answer.text, { selector: 'p' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(navigation().getByRole('button', { name: 'Next question' })).toBeEnabled()
     );
-    const cards = screen.getAllByRole('region', { name: 'Your tutor' });
-    expect(within(cards[0]).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(cards[1]).getByRole('button', { name: 'I understand' })).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'I understand' })).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(reply()).toHaveValue('');
+    expect(screen.getAllByText(answer.text)).toHaveLength(1);
+    expect(screen.getAllByText(answer.message)).toHaveLength(1);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith(question, 'message', answer.text);
   });
-  it('moves the action from the introduction to the latest clarification without duplicates', () => {
-    const props = { session, lesson, busy: false, onNext: vi.fn() };
-    const { rerender } = render(<LearnLessonConversation {...props} />);
-    expect(screen.getAllByRole('button', { name: 'I understand' })).toHaveLength(1);
-    const reply: LearnTurn = {
-      ...turn,
-      stepKey: 'check:0',
-      kind: 'clarify',
-      message: 'More explanation',
-    };
-    rerender(
-      <LearnLessonConversation
-        {...props}
-        session={{ ...session, state: { ...session.state, turns: [reply] } }}
-      />
-    );
-    const cards = screen.getAllByRole('region', { name: 'Your tutor' });
-    expect(within(cards[0]).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(cards[1]).getByRole('button', { name: 'I understand' })).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'I understand' })).toHaveLength(1);
+
+  it('keeps a workbook question locked when the learner only asked for clarification', async () => {
+    await openLesson({
+      ...saved,
+      state: { ...saved.state, phase: 'exercise', turns: [clarification] },
+    });
+    expect(screen.getByText(clarification.message)).toBeInTheDocument();
+    expect(navigation().getByRole('button', { name: 'Next question' })).toBeDisabled();
+    expect(reply()).toBeEnabled();
+  });
+
+  it('keeps one enabled action outside the original answer and subsequent feedback', async () => {
+    await openLesson({
+      ...saved,
+      state: { ...saved.state, phase: 'exercise', answered: true, turns: [answer, clarification] },
+    });
+    expect(screen.getByText(answer.message)).toBeInTheDocument();
+    expect(screen.getByText(clarification.message)).toBeInTheDocument();
+    expectSingleAction('Next question');
+  });
+
+  it.each([true, false])('gates finishing the final question on answered=%s', async (answered) => {
+    await openLesson({
+      ...saved,
+      state: { ...saved.state, phase: 'exercise', index: 5, answered },
+    });
+    const finish = navigation().getByRole('button', { name: 'Finish set' });
+    if (answered) expect(finish).toBeEnabled();
+    else expect(finish).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Next question' })).toBeNull();
   });
 });

@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { LearnQuestion } from '../LearnLessonContent';
-import { LearnExchange } from '../LearnTranscript';
-import type { LearnLesson, LearnSession } from '../types';
+import { LearnQuestion, LearnReference } from '../LearnLessonContent';
+import { LearnExchange, LearnHistory } from '../LearnTranscript';
+import type { LearnLesson, LearnSession, LearnTurn } from '../types';
 
 const lesson: LearnLesson = {
   id: 'rashii',
@@ -35,6 +35,14 @@ const session: LearnSession = {
 };
 
 describe('Conversational lesson steps', () => {
+  it('shows the reference and source without another disclosure inside the modal', () => {
+    render(<LearnReference lesson={lesson} />);
+    expect(screen.getByText(lesson.subtitle)).toBeVisible();
+    expect(screen.getByText(lesson.reference)).toBeVisible();
+    expect(screen.getByText(lesson.source)).toBeVisible();
+    expect(screen.queryByText('Quick reference')).not.toBeInTheDocument();
+  });
+
   it('keeps the current explanation, example and self-contained question visible together', () => {
     render(<LearnQuestion session={session} lesson={lesson} />);
     expect(screen.getByRole('heading', { name: 'There’s another use of らしい.' })).toBeVisible();
@@ -54,12 +62,16 @@ describe('Conversational lesson steps', () => {
       prompt: {
         id: 'rumor',
         prompt: 'うわさでは、＿＿＿＿らしい。',
+        instruction: 'Complete the sentence.',
         source: 'Workbook p. 14 · §4.1 (1)',
+        sourceAudio: { url: '/rumor.mp3', label: 'Workbook audio' },
       },
     };
     render(<LearnQuestion session={exercise} lesson={lesson} />);
     expect(screen.getByText('うわさでは、＿＿＿＿らしい。')).toBeVisible();
+    expect(screen.getByText('Complete the sentence.')).toBeVisible();
     expect(screen.getByText('Workbook p. 14 · §4.1 (1)')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Play Workbook audio' })).toBeEnabled();
     expect(screen.queryByText('This describes a typical quality.')).not.toBeInTheDocument();
   });
 
@@ -81,5 +93,63 @@ describe('Conversational lesson steps', () => {
     expect(screen.getByText('This describes a typical quality.')).toBeVisible();
     expect(screen.getByText('Springlike.')).toBeVisible();
     expect(screen.queryByText('Understanding check · ConvoLab')).not.toBeInTheDocument();
+  });
+
+  it('shows one prompt for consecutive historical replies and omits the current step', async () => {
+    const earlier: LearnTurn = {
+      id: 'old',
+      stepKey: 'check:1',
+      kind: 'clarify',
+      text: 'Why?',
+      message: 'Because.',
+      segments: [],
+      prompt: session.prompt,
+    };
+    render(
+      <LearnHistory
+        stepKey="review:1:1"
+        turns={[
+          earlier,
+          { ...earlier, id: 'second', text: 'Again?', message: 'Another example.' },
+          { ...earlier, id: 'current', stepKey: 'review:1:1', text: 'In review.' },
+        ]}
+      />
+    );
+    expect(screen.queryByText('Why?')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Earlier questions and feedback'));
+    expect(await screen.findByText('Why?')).toBeVisible();
+    expect(screen.getByText('Another example.')).toBeVisible();
+    expect(screen.getAllByText('This describes a typical quality.')).toHaveLength(1);
+    expect(screen.queryByText('In review.')).not.toBeInTheDocument();
+  });
+
+  it('keeps annotated answers interactive in their learner bubble', () => {
+    render(
+      <LearnExchange
+        turn={{
+          id: 'edit',
+          stepKey: 'exercise:0',
+          kind: 'answer',
+          text: 'に',
+          message: 'Try a different particle.',
+          segments: [
+            {
+              kind: 'correction',
+              text: 'に',
+              reading: 'に',
+              replacement: 'で',
+              suggestion: 'で',
+              suggestionReading: 'で',
+              explanation: 'Location of an action.',
+              explanationReading: null,
+            },
+          ],
+        }}
+      />
+    );
+    const edit = screen.getByRole('button', { name: /Correction: Replace に with で/ });
+    expect(screen.getByLabelText('Your annotated answer')).toContainElement(edit);
+    fireEvent.click(edit);
+    expect(screen.getByRole('dialog', { name: 'Correction' })).toBeVisible();
   });
 });

@@ -1,132 +1,96 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LearnNext, LearnSessionFeedback } from '../LearnSessionControls';
-import useLearnSession from '../useLearnSession';
-import { getLearnSession, sendLearnTurn } from '../learnApi';
-import type { LearnLesson, LearnSession } from '../types';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { navigation, openLesson, options, refresh, reply, saved, send } from './learnLessonFixture';
+import type { LearnSession } from '../types';
 
-vi.mock('../learnApi', () => ({
-  getLearnSession: vi.fn(),
-  openLearnLesson: vi.fn(),
-  sendLearnTurn: vi.fn(),
-}));
-const lesson: LearnLesson = {
-  id: 'rashii',
-  title: 'らしい',
-  subtitle: '',
-  source: '',
-  reference: '',
-  checkCount: 4,
-  exerciseCount: 6,
+const second: LearnSession = {
+  ...saved,
+  state: { ...saved.state, index: 1 },
+  prompt: { id: 'second', prompt: 'What does the phrase mean?' },
+  version: 2,
+  nextStep: null,
 };
-const session: LearnSession = {
-  id: 's',
-  lessonId: 'rashii',
-  version: 1,
-  busy: false,
-  updatedAt: '',
-  state: { phase: 'check', index: 0, answered: false, turns: [] },
-  prompt: { id: 'first', prompt: 'Does that make sense so far?' },
-  nextStep: {
-    phase: 'check',
-    index: 1,
-    prompt: { id: 'second', prompt: 'Does that make sense so far?' },
-  },
+
+const preloaded: LearnSession = {
+  ...saved,
+  nextStep: { phase: 'check', index: 1, prompt: second.prompt },
 };
-function setup() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } },
-  });
-  client.setQueryData(['learn-session', 'owner', 'rashii'], structuredClone(session));
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+
+function pendingStep() {
+  let finish!: (session: LearnSession) => void;
+  let fail!: (reason: Error) => void;
+  send.mockReturnValueOnce(
+    new Promise((resolve, reject) => {
+      finish = resolve;
+      fail = reject;
+    })
   );
-  return renderHook(() => useLearnSession('owner', 'rashii'), { wrapper });
+  return { finish, fail };
+}
+
+async function startAdvance() {
+  const cache = await openLesson(preloaded);
+  const current = () => cache.getQueryData<LearnSession>(['learn-session', 'owner', 'rashii']);
+  fireEvent.click(navigation().getByRole('button', { name: 'Next explanation' }));
+  await waitFor(() => expect(current()?.prompt?.id).toBe('second'));
+  return current;
 }
 
 describe('Immediate lesson advancement', () => {
-  beforeEach(() => vi.resetAllMocks());
-
-  it('shows I understand before any reply and keeps workbook progression gated', () => {
-    const props = { session, lesson, busy: false, error: null, onReload: vi.fn(), onNext: vi.fn() };
-    const { rerender } = render(<LearnNext {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'I understand' }));
-    expect(props.onNext).toHaveBeenCalledOnce();
-    rerender(
-      <>
-        <LearnNext {...props} busy />
-        <LearnSessionFeedback {...props} busy savingProgress />
-      </>
-    );
-    expect(screen.getByRole('button', { name: 'I understand' })).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('Saving progress');
-    rerender(
-      <LearnNext
-        {...props}
-        session={{ ...session, state: { ...session.state, phase: 'exercise' } }}
-      />
-    );
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  it('offers one way to begin the workbook and gates its next question until answered', async () => {
+    const ready: LearnSession = {
+      ...saved,
+      version: 2,
+      prompt: null,
+      state: { ...saved.state, phase: 'ready' },
+    };
+    const workbook: LearnSession = {
+      ...saved,
+      version: 3,
+      state: { ...saved.state, phase: 'exercise' },
+      prompt: { id: 'question-1', prompt: '天気は＿＿らしい。' },
+    };
+    send.mockResolvedValueOnce(ready).mockResolvedValueOnce(workbook);
+    await openLesson(saved, { checkCount: 1 });
+    fireEvent.click(navigation().getByRole('button', { name: 'Continue to workbook' }));
+    fireEvent.click(await navigation().findByRole('button', { name: 'Start workbook' }));
+    const next = await navigation().findByRole('button', { name: 'Next question' });
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenNthCalledWith(1, saved, 'next', undefined);
+    expect(send).toHaveBeenNthCalledWith(2, ready, 'next', undefined);
   });
 
-  it('shows the preloaded next step immediately and confirms the server version after saving', async () => {
-    let finish!: (value: LearnSession) => void;
-    vi.mocked(sendLearnTurn).mockReturnValue(
-      new Promise((resolve) => {
-        finish = resolve;
-      })
-    );
-    const { result } = setup();
-    let sent!: Promise<unknown>;
-    act(() => {
-      sent = result.current.send({ action: 'next' });
-    });
-    await waitFor(() => expect(result.current.data?.prompt?.id).toBe('second'));
-    expect(result.current.savingProgress).toBe(true);
-    expect(result.current.data?.version).toBe(1);
-    expect(result.current.data?.nextStep).toBeNull();
-    expect(sendLearnTurn).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 's', version: 1 }),
-      'next',
-      undefined
-    );
-    await act(async () => {
-      finish({
-        ...session,
-        state: { ...session.state, index: 1 },
-        prompt: session.nextStep!.prompt,
-        version: 2,
-        nextStep: null,
-      });
-      await sent;
-    });
-    await waitFor(() => expect(result.current.savingProgress).toBe(false));
-    expect(result.current.data?.version).toBe(2);
+  it('shows the next step immediately, blocks repeat navigation and confirms the server version', async () => {
+    const pending = pendingStep();
+    const current = await startAdvance();
+    expect(current()?.version).toBe(1);
+    expect(current()?.nextStep).toBeNull();
+    const next = navigation().getByRole('button', { name: 'Next explanation' });
+    expect(next).toBeDisabled();
+    expect(screen.getByText('Saving progress…')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('What does the phrase mean?')).toBeInTheDocument();
+    expect(options().getByRole('button', { name: 'Previous explanation' })).toBeDisabled();
+    expect(navigation().getByRole('button', { name: 'Go to workbook' })).toBeDisabled();
+    expect(navigation().getByRole('button', { name: 'Start this lesson over' })).toBeDisabled();
+    fireEvent.click(next);
+    expect(send).toHaveBeenCalledExactlyOnceWith(preloaded, 'next', undefined);
+    await act(async () => pending.finish(second));
+    await waitFor(() => expect(next).toBeEnabled());
+    expect(current()?.version).toBe(2);
   });
 
-  it('restores the original step after a failed save and refreshes server progress', async () => {
-    let fail!: (reason: Error) => void;
-    vi.mocked(sendLearnTurn).mockReturnValue(
-      new Promise((_resolve, reject) => {
-        fail = reject;
-      })
-    );
-    vi.mocked(getLearnSession).mockResolvedValue(session);
-    const { result } = setup();
-    let sent!: Promise<unknown>;
-    act(() => {
-      sent = result.current.send({ action: 'next' }).catch((error) => error);
-    });
-    await waitFor(() => expect(result.current.data?.state.index).toBe(1));
-    await act(async () => {
-      fail(new Error('Save failed'));
-      await sent;
-    });
-    await waitFor(() => expect(result.current.data?.state.index).toBe(0));
-    expect(result.current.sendError?.message).toBe('Save failed');
-    expect(getLearnSession).toHaveBeenCalled();
-    expect(result.current.data?.prompt?.id).toBe('first');
+  it('restores the original step and its draft after a failed save and refreshes server progress', async () => {
+    const pending = pendingStep();
+    refresh.mockResolvedValueOnce(preloaded);
+    sessionStorage.setItem('learn-draft:owner:s:check:0', JSON.stringify({ text: 'My draft' }));
+    const current = await startAdvance();
+    await act(async () => pending.fail(new Error('Save failed')));
+    await waitFor(() => expect(current()?.state.index).toBe(0));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Save failed');
+    expect(current()?.prompt?.id).toBe('first');
+    expect(reply()).toHaveValue('My draft');
+    expect(refresh).toHaveBeenCalled();
   });
 });

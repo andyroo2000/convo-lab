@@ -3,7 +3,7 @@ import type useReplyMotion from './useReplyMotion';
 import { replyTiming } from './replyTiming';
 import type { PracticeTurn } from './types';
 
-type Reply = ReturnType<typeof useReplyMotion>;
+type Reply = Pick<ReturnType<typeof useReplyMotion>, 'request' | 'motion' | 'end'>;
 
 function visibleTop() {
   const header =
@@ -115,7 +115,7 @@ function scrollStep(root: HTMLElement, stop: () => boolean, outgoing: boolean, r
   return glide(typingOffset(root), stop, replyTiming.entrance);
 }
 
-function useLiveScroll(reply: Reply) {
+export function useLiveScroll(reply: Reply) {
   const { end, motion } = reply;
   const stopped = useScrollGuard(reply);
   const { reveal, outgoing: sent, latestId } = motion ?? {};
@@ -137,6 +137,19 @@ function lastReceipt(turns: PracticeTurn[]) {
 function scrollToEnd(anchor: HTMLElement | null) {
   const spacer = anchor?.parentElement?.querySelector('[data-practice-space]');
   (spacer ?? anchor)?.scrollIntoView?.({ block: 'nearest' });
+}
+
+// Keep the first line of a long reply visible even with the keyboard open.
+export function showStaticReply(anchor: HTMLElement | null) {
+  const root = anchor?.parentElement;
+  if (!root) return;
+  const latest = root.querySelector('.practice-transcript article:last-child .practice-row--tutor');
+  const bounds = latest?.getBoundingClientRect();
+  if (bounds && bounds.height > dockTop(root) - visibleTop()) {
+    window.scrollBy({ top: bounds.top - visibleTop(), behavior: 'instant' });
+    return;
+  }
+  scrollToEnd(anchor);
 }
 
 function useConversationPosition(empty: boolean, end: Reply['end'], message: boolean) {

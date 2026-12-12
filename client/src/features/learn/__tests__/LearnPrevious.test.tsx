@@ -1,112 +1,48 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import LearnLessonWorkspace from '../LearnLessonWorkspace';
-import LearnStageNavigation from '../LearnStageNavigation';
-import { LearnQuestion } from '../LearnLessonContent';
-import { LearnNext } from '../LearnSessionControls';
-import { openLearnLesson, sendLearnTurn } from '../learnApi';
-import type { LearnLesson, LearnSession } from '../types';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { navigation, openLesson, options, reply, saved, send } from './learnLessonFixture';
+import type { LearnSession } from '../types';
 
-vi.mock('../useLearnTutor', () => ({ default: () => undefined }));
-vi.mock('../learnApi', () => ({
-  getLearnSession: vi.fn(),
-  openLearnLesson: vi.fn(),
-  sendLearnTurn: vi.fn(),
-}));
-const lesson: LearnLesson = {
-  id: 'nara',
-  title: 'なら',
-  subtitle: '',
-  source: '',
-  reference: '',
-  checkCount: 9,
-  exerciseCount: 7,
-};
-const session: LearnSession = {
-  id: 's',
-  lessonId: 'nara',
-  version: 1,
-  busy: false,
-  updatedAt: '',
-  state: { phase: 'check', index: 1, answered: false, turns: [] },
-  prompt: { id: 'second', prompt: 'Does that make sense so far?' },
+const second: LearnSession = {
+  ...saved,
+  state: { ...saved.state, index: 1 },
+  prompt: { id: 'second', prompt: 'Can you give an example?' },
 };
 
 describe('Previous explanation', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    sessionStorage.clear();
-    HTMLElement.prototype.scrollIntoView = vi.fn();
-  });
+  it.each(['check', 'exercise'] as const)(
+    'omits Previous on the first explanation and in the workbook (%s)',
+    async (phase) => {
+      await openLesson({
+        ...saved,
+        state: { ...saved.state, phase, index: phase === 'exercise' ? 1 : 0 },
+      });
+      expect(options().queryByRole('button', { name: 'Previous explanation' })).toBeNull();
+    }
+  );
 
-  it('only offers previous within Understand after its first step', () => {
-    const props = { session, lesson, busy: false, onNext: vi.fn(), onPrevious: vi.fn() };
-    const { rerender } = render(<LearnNext {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Previous explanation' }));
-    expect(props.onPrevious).toHaveBeenCalledOnce();
-    expect(props.onNext).not.toHaveBeenCalled();
-    rerender(<LearnNext {...props} busy />);
-    expect(screen.getByRole('button', { name: 'Previous explanation' })).toBeDisabled();
-    rerender(
-      <LearnNext {...props} session={{ ...session, state: { ...session.state, index: 0 } }} />
-    );
-    expect(screen.queryByRole('button', { name: 'Previous explanation' })).not.toBeInTheDocument();
-    rerender(
-      <LearnNext
-        {...props}
-        session={{ ...session, state: { ...session.state, phase: 'exercise', answered: true } }}
-      />
-    );
-    expect(screen.queryByRole('button', { name: 'Previous explanation' })).not.toBeInTheDocument();
-  });
-
-  it('keeps each draft and uses the previous action without submitting its text', async () => {
-    vi.mocked(openLearnLesson).mockResolvedValue(session);
-    vi.mocked(sendLearnTurn)
-      .mockResolvedValueOnce({
-        ...session,
-        version: 2,
-        state: { ...session.state, index: 0 },
-        prompt: { id: 'first', prompt: 'Does that make sense so far?' },
-      })
-      .mockResolvedValueOnce({ ...session, version: 3 });
-    const cache = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-    });
-    render(
-      <MemoryRouter>
-        <QueryClientProvider client={cache}>
-          <LearnLessonWorkspace ownerId="owner" lesson={lesson} />
-        </QueryClientProvider>
-      </MemoryRouter>
-    );
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Your reply' }), {
-      target: { value: 'A question about this example' },
-    });
-    fireEvent.click(
-      within(screen.getByRole('region', { name: 'Your tutor' })).getByRole('button', {
-        name: 'Previous explanation',
-      })
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Previous explanation' })).not.toBeInTheDocument()
-    );
-    expect(screen.getByRole('textbox', { name: 'Your reply' })).toHaveValue('');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Your reply' }), {
-      target: { value: 'A question about the first example' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'I understand' }));
-    await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Your reply' })).toHaveValue(
-        'A question about this example'
-      )
-    );
-    expect(sendLearnTurn).toHaveBeenNthCalledWith(
+  it('keeps both drafts and never submits their text when moving between explanations', async () => {
+    send
+      .mockResolvedValueOnce({ ...saved, version: 2 })
+      .mockResolvedValueOnce({ ...second, version: 3 });
+    await openLesson(second);
+    fireEvent.change(reply(), { target: { value: 'A question about this example' } });
+    fireEvent.click(options().getByRole('button', { name: 'Previous explanation' }));
+    await waitFor(() => expect(reply()).toHaveValue(''));
+    expect(await screen.findByText('Does that make sense so far?')).toBeInTheDocument();
+    fireEvent.change(reply(), { target: { value: 'A question about the first example' } });
+    fireEvent.click(navigation().getByRole('button', { name: 'Next explanation' }));
+    await waitFor(() => expect(reply()).toHaveValue('A question about this example'));
+    expect(send).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ version: 1 }),
       'previous',
+      undefined
+    );
+    expect(send).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ version: 2 }),
+      'next',
       undefined
     );
     expect(JSON.parse(sessionStorage.getItem('learn-draft:owner:s:check:0')!)).toEqual({
@@ -114,25 +50,21 @@ describe('Previous explanation', () => {
     });
   });
 
-  it('explains why textbook-only points have no workbook stage', () => {
+  it('finishes textbook-only lessons without offering a nonexistent workbook', async () => {
     const finished: LearnSession = {
-      ...session,
-      state: { ...session.state, phase: 'complete', completed: true },
+      ...saved,
+      version: 2,
+      prompt: null,
+      state: { ...saved.state, phase: 'complete', completed: true },
     };
-    render(
-      <>
-        <LearnStageNavigation
-          session={finished}
-          busy={false}
-          hasWorkbook={false}
-          onNavigate={vi.fn()}
-        />
-        <LearnQuestion session={finished} lesson={{ ...lesson, exerciseCount: 0 }} />
-      </>
-    );
-    expect(screen.getByRole('button', { name: 'Ready?' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Workbook' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Reflect' })).toBeEnabled();
-    expect(screen.getByText(/The workbook has no separate exercise set/)).toBeVisible();
+    send.mockResolvedValueOnce(finished);
+    await openLesson(saved, { exerciseCount: 0, checkCount: 1 });
+    expect(options().queryByRole('button', { name: /workbook/i })).toBeNull();
+    fireEvent.click(navigation().getByRole('button', { name: 'Finish lesson' }));
+    expect(
+      await screen.findByText(/The workbook has no separate exercise set/)
+    ).toBeInTheDocument();
+    expect(navigation().getByRole('button', { name: 'Review explanations' })).toBeEnabled();
+    expect(send).toHaveBeenCalledExactlyOnceWith(saved, 'next', undefined);
   });
 });

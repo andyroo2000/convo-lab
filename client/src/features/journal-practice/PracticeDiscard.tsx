@@ -4,16 +4,17 @@ import '../journal/journalEntryDialogs.css';
 import type usePracticeExit from './usePracticeExit';
 
 const exitDescription = {
+  workbook: 'Moving on will discard your unsent reply to this question.',
   next: 'Moving to the next point will discard your unsent answer.',
   finish: 'Finishing practice will discard your unsent answer.',
 };
 
-const DiscardAnswer = ({
+export const DiscardAnswer = ({
   action,
   cancel,
   proceed,
 }: {
-  action: 'finish' | 'next';
+  action: keyof typeof exitDescription;
   cancel: () => void;
   proceed: () => void;
 }) => {
@@ -29,7 +30,7 @@ const DiscardAnswer = ({
       className="journal-entry-dialog [.dark_&]:bg-[#242a29] [.dark_&]:text-[#ecdfcf]"
     >
       <h2 id={title} className="journal-entry-dialog-heading">
-        Discard this answer?
+        {action === 'workbook' ? 'Discard this reply?' : 'Discard this answer?'}
       </h2>
       <p id={description}>{exitDescription[action]}</p>
       <div className="journal-entry-dialog-actions">
@@ -37,7 +38,7 @@ const DiscardAnswer = ({
           Keep writing
         </button>
         <button type="button" className="journal-delete-confirm" onClick={proceed}>
-          Discard answer
+          {action === 'workbook' ? 'Discard reply' : 'Discard answer'}
         </button>
       </div>
     </dialog>

@@ -1,12 +1,4 @@
-import {
-  type ComponentProps,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from 'react';
+import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import PracticeWorkspace from '../features/journal-practice/PracticeWorkspace';
 import JournalEntriesDrawer from '../features/journal/JournalEntriesDrawer';
@@ -15,7 +7,7 @@ import JournalPreferences from '../features/journal/JournalPreferences';
 import JournalDeskContext from '../features/journal/JournalDeskContext';
 import '../features/journal/journalDesk.css';
 import {
-  journalFonts,
+  typographyStyle,
   readTypography,
   saveTypography,
 } from '../features/journal/journalTypography';
@@ -44,14 +36,6 @@ function useBlankNotebook() {
     navigate('/app/journal', { state: { blankFrom: location.key } });
   };
   return { requested, open };
-}
-
-function typographyStyle(typography: ReturnType<typeof readTypography>): CSSProperties {
-  return {
-    '--journal-font': journalFonts[typography.font],
-    '--journal-size': `${typography.size}px`,
-    '--journal-weight': typography.font === 'klee' ? 600 : 400,
-  } as CSSProperties;
 }
 
 const SelectedJournalEntry = ({

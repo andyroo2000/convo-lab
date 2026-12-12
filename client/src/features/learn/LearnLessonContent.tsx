@@ -1,90 +1,81 @@
-import type { ReactNode } from 'react';
 import JournalRuby from '../journal/JournalRuby';
-import type { LearnLesson, LearnSession } from './types';
+import type { JournalTutor } from '../journal/journalTutor';
+import PracticeBlocks from '../journal-practice/PracticeBlocks';
+import type { LessonIntro } from '../journal-practice/usePracticePresentation';
+import type { LearnLesson, LearnPrompt, LearnSession } from './types';
 import LearnSourceAudio from './LearnSourceAudio';
 import LearnTeaching from './LearnTeaching';
 import LearnTutorCard from './LearnTutorCard';
-import type { JournalTutor } from '../journal/journalTutor';
 
 interface QuestionProps {
   session: LearnSession;
   lesson: LearnLesson;
   tutor?: JournalTutor;
-  action?: ReactNode;
+  intro?: LessonIntro;
 }
 
 export const LearnReference = ({ lesson }: { lesson: LearnLesson }) => (
-  <details className="learn-reference">
-    <summary>Quick reference</summary>
-    <p>
+  <>
+    <p className="mb-2 text-base font-medium">
+      <JournalRuby text={lesson.subtitle} />
+    </p>
+    <p className="practice-speech">
       <JournalRuby text={lesson.reference} />
     </p>
-    <p className="learn-source">{lesson.source}</p>
-  </details>
+    <p className="mt-3 text-sm text-[#596b56] [.dark_&]:text-[#badaad]">{lesson.source}</p>
+  </>
 );
 
-const ActiveQuestion = ({ session, lesson, tutor, action }: QuestionProps) => {
+export const WorkbookPrompt = ({
+  prompt,
+  tutor,
+  intro,
+  position,
+}: Pick<QuestionProps, 'tutor' | 'intro'> & { prompt: LearnPrompt; position?: string }) => (
+  <LearnTutorCard tutor={tutor} intro={intro}>
+    {position && <p className="mb-3 text-sm font-medium">{position}</p>}
+    {prompt.instruction && (
+      <p className="practice-speech">
+        <JournalRuby text={prompt.instruction} />
+      </p>
+    )}
+    <PracticeBlocks blocks={[{ speaker: '', text: prompt.prompt, translation: '' }]} />
+    <LearnSourceAudio key={prompt.id} source={prompt.sourceAudio} />
+    {prompt.source && <p className="mt-3 text-sm">{prompt.source}</p>}
+  </LearnTutorCard>
+);
+
+export const LearnQuestion = ({ session, lesson, tutor, intro }: QuestionProps) => {
   const { phase, index } = session.state;
   const { prompt } = session;
-  if (!prompt) return null;
-  if (phase === 'check')
-    return (
-      <>
-        <section className="learn-tutor learn-tutor-step" aria-label="Explanation">
-          <LearnTeaching teaching={prompt.teaching} />
-        </section>
-        <LearnTutorCard tutor={tutor} action={action}>
-          <p className="learn-check-question">
-            <JournalRuby text={prompt.prompt} />
-          </p>
-        </LearnTutorCard>
-      </>
-    );
-  return (
-    <section className="learn-question" aria-labelledby="learn-question-title">
-      <p className="learn-eyebrow">
-        Workbook question {index + 1} of {lesson.exerciseCount}
-      </p>
-      <h2 id="learn-question-title">Your turn.</h2>
-      {prompt.instruction && (
-        <p>
-          <JournalRuby text={prompt.instruction} />
-        </p>
-      )}
-      <div className="learn-paper learn-japanese">
-        <JournalRuby text={prompt.prompt} />
-      </div>
-      <LearnSourceAudio key={prompt.id} source={prompt.sourceAudio} />
-      <p className="learn-source">{prompt.source}</p>
-    </section>
-  );
-};
-
-export const LearnQuestion = ({ session, lesson, tutor, action }: QuestionProps) => {
-  const { phase } = session.state;
   if (phase === 'ready')
     return (
-      <LearnTutorCard tutor={tutor} action={action}>
-        <h2>Ready for the workbook?</h2>
-        <p>
-          We’ll try one question at a time when you’re ready. You can still ask me anything before
-          we begin.
-        </p>
+      <LearnTutorCard tutor={tutor} intro={intro}>
+        <p className="practice-speech">Ready for the workbook? We’ll try one question at a time.</p>
       </LearnTutorCard>
     );
   if (phase === 'complete')
     return (
-      <LearnTutorCard tutor={tutor} action={action}>
-        <span className="learn-badge">Worked through</span>
-        <h2>You’ve finished this {lesson.exerciseCount ? 'set' : 'explanation'}.</h2>
+      <LearnTutorCard tutor={tutor} intro={intro}>
+        <h2>You’ve finished this {lesson.exerciseCount ? 'set' : 'lesson'}.</h2>
         {!lesson.exerciseCount && (
-          <p>
-            The workbook has no separate exercise set for this point. You’ll meet it again in the
-            chapter’s mixed review.
+          <p className="practice-speech">
+            The workbook has no separate exercise set for this point.
           </p>
         )}
-        <p>You can revisit your feedback, ask a final question, or return to Chapter 1.</p>
+        <p className="practice-speech">
+          You can revisit your feedback, ask a final question, or return to Chapter 1.
+        </p>
       </LearnTutorCard>
     );
-  return <ActiveQuestion session={session} lesson={lesson} tutor={tutor} action={action} />;
+  if (!prompt) return null;
+  if (phase === 'check') return <LearnTeaching prompt={prompt} tutor={tutor} intro={intro} />;
+  return (
+    <WorkbookPrompt
+      prompt={prompt}
+      tutor={tutor}
+      intro={intro}
+      position={`Workbook question ${index + 1} of ${lesson.exerciseCount}`}
+    />
+  );
 };

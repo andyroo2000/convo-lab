@@ -5,7 +5,7 @@ import type { PracticeSession } from './types';
 import type usePracticeSession from './usePracticeSession';
 
 type Workflow = Pick<ReturnType<typeof usePracticeSession>, 'busy' | 'error' | 'send'>;
-type Submission = {
+export type Submission = {
   version: number;
   count: number;
   height: number;
@@ -116,7 +116,7 @@ function newTurns(session: PracticeSession, request?: Submission) {
   return session.state.turns.slice(request?.count ?? session.state.turns.length);
 }
 
-function useReplyClock(request: Submission | undefined, reaction: boolean) {
+export function useReplyClock(request: Submission | undefined, reaction: boolean) {
   const outgoing = useOutgoing(request);
   const elapsed = useReveal(outgoing ? undefined : request, reaction);
   return { outgoing, elapsed };

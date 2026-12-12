@@ -1,28 +1,20 @@
 import type { ReactNode } from 'react';
-import dialogueOutline from '../journal/dialogueOutline';
-import JournalAvatar from '../journal/JournalAvatar';
 import { tutorAvatar, type JournalTutor } from '../journal/journalTutor';
+import { TutorPrompt } from '../journal-practice/PracticeBubble';
+import type { LessonIntro } from '../journal-practice/usePracticePresentation';
 
 const LearnTutorCard = ({
   children,
   tutor,
-  action,
+  intro,
 }: {
   children: ReactNode;
   tutor?: JournalTutor;
-  action?: ReactNode;
+  intro?: LessonIntro;
 }) => (
-  <section className={`learn-tutor-card ${dialogueOutline('tutor')}`} aria-label="Your tutor">
-    <header className="learn-tutor-card-header">
-      <JournalAvatar
-        src={tutor && tutorAvatar(tutor)}
-        alt={tutor?.name ?? 'Your tutor'}
-        className="learn-tutor-avatar"
-      />
-    </header>
-    <div className="learn-tutor-card-body">{children}</div>
-    {action && <div className="learn-tutor-card-footer">{action}</div>}
-  </section>
+  <TutorPrompt portraits={{ tutor: tutor && tutorAvatar(tutor) }} intro={intro}>
+    {children}
+  </TutorPrompt>
 );
 
 export default LearnTutorCard;

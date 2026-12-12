@@ -42,3 +42,11 @@ export function saveTypography(value: JournalTypography): boolean {
     return false;
   }
 }
+
+export function typographyStyle(typography: JournalTypography): CSSProperties {
+  return {
+    '--journal-font': journalFonts[typography.font],
+    '--journal-size': `${typography.size}px`,
+    '--journal-weight': typography.font === 'klee' ? 600 : 400,
+  } as CSSProperties;
+}
