@@ -110,22 +110,23 @@ function useScrollGuard({ request, end }: Reply) {
 }
 
 function scrollStep(root: HTMLElement, stop: () => boolean, outgoing: boolean, reveal?: boolean) {
-  if (outgoing) return glide(outgoingOffset(root), stop, replyTiming.outgoing);
-  if (reveal) return glide(targetOffset(root), stop, replyTiming.expansion);
-  return glide(typingOffset(root), stop, replyTiming.entrance);
+  if (outgoing) return glide(outgoingOffset(root), stop, replyTiming.pop);
+  if (reveal) return glide(targetOffset(root), stop, replyTiming.pop);
+  return glide(typingOffset(root), stop, replyTiming.pop);
 }
 
 export function useLiveScroll(reply: Reply) {
   const { end, motion } = reply;
   const stopped = useScrollGuard(reply);
-  const { reveal, outgoing: sent, latestId } = motion ?? {};
+  const { reveal, started, outgoing: sent, latestId } = motion ?? {};
   const outgoing = Boolean(sent);
-  const replyId = outgoing ? undefined : latestId;
+  const replyId = reveal ? latestId : undefined;
   useLayoutEffect(() => {
     const root = end.current?.parentElement;
     if (!reply.request || !root) return undefined;
+    if (!outgoing && !started) return undefined;
     return scrollStep(root, () => stopped.current, outgoing, reveal);
-  }, [reply.request, outgoing, reveal, replyId, end, stopped]);
+  }, [reply.request, outgoing, started, reveal, replyId, end, stopped]);
 }
 
 function lastReceipt(turns: PracticeTurn[]) {

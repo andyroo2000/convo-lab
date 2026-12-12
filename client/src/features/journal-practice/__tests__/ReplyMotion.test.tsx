@@ -91,15 +91,23 @@ it('pops the reaction before the reveal, then retires motion without replay on r
   rerender(response);
   expect(result.current.motion).toMatchObject({ receiptId: receipt.id, reveal: false });
   expect(result.current.motion?.outgoing).toEqual({ count: 1, text: answer.text });
-  advance(319);
+  advance(399);
   expect(result.current.motion?.outgoing).toBeDefined();
   advance(1);
   expect(result.current.motion?.outgoing).toBeUndefined();
-  advance(1498);
+  advance(1466);
+  expect(result.current.motion).toMatchObject({ reacted: false, started: false });
+  advance(1);
+  expect(result.current.motion).toMatchObject({ reacted: true, started: false });
+  advance(1132);
+  expect(result.current.motion?.started).toBe(false);
+  advance(1);
+  expect(result.current.motion).toMatchObject({ started: true, paused: false });
+  advance(2199);
   expect(result.current.motion?.reveal).toBe(false);
-  advance(2);
+  advance(1);
   expect(result.current.motion?.reveal).toBe(true);
-  advance(570);
+  advance(450);
   expect(result.current.motion).toBeUndefined();
   expect(lesson(response).result.current.motion).toBeUndefined();
 });
@@ -108,8 +116,7 @@ it('does not replay the dots or emoji on an SSE follow-up after a standalone not
   const { submit, rerender, result } = lesson();
   submit();
   rerender(session(2, [answer, note], true));
-  advance(320);
-  advance(1650);
+  advance(5200);
   expect(result.current.motion).toMatchObject({ waiting: true, reveal: true });
   rerender(session(3, [answer, note, followUp]));
   expect(result.current.motion).toMatchObject({
@@ -117,7 +124,7 @@ it('does not replay the dots or emoji on an SSE follow-up after a standalone not
     reveal: true,
     latestId: followUp.id,
   });
-  advance(570);
+  advance(450);
   expect(result.current.motion).toBeUndefined();
 });
 
@@ -125,14 +132,13 @@ it('gives delayed approvals a brief lead even after the original typing timer el
   const { submit, rerender, result, send } = lesson();
   submit();
   rerender({ ...session(2, [], true), pendingText: answer.text });
-  advance(320);
-  advance(1650);
+  advance(5200);
   submit();
   expect(send).toHaveBeenCalledTimes(1);
   expect(result.current.motion).toMatchObject({ pendingText: answer.text, reveal: false });
   rerender(session(3, [answer, receipt, followUp]));
   expect(result.current.motion).toMatchObject({ receiptId: receipt.id, reveal: false });
-  advance(419);
+  advance(1132);
   expect(result.current.motion?.reveal).toBe(false);
   advance(1);
   expect(result.current.motion?.reveal).toBe(true);
@@ -146,13 +152,42 @@ it.each(['ready', 'another', 'message', 'answer'] as const)(
     rerender(
       session(2, action === 'ready' || action === 'another' ? [followUp] : [answer, feedback])
     );
-    if (action === 'message' || action === 'answer') advance(320);
-    advance(1079);
+    if (action === 'message' || action === 'answer') advance(1200);
+    advance(2199);
     expect(result.current.motion).toMatchObject({ receiptId: undefined, reveal: false });
     advance(1);
     expect(result.current.motion?.reveal).toBe(true);
   }
 );
+
+it('pauses and restarts once only while a response is outstanding', () => {
+  const { submit, rerender, result } = lesson();
+  submit();
+  advance(1199);
+  expect(result.current.motion?.started).toBe(false);
+  advance(1);
+  expect(result.current.motion).toMatchObject({ started: true, paused: false });
+  advance(2200);
+  expect(result.current.motion?.paused).toBe(true);
+  advance(1266);
+  expect(result.current.motion?.paused).toBe(true);
+  advance(1);
+  expect(result.current.motion?.paused).toBe(false);
+  advance(10000);
+  expect(result.current.motion).toMatchObject({ paused: false, reveal: false });
+  rerender(session(2, [answer, feedback]));
+  expect(result.current.motion).toMatchObject({ paused: false, reveal: true });
+});
+
+it('keeps typing for a follow-up if the approval has no explanation yet', () => {
+  const { submit, rerender, result } = lesson();
+  submit();
+  rerender(session(2, [answer, receipt], true));
+  advance(5200);
+  expect(result.current.motion).toMatchObject({ reacted: true, paused: true, reveal: false });
+  rerender(session(3, [answer, receipt, followUp]));
+  expect(result.current.motion).toMatchObject({ paused: false, reveal: true });
+});
 
 it('lets Enter initiate the glide and stops on a subsequent manual scroll', () => {
   const scroll = vi.fn();
@@ -191,8 +226,9 @@ it('lets Enter initiate the glide and stops on a subsequent manual scroll', () =
 it('credits time spent waiting for a slow initial request', () => {
   const { submit, rerender, result } = lesson();
   submit('message');
-  advance(320);
-  advance(1100);
+  advance(3400);
+  expect(result.current.motion?.paused).toBe(true);
+  advance(600);
   expect(result.current.motion?.pendingText).toBe(answer.text);
   rerender(session(2, [answer, feedback]));
   expect(result.current.motion?.reveal).toBe(true);

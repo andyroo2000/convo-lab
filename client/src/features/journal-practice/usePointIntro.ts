@@ -15,8 +15,8 @@ type Beat = {
 
 const settled: Beat = { bridge: 'settled', notes: 'settled', question: 'settled', duration: 0 };
 const prompt: Beat[] = [
-  { ...settled, question: 'typing', duration: replyTiming.typing },
-  { ...settled, question: 'revealing', duration: replyTiming.expansion },
+  { ...settled, question: 'typing', duration: 1080 },
+  { ...settled, question: 'revealing', duration: replyTiming.pop },
 ];
 const reading: Beat = { ...settled, question: 'reading', duration: 450 };
 const sequences: Record<Mode, Beat[]> = {
@@ -25,10 +25,10 @@ const sequences: Record<Mode, Beat[]> = {
   prompt,
   point: [
     { ...reading, bridge: 'typing', notes: 'reading', duration: 1400 },
-    { ...reading, bridge: 'revealing', notes: 'reading', duration: replyTiming.expansion },
+    { ...reading, bridge: 'revealing', notes: 'reading', duration: replyTiming.pop },
     { ...reading, notes: 'reading', duration: 330 },
     { ...reading, notes: 'typing', duration: 1750 },
-    { ...reading, notes: 'revealing', duration: replyTiming.expansion },
+    { ...reading, notes: 'revealing', duration: replyTiming.pop },
     { ...reading, duration: 1080 },
     ...prompt,
   ],

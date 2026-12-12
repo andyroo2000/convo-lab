@@ -16,6 +16,7 @@ interface TranscriptProps {
 interface Delivery {
   pending?: string;
   typing?: boolean;
+  paused?: boolean;
   reveal?: boolean;
 }
 
@@ -81,7 +82,8 @@ export const LearnExchange = ({
   );
 };
 
-function replyPhase({ typing, reveal }: Delivery, pending: boolean): LessonIntro {
+function replyPhase({ typing, paused, reveal }: Delivery, pending: boolean): LessonIntro {
+  if (paused) return 'paused';
   if (typing) return reveal && !pending ? 'revealing' : 'typing';
   return pending ? 'reading' : 'settled';
 }
@@ -92,7 +94,7 @@ const LearnTranscript = ({ turns, stepKey, tutor, ...delivery }: TranscriptProps
   const { pending } = delivery;
   const rows = pending === undefined ? current : [...current, pending];
   // The server ID isn't known at send time. Anchor each exchange to its predecessor
-  // so the same tutor bubble can expand from dots to text when the request resolves.
+  // so the portraits stay in place when the request resolves.
   return (
     <div
       className="learn-transcript practice-transcript"
