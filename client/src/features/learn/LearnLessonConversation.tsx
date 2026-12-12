@@ -32,9 +32,11 @@ const LearnLessonConversation = ({ session, lesson, tutor, flow, reply }: Props)
   const portraits = { tutor: tutor && tutorAvatar(tutor) };
   return (
     <>
-      {previous.map((step) => (
+      {previous.map((step, index) => (
         <div key={step.key}>
-          {step.bridge && <PointBridge portraits={portraits} />}
+          {step.bridgeFrom && previous[index - 1]?.key === step.bridgeFrom && (
+            <PointBridge portraits={portraits} />
+          )}
           <LearnQuestion session={step} lesson={lesson} tutor={tutor} historical />
           {groups.get(step.key)?.map((turn) => (
             <LearnExchange key={turn.id} turn={turn} tutor={tutor} />
@@ -42,7 +44,7 @@ const LearnLessonConversation = ({ session, lesson, tutor, flow, reply }: Props)
         </div>
       ))}
       <div key={current.key} ref={intro.ref} className="scroll-mt-[164px]">
-        {current.bridge && <PointBridge portraits={portraits} intro={intro.bridge} />}
+        {current.bridgeFrom && <PointBridge portraits={portraits} intro={intro.bridge} />}
         <div id="learn-current-step">
           <LearnQuestion
             session={session}

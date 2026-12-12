@@ -89,20 +89,30 @@ describe('Continuous Learn conversations', () => {
     expect(screen.getAllByText('Example 0')).toHaveLength(1);
   });
 
-  it('avoids duplicates when returning to an earlier step', async () => {
+  it('keeps the active point last without stale transitions when revisiting explanations', async () => {
+    const titles = () =>
+      screen.getAllByRole('heading', { name: /^Example/ }).map((h) => h.textContent);
+    const previous = () =>
+      fireEvent.click(options().getByRole('button', { name: 'Previous explanation' }));
     send
       .mockResolvedValueOnce(explanation(1, 2))
-      .mockResolvedValueOnce(explanation(0, 3))
-      .mockResolvedValueOnce(explanation(1, 4));
+      .mockResolvedValueOnce(explanation(2, 3))
+      .mockResolvedValueOnce(explanation(1, 4))
+      .mockResolvedValueOnce(explanation(0, 5))
+      .mockResolvedValueOnce(explanation(1, 6));
     await openLesson(explanation(0, 1));
     next();
     await screen.findByText('Example 1');
-    fireEvent.click(options().getByRole('button', { name: 'Previous explanation' }));
-    await waitFor(() => expect(navigation().getByRole('heading')).toHaveTextContent('1 / 4'));
     next();
-    await waitFor(() => expect(navigation().getByRole('heading')).toHaveTextContent('2 / 4'));
-    expect(screen.getAllByText('Example 0')).toHaveLength(1);
-    expect(screen.getAllByText('Example 1')).toHaveLength(1);
+    await screen.findByText('Example 2');
+    expect(titles()).toEqual(['Example 0', 'Example 1', 'Example 2']);
+    previous();
+    await waitFor(() => expect(titles()).toEqual(['Example 0', 'Example 2', 'Example 1']));
+    expect(screen.queryByText(/let’s take a look at the next point/)).not.toBeInTheDocument();
+    previous();
+    await waitFor(() => expect(titles()).toEqual(['Example 2', 'Example 1', 'Example 0']));
+    next();
+    await waitFor(() => expect(titles()).toEqual(['Example 2', 'Example 0', 'Example 1']));
   });
 
   it('drops earlier prompts on a confirmed restart in the same session', async () => {

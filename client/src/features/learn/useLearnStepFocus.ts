@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import usePointIntro from '../journal-practice/usePointIntro';
 import learnStepKey from './learnStepKey';
 import type { LearnSession, LearnTurn } from './types';
@@ -11,7 +11,7 @@ export type LearnStep = {
   key: string;
   state: Pick<LearnSession['state'], 'phase' | 'index'>;
   prompt: LearnSession['prompt'];
-  bridge: boolean;
+  bridgeFrom?: string;
 };
 
 function savedStep(turn: LearnTurn): LearnStep {
@@ -22,32 +22,37 @@ function savedStep(turn: LearnTurn): LearnStep {
     key: turn.stepKey,
     state: { phase, index: Number(parts.at(-1)) },
     prompt: turn.prompt ?? null,
-    bridge: false,
   };
 }
 
-function snapshot(session: LearnSession, mode: Mode): LearnStep {
+function snapshot(session: LearnSession, bridgeFrom?: string): LearnStep {
   const { phase, index } = session.state;
   return {
     key: learnStepKey(session.state),
     state: { phase, index },
     prompt: session.prompt,
-    bridge: mode === 'point',
+    bridgeFrom,
   };
+}
+
+// Keep a single copy of each point, in order of the learner's most recent visits.
+function latest(steps: Map<string, LearnStep>, step: LearnStep) {
+  steps.delete(step.key);
+  steps.set(step.key, step);
 }
 
 function restoredSteps(turns: LearnTurn[], previous?: Map<string, LearnStep>) {
   const steps = new Map(previous);
   turns.forEach((turn) => {
-    if (!steps.has(turn.stepKey)) steps.set(turn.stepKey, savedStep(turn));
+    latest(steps, steps.get(turn.stepKey) ?? savedStep(turn));
   });
   return steps;
 }
 
 function initial(session: LearnSession) {
   const steps = restoredSteps(session.state.turns);
-  const current = snapshot(session, 'static');
-  steps.set(current.key, current);
+  const current = snapshot(session);
+  latest(steps, current);
   return {
     steps,
     current,
@@ -63,9 +68,14 @@ function entrance(session: LearnSession, next: boolean, seen: boolean): Mode {
   return session.state.phase === 'exercise' ? 'prompt' : 'static';
 }
 
-function visit(trail: ReturnType<typeof initial>, session: LearnSession, query: Workflow) {
+function visit(
+  trail: ReturnType<typeof initial>,
+  session: LearnSession,
+  advancing: boolean,
+  restartVersion?: number
+) {
   const { turns } = session.state;
-  const restarted = query.restartVersion === session.version && trail.start !== session.version;
+  const restarted = restartVersion === session.version && trail.start !== session.version;
   if (restarted || turns.length < trail.count) return initial(session);
 
   const key = learnStepKey(session.state);
@@ -74,10 +84,13 @@ function visit(trail: ReturnType<typeof initial>, session: LearnSession, query: 
   if (same && count === trail.count) return trail;
   // A refetch may include exchanges visited elsewhere, even back on this step.
   const steps = restoredSteps(turns.slice(trail.count), trail.steps);
-  if (same) return { ...trail, steps, count };
-  const mode = entrance(session, query.advancing, steps.has(key));
-  const current = snapshot(session, mode);
-  steps.set(key, current);
+  if (same) {
+    latest(steps, trail.current);
+    return { ...trail, steps, count };
+  }
+  const mode = entrance(session, advancing, steps.has(key));
+  const current = snapshot(session, mode === 'point' ? trail.current.key : undefined);
+  latest(steps, current);
   return { ...trail, steps, current, mode, count };
 }
 
@@ -85,9 +98,15 @@ export default function useLearnStepFocus(session: LearnSession, query: Workflow
   // The API stores prompts alongside replies only. Keep a compact snapshot for
   // explanations the learner read and advanced past without sending a message.
   const [trail, remember] = useState(() => initial(session));
-  const view = visit(trail, session, query);
+  const { advancing, restartVersion, savingProgress } = query;
+  const view = useMemo(
+    () => visit(trail, session, advancing, restartVersion),
+    [trail, session, advancing, restartVersion]
+  );
   // Never commit a preview to history. A failed navigation restores the last visit.
-  if (view !== trail && !query.savingProgress) remember(view);
+  useLayoutEffect(() => {
+    if (view !== trail && !savingProgress) remember(view);
+  }, [view, trail, savingProgress]);
   const intro = usePointIntro(view.current.key, query.sendError ? 'static' : view.mode);
   return { ...view, intro };
 }
