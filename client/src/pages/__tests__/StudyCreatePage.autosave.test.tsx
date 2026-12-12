@@ -22,8 +22,8 @@ import {
 const editSelectedDraftMeaning = async (meaning: string, rowIndex = 0) => {
   await userEvent.click(screen.getByRole('button', { name: 'Create manually' }));
   await userEvent.click(screen.getAllByTestId('study-manual-draft-row')[rowIndex]);
-  await userEvent.clear(screen.getByLabelText('Answer meaning'));
-  await userEvent.type(screen.getByLabelText('Answer meaning'), meaning);
+  await userEvent.clear(screen.getByLabelText('Meaning'));
+  await userEvent.type(screen.getByLabelText('Meaning'), meaning);
 };
 
 describe('StudyCreatePage: autosave and mutation ordering', () => {
@@ -86,13 +86,13 @@ describe('StudyCreatePage: autosave and mutation ordering', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This draft changed somewhere else.'
     );
-    expect(screen.getByLabelText('Answer meaning')).toHaveValue('company');
+    expect(screen.getByLabelText('Meaning')).toHaveValue('company');
     expect(updateManualDraftMock).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Create card' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Delete draft' })).toBeDisabled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Restore my edits' }));
-    expect(screen.getByLabelText('Answer meaning')).toHaveValue('enterprise');
+    expect(screen.getByLabelText('Meaning')).toHaveValue('enterprise');
 
     await waitFor(() => {
       expect(updateManualDraftMock).toHaveBeenCalledWith({
@@ -172,7 +172,7 @@ describe('StudyCreatePage: autosave and mutation ordering', () => {
         }),
       });
     });
-    expect(screen.getByLabelText('Answer meaning')).toHaveValue('weather');
+    expect(screen.getByLabelText('Meaning')).toHaveValue('weather');
   });
 
   it('flushes a debounced edit before starting a new draft', async () => {
@@ -191,7 +191,7 @@ describe('StudyCreatePage: autosave and mutation ordering', () => {
         }),
       });
     });
-    expect(screen.getByLabelText('Answer meaning')).toHaveValue('');
+    expect(screen.getByLabelText('Meaning')).toHaveValue('');
   });
 
   it('flushes a debounced edit when the page unmounts', async () => {
@@ -229,8 +229,8 @@ describe('StudyCreatePage: autosave and mutation ordering', () => {
 
     await waitFor(() => expect(updateManualDraftMock).toHaveBeenCalledTimes(1));
 
-    await userEvent.clear(screen.getByLabelText('Answer meaning'));
-    await userEvent.type(screen.getByLabelText('Answer meaning'), 'enterprise');
+    await userEvent.clear(screen.getByLabelText('Meaning'));
+    await userEvent.type(screen.getByLabelText('Meaning'), 'enterprise');
     await act(async () => {
       await new Promise((resolve) => {
         window.setTimeout(resolve, 800);

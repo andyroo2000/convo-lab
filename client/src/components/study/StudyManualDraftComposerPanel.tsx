@@ -263,23 +263,28 @@ const StudyManualDraftImageControls = ({
   const { t } = useTranslation('study');
 
   return (
-    <StudyCardImageControls
-      altText={t('create.generatedCardPromptAlt')}
-      imagePlacement={imagePlacement}
-      imagePrompt={imagePrompt}
-      imagePromptId="study-manual-image-prompt"
-      imagePromptLabel={t('create.imagePrompt')}
-      imagePromptMaxLength={imagePromptMaxLength}
-      isRegenerateDisabled={!draft || draft.status === 'generating' || isActionBusy}
-      isRegenerating={isGeneratingImage}
-      onImagePlacementChange={onImagePlacementChange}
-      onImagePromptChange={onImagePromptChange}
-      onRegenerate={onGenerateImage}
-      previewUrl={previewImageUrl}
-      regenerateError={imageError}
-      regenerateLabel={t(imageRegenerateLabelKey({ isGeneratingImage }))}
-      title={t('create.imagePreview')}
-    />
+    <details className="space-y-3" open={imagePlacement !== 'none'}>
+      <summary className="cursor-pointer text-sm font-medium text-gray-700">
+        {t('form.imageSettings')}
+      </summary>
+      <StudyCardImageControls
+        altText={t('create.generatedCardPromptAlt')}
+        imagePlacement={imagePlacement}
+        imagePrompt={imagePrompt}
+        imagePromptId="study-manual-image-prompt"
+        imagePromptLabel={t('create.imagePrompt')}
+        imagePromptMaxLength={imagePromptMaxLength}
+        isRegenerateDisabled={!draft || draft.status === 'generating' || isActionBusy}
+        isRegenerating={isGeneratingImage}
+        onImagePlacementChange={onImagePlacementChange}
+        onImagePromptChange={onImagePromptChange}
+        onRegenerate={onGenerateImage}
+        previewUrl={previewImageUrl}
+        regenerateError={imageError}
+        regenerateLabel={t(imageRegenerateLabelKey({ isGeneratingImage }))}
+        title={t('create.imagePreview')}
+      />
+    </details>
   );
 };
 
@@ -320,7 +325,7 @@ const StudyManualDraftFields = ({
         creationKind={creationKind}
         includeCardTypeSelect={!draft}
         includeNotesField={false}
-        hidePromptFields={creationKind === 'audio-recognition'}
+        includeSentenceFields
         onCreationKindChange={onCreationKindChange}
         onFieldChange={onFieldChange}
       />
