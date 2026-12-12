@@ -9,6 +9,7 @@ export default function hasNextPoint({ topicIndex, topicIds }: State) {
 // A correct answer can open another exercise automatically. The API only allows
 // skipping that exercise once a correct turn exists on this point.
 export function canSkipPoint(state: State) {
-  if (state.phase !== 'exercise' || !hasNextPoint(state)) return false;
+  if (!hasNextPoint(state)) return false;
+  if (state.phase !== 'exercise') return state.phase === 'feedback';
   return state.turns.some((turn) => turn.kind === 'correct');
 }

@@ -15,7 +15,9 @@ const PracticeTeaching = ({
   intro: LessonIntro;
 }) => (
   <>
-    <section className={`practice-teaching scroll-mt-24 ${dialogueOutline('teaching')}`}>
+    <section
+      className={`practice-teaching scroll-mt-[calc(4.5rem+92px)] ${dialogueOutline('teaching')}`}
+    >
       <h2>
         <JournalRuby text={teaching.title} />
       </h2>

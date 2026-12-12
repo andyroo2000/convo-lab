@@ -6,7 +6,8 @@ import type { PracticeTurn } from './types';
 type Reply = ReturnType<typeof useReplyMotion>;
 
 function visibleTop() {
-  const header = document.querySelector('.journal-topbar');
+  const header =
+    document.querySelector('.practice-navigation') ?? document.querySelector('.journal-topbar');
   return (header?.getBoundingClientRect().bottom ?? 72) + 20;
 }
 
@@ -15,8 +16,7 @@ function targetOffset(root: HTMLElement) {
   if (!incoming) return 0;
   const previous = incoming.previousElementSibling;
   const answer = previous?.classList.contains('practice-row--learner') ? previous : null;
-  const heading = previous ? null : root.querySelector('.practice-heading');
-  const anchor = answer ?? heading ?? incoming;
+  const anchor = answer ?? incoming;
   const offset = anchor.getBoundingClientRect().top - visibleTop();
   if (!answer) return offset;
   // For long answers keep the reaction and beginning of the reply in the same viewport.

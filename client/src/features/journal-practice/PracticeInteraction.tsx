@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import PracticeComposer from './PracticeComposer';
 import PracticeControls from './PracticeControls';
 import type usePracticeSession from './usePracticeSession';
@@ -11,7 +12,9 @@ const PracticeInteraction = ({
   workflow,
   message,
   setMessage,
+  answerField,
 }: {
+  answerField?: RefObject<HTMLTextAreaElement>;
   ownerId: string;
   session: PracticeSession;
   workflow: Pick<ReturnType<typeof usePracticeSession>, 'busy' | 'send'>;
@@ -42,6 +45,7 @@ const PracticeInteraction = ({
       ownerId={ownerId}
       sessionId={session.id}
       step={step}
+      fieldRef={message ? undefined : answerField}
       message={message}
       busy={busy}
       onSend={reply}

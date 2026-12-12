@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { SendHorizontal, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import JournalWritingField from '../journal/JournalWritingField';
@@ -100,7 +100,9 @@ const PracticeComposer = ({
   busy,
   onSend,
   onCancel,
+  fieldRef,
 }: {
+  fieldRef?: RefObject<HTMLTextAreaElement>;
   ownerId: string;
   sessionId: string;
   step: string;
@@ -110,17 +112,18 @@ const PracticeComposer = ({
   onCancel?: () => void;
 }) => {
   const draft = usePracticeDraft(ownerId, sessionId, step);
-  const field = useRef<HTMLTextAreaElement>(null);
+  const ownField = useRef<HTMLTextAreaElement>(null);
+  const field = fieldRef ?? ownField;
   const { empty, submit } = useSubmit(draft, busy, onSend);
   useLayoutEffect(() => {
     if (message) field.current?.focus({ preventScroll: true });
-  }, [message]);
+  }, [message, field]);
   const keys = usePracticeKeys(() => {
     submit().catch(() => undefined);
   }, onCancel);
   return (
     <form
-      className="practice-composer flex min-h-[79px] items-end gap-[9px] border-t border-[#dfdfd2] bg-[#f3f2e9] px-[15px] pb-[17px] pt-[13px] max-[341px]:px-2 [.dark_&]:border-[#485348] [.dark_&]:bg-[#242a29]"
+      className="practice-composer flex min-h-[79px] items-end gap-[9px] border-t border-[#dfdfd2] bg-[#f3f2e9] px-[max(15px,calc((100%_-_930px)/2))] pb-[17px] pt-[13px] max-[341px]:px-2 [.dark_&]:border-[#485348] [.dark_&]:bg-[#242a29]"
       onSubmit={(event) => {
         event.preventDefault();
         keys.submit();

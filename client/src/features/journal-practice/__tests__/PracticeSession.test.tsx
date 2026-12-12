@@ -99,3 +99,28 @@ it('dismisses the local error on reload without discarding an interrupted reques
   expect(view.result.current.interrupted).toBe(true);
   expect(sendPractice).toHaveBeenCalledTimes(1);
 });
+
+it('clears only this session’s drafts when the server acknowledges a retried restart', async () => {
+  const active = 'convolab:journal-practice:owner:session:';
+  const drafts = [`${active}0:question-0:false`, `${active}2:teaching:true`];
+  const others = [
+    'convolab:journal-practice:bob:session:0:question-0:false',
+    'convolab:journal-practice:owner:session2:0:question-0:false',
+  ];
+  [...drafts, ...others].forEach((key) => sessionStorage.setItem(key, 'old reply'));
+  vi.mocked(getPractice).mockResolvedValue({
+    ...session,
+    state: { ...session.state, phase: 'complete' },
+  });
+  vi.mocked(sendPractice)
+    .mockRejectedValueOnce(new Error('Offline'))
+    .mockResolvedValue({ ...session, version: 5, state: { ...session.state, phase: 'topics' } });
+  const view = renderHook(() => usePracticeSession('owner', 'session'), { wrapper });
+  await waitFor(() => expect(view.result.current.loading).toBe(false));
+  await act(() => view.result.current.send('restart'));
+  drafts.forEach((key) => expect(sessionStorage.getItem(key)).toBe('old reply'));
+  act(() => view.result.current.retry());
+  await waitFor(() => expect(view.result.current.session?.version).toBe(5));
+  drafts.forEach((key) => expect(sessionStorage.getItem(key)).toBeNull());
+  others.forEach((key) => expect(sessionStorage.getItem(key)).toBe('old reply'));
+});

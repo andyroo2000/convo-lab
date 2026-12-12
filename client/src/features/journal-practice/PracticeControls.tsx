@@ -1,4 +1,3 @@
-import hasNextPoint from './practiceProgress';
 import type { PracticeAction, PracticeSession } from './types';
 
 const choice =
@@ -25,14 +24,9 @@ const PracticeControls = ({
       </button>
     )}
     {state.phase === 'feedback' && (
-      <>
-        <button type="button" className={choice} disabled={busy} onClick={() => send('another')}>
-          Keep practicing
-        </button>
-        <button type="button" className={choice} disabled={busy} onClick={() => send('next')}>
-          {hasNextPoint(state) ? 'Next point' : 'Finish practice'}
-        </button>
-      </>
+      <button type="button" className={choice} disabled={busy} onClick={() => send('another')}>
+        Keep practicing
+      </button>
     )}
   </div>
 );

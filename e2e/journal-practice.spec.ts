@@ -1,6 +1,8 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { analysis, entry, journalKeyboardFixture } from './fixtures/journalKeyboard';
+
 import type { PracticeSession } from '../client/src/features/journal-practice/types';
+
+import { analysis, entry, journalKeyboardFixture } from './fixtures/journalKeyboard';
 
 const practiceId = '01arz3ndektsv4rrffq69g5fax';
 test.use({ serviceWorkers: 'block' });
@@ -70,10 +72,11 @@ function advance(session: PracticeSession, action: string, text: string) {
     session.state.phase = 'explanation';
   }
   if (action === 'ready') {
+    if (!session.state.topicIds.length) session.state.topicIds = ['point-1'];
     session.state.phase = 'exercise';
     session.state.turns = [
       {
-        id: 'question',
+        id: 'question-0',
         role: 'tutor',
         kind: 'question',
         text: session.state.lesson!.exercise.instruction,
@@ -126,7 +129,8 @@ function advance(session: PracticeSession, action: string, text: string) {
       segments: [],
     });
   }
-  if (action === 'next') session.state.phase = 'complete';
+  if (action === 'finish') session.state.phase = 'complete';
+  if (action === 'restart') Object.assign(session, initial(), { version: session.version });
 }
 
 async function askTutor(page: Page) {
@@ -162,7 +166,7 @@ async function checkFollowUpDraft(page: Page) {
   await askTutor(page);
   await expect(field).toBeFocused();
   await expect(ask).toBeHidden();
-  await expect(next).toBeHidden();
+  await expect(next).toBeDisabled();
   await field.fill('どうしてですか？');
   await close.click();
   await expect(field).toBeHidden();
@@ -209,6 +213,9 @@ async function expectOutline(bubble: Locator, learner = false) {
 
 test('Draft and Final use the same outlined practice invitation', async ({ page }) => {
   await journalKeyboardFixture(page);
+  await page.route(`**/api/journal/entries/${entry.id}/practice`, (route) =>
+    route.fulfill({ json: { data: initial() } })
+  );
   await page.goto(`/app/journal/${entry.id}`);
   for (const name of ['Draft', 'Final']) {
     await page.getByRole('button', { name, exact: true }).click();
@@ -332,6 +339,7 @@ for (const width of [1280, 320]) {
     await page.addInitScript(() => localStorage.setItem('convolab:journal-keyboard:v1', 'device'));
     const session = initial();
     advance(session, 'ready', '');
+    session.state.topicIds = ['point-1', 'point-2'];
     const note = 'かった marks the past tense.';
     const next = 'Say that the weather was cold.';
     await page.route('**/api/journal/practice/**', async (route) => {
@@ -363,8 +371,11 @@ for (const width of [1280, 320]) {
     });
     await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
     const answer = await checkExerciseBar(page);
+    const advancePoint = page.getByRole('button', { name: 'Next point' });
+    await expect(advancePoint).toBeDisabled();
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `/tmp/journal-practice-start-${width}.png` });
     if (width === 320) {
-      await page.evaluate(() => document.fonts.ready);
       const section = (await page.locator('.workspace-single').boundingBox())!;
       const contents = (await page
         .getByRole('button', { name: 'Contents', exact: true })
@@ -390,6 +401,7 @@ for (const width of [1280, 320]) {
     const chip = page.locator('#receipt');
     await expect(chip).toBeInViewport({ ratio: 1 });
     await expect(chip).toContainText('Correct');
+    await expect(advancePoint).toBeDisabled();
     const followUp = page.locator('.practice-bubble').filter({ hasText: next });
     await expectOutline(followUp);
     await expect(followUp.getByText(`That’s right, ${note}`)).toBeInViewport({ ratio: 1 });
@@ -398,6 +410,7 @@ for (const width of [1280, 320]) {
     await expect(answer).toHaveValue('');
     await checkExerciseBar(page);
     await expect(send).toBeHidden();
+    await expect(advancePoint).toBeEnabled();
     await expect(page.locator('[data-practice-incoming]')).toHaveCount(0);
     expect(await tutor!.evaluate((image) => image.isConnected)).toBe(true);
     const bubble = page.locator('.practice-bubble').filter({ has: chip });
@@ -421,7 +434,7 @@ for (const width of [1280, 320]) {
     await expect(followUp).toContainText(note);
     await expect(typing).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
-    const top = (await page.locator('.journal-topbar').boundingBox())!;
+    const top = (await page.locator('.practice-navigation').boundingBox())!;
     expect((await bubble.boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height);
     await page.screenshot({
       path: `/tmp/journal-practice-reaction-${width}.png`,
@@ -548,6 +561,7 @@ test('prepares the selected second point once and opens saved explanations witho
   }
   await expect(page.getByText(lesson.teaching.title)).toBeVisible();
   await checkIntroduction(page, 1280);
+  await expect(page.getByRole('heading', { name: /1 \/ 1 Natural phrasing/ })).toBeVisible();
   await page.reload();
   await expect(page.getByText(lesson.teaching.title)).toBeVisible();
   await expect(page.locator('[data-practice-incoming]')).toHaveCount(0);
@@ -619,4 +633,224 @@ test('a cached picker opens at the first point even from the bottom of a long en
   await choose.click();
   await expect(page.getByRole('checkbox', { name: /Practice point 1/ })).toBeInViewport();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+function longExercise() {
+  const session = initial();
+  advance(session, 'ready', '');
+  session.state.topicIds = ['point-1', 'point-2'];
+  const turns = session.state.turns;
+  const base = { role: 'tutor' as const, blocks: [], segments: [] };
+  const examples = [
+    ['映画はおもしろかったです。', 'Say that the weather was cold.'],
+    ['昨日は寒かったです。', 'Say that the lunch was delicious.'],
+    ['昼ご飯はおいしかったです。', 'Tell your friend that your trip was fun.'],
+  ];
+  for (const [index, [answer, question]] of examples.entries()) {
+    turns.push(
+      { ...base, role: 'learner', kind: 'answer', id: `answer-${index}`, text: answer },
+      {
+        ...base,
+        kind: 'correct',
+        id: `receipt-${index}`,
+        text: '正解！',
+        reinforcement: 'かった marks the past tense.',
+      },
+      { ...base, kind: 'question', id: `question-${index + 1}`, text: question }
+    );
+  }
+  return session;
+}
+
+async function checkPinnedNavigation(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 740 });
+  const header = page.locator('.practice-navigation');
+  const nav = page.locator('.journal-topbar');
+  const jump = page.getByRole('button', { name: 'Latest message' });
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(header).toHaveCSS('box-shadow', 'none');
+  const bar = (await nav.boundingBox())!;
+  const first = (await header.boundingBox())!;
+  expect(first.y).toBe(bar.y + bar.height);
+  expect(first.width).toBe(width);
+  await expect(page.getByRole('button', { name: 'Next point' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByLabel('Practice options')).toBeInViewport({ ratio: 1 });
+  const composer = (await page.locator('.practice-composer').boundingBox())!;
+  expect(composer.width).toBe(width);
+  expect((await page.getByRole('textbox').boundingBox())!.width).toBeLessThan(931);
+  await page.evaluate(() => window.scrollTo(0, 140));
+  await expect(header).not.toHaveCSS('box-shadow', 'none');
+  expect(await header.boundingBox()).toEqual(first);
+  await expect(jump).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('heading', { name: /1 \/ 2 Past descriptions/ })).toBeVisible();
+  await page.screenshot({ path: `/tmp/journal-practice-navigation-${width}.png` });
+  await jump.click();
+  await expect(jump).toBeHidden();
+  await expect(page.locator('[data-practice-space]')).toBeInViewport({ ratio: 0.99 });
+  await expect(page.getByText('Tell your friend that your trip was fun.')).toBeInViewport({
+    ratio: 1,
+  });
+}
+
+test('pinned lesson navigation follows the selected points and preserves a draft on return', async ({
+  page,
+}) => {
+  await journalKeyboardFixture(page);
+  await page.addInitScript(() => localStorage.setItem('convolab:journal-keyboard:v1', 'device'));
+  const session = longExercise();
+  await page.route(`**/api/journal/entries/${entry.id}/practice`, (route) =>
+    route.fulfill({ json: { data: session } })
+  );
+  const actions: string[] = [];
+  await page.route('**/api/journal/practice/**', async (route) => {
+    if (route.request().method() === 'POST') {
+      const { action } = route.request().postDataJSON();
+      actions.push(action);
+      session.version++;
+      session.state.topicIndex = 1;
+      session.state.phase = action === 'finish' ? 'complete' : 'explanation';
+      session.state.turns = [];
+    }
+    await route.fulfill({ json: { data: session } });
+  });
+  const path = `/app/journal/${entry.id}/practice/${practiceId}`;
+  await page.goto(path);
+  const field = await checkExerciseBar(page);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1280, 768, 390, 320]) {
+    await checkPinnedNavigation(page, width);
+  }
+  await field.fill('旅行は');
+  await page.getByRole('link', { name: 'Back to entry' }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/journal/${entry.id}$`));
+  await page.getByRole('button', { name: 'Choose practice topics' }).click();
+  await expect(field).toHaveValue('旅行は');
+  expect(actions).toEqual([]);
+  await field.clear();
+  await page.getByRole('button', { name: 'Next point' }).click();
+  await expect(page.getByRole('heading', { name: /2 \/ 2 Natural phrasing/ })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Finish practice' })).toBeEnabled();
+  await page.screenshot({ path: '/tmp/journal-practice-next-point-320.png' });
+  await page.getByRole('button', { name: 'Finish practice' }).click();
+  await expect(page.getByRole('heading', { name: 'Practice finished' })).toBeVisible();
+  expect(actions).toEqual(['next', 'finish']);
+});
+
+test('a long selected title leaves next point and early finish reachable on narrow screens', async ({
+  page,
+}) => {
+  await journalKeyboardFixture(page);
+  const session = initial();
+  advance(session, 'ready', '');
+  session.state.topicIds = ['point-2', 'point-1', 'point-3'];
+  session.state.topics[1].title =
+    'Making the final assignment at university clear in casual speech';
+  session.state.topics.push({ ...session.state.topics[0], title: 'Greetings', id: 'point-3' });
+  const submitted: string[] = [];
+  await page.route('**/api/journal/practice/**', async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.action) {
+      submitted.push(body.action);
+      advance(session, body.action, '');
+    }
+    await route.fulfill({ json: { data: session } });
+  });
+  await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
+  const nav = page.getByRole('navigation', { name: 'Lesson navigation' });
+  await expect(
+    nav.getByRole('heading', { name: /1 \/ 3 Making the final assignment/ })
+  ).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Next point' })).toBeDisabled();
+  await expect(nav.locator('[aria-hidden="true"] > span')).toHaveCount(3);
+  for (const width of [768, 611, 390, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    await expect(page.getByLabel('Practice options')).toBeInViewport({ ratio: 1 });
+    await expect(nav.getByRole('link', { name: 'Back to entry' })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await page.getByLabel('Practice options').click();
+  await page.getByRole('button', { name: 'Finish for now' }).click();
+  await expect(page.getByRole('heading', { name: 'Practice finished' })).toBeVisible();
+  expect(submitted).toEqual(['finish']);
+});
+
+for (const label of ['Next point', 'Finish practice', 'Finish for now']) {
+  test(`${label} asks before discarding an unsent answer`, async ({ page }) => {
+    await journalKeyboardFixture(page);
+    await page.setViewportSize({ width: 390, height: 740 });
+    await page.addInitScript(() => localStorage.setItem('convolab:journal-keyboard:v1', 'device'));
+    const session = longExercise();
+    if (label === 'Finish practice') session.state.topicIndex = 1;
+    const actions: string[] = [];
+    await page.route('**/api/journal/practice/**', async (route) => {
+      const body = route.request().postDataJSON();
+      if (body?.action) {
+        actions.push(body.action);
+        session.version++;
+        session.state.topicIndex = 1;
+        session.state.phase = body.action === 'finish' ? 'complete' : 'explanation';
+        session.state.turns = [];
+      }
+      await route.fulfill({ json: { data: session } });
+    });
+    await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
+    const field = await checkExerciseBar(page);
+    await field.fill('旅行は');
+    const leave = async () => {
+      if (label === 'Finish for now') await page.getByLabel('Practice options').click();
+      await page.getByRole('button', { name: label }).click();
+      await expect(page.getByRole('dialog', { name: 'Discard this answer?' })).toBeVisible();
+    };
+    await leave();
+    if (label === 'Next point')
+      await page.screenshot({ path: '/tmp/journal-practice-discard-390.png' });
+    await page.getByRole('button', { name: 'Keep writing' }).click();
+    await expect(field).toHaveValue('旅行は');
+    await expect(field).toBeFocused();
+    expect(actions).toEqual([]);
+    await leave();
+    await page.getByRole('button', { name: 'Discard answer' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(field).toBeHidden();
+    expect(actions).toEqual([label === 'Next point' ? 'next' : 'finish']);
+  });
+}
+
+test('a restarted lesson never restores a discarded answer after retrying a lost finish response', async ({
+  page,
+}) => {
+  await journalKeyboardFixture(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => localStorage.setItem('convolab:journal-keyboard:v1', 'device'));
+  const session = initial();
+  advance(session, 'ready', '');
+  const finishes: unknown[] = [];
+  await page.route('**/api/journal/practice/**', async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.action === 'finish') {
+      finishes.push(body);
+      if (finishes.length === 1) {
+        advance(session, 'finish', '');
+        await route.abort();
+        return;
+      }
+    } else if (body?.action) {
+      advance(session, body.action, '');
+    }
+    await route.fulfill({ json: { data: session } });
+  });
+  await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
+  const field = await checkExerciseBar(page);
+  await field.fill('旅行は');
+  await page.getByRole('button', { name: 'Finish practice' }).click();
+  await page.getByRole('button', { name: 'Discard answer' }).click();
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('button', { name: 'Practice again' }).click();
+  expect(finishes).toHaveLength(2);
+  expect(finishes[1]).toEqual(finishes[0]);
+  expect(finishes[0]).not.toHaveProperty('text');
+  await page.getByRole('checkbox', { name: /Past descriptions/ }).check();
+  await page.getByRole('button', { name: 'Start practice' }).click();
+  await page.getByRole('button', { name: 'Start exercise' }).click();
+  await expect(field).toHaveValue('');
 });
