@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import PracticeDiscard from './PracticeDiscard';
+import usePracticeExit from './usePracticeExit';
 import usePracticePresentation from './usePracticePresentation';
 import PracticeDock from './PracticeDock';
 import useReplyMotion from './useReplyMotion';
@@ -88,12 +90,14 @@ const PracticeContent = ({
   const reply = useReplyMotion(session, workflow);
   const live = reply.motion;
   const view = usePracticePresentation(session, workflow, Boolean(live));
-  const controls = { ...workflow, send: reply.send };
+  const exit = usePracticeExit(ownerId, session, reply.send);
+  const controls = { ...workflow, send: exit.guarded };
   const { message, setMessage, askTutor, showInteraction } = useFollowUp(session, view);
   const Actions = actionContainer(session.state.phase, message);
   useReplyScroll(turns, reply, message);
   return (
     <>
+      <PracticeDiscard exit={exit} />
       <PracticePhase
         session={session}
         workflow={controls}
@@ -120,6 +124,7 @@ const PracticeContent = ({
           <Recovery workflow={workflow} onMessageSent={() => setMessage(false)} />
           {showInteraction && (
             <PracticeInteraction
+              answerField={exit.field}
               ownerId={ownerId}
               session={session}
               workflow={controls}
@@ -144,9 +149,13 @@ const PracticeWorkspace = ({
   entryId: string;
 }) => {
   const workflow = usePracticeSession(ownerId, id);
+  const lesson = workflow.session && composerAvailable(workflow.session);
   return (
-    <main className="journal-practice" aria-label="Journal practice">
-      {workflow.session?.state.phase !== 'complete' && (
+    <main
+      className={lesson ? 'journal-practice !pt-[calc(72px-2rem)] !pb-0' : 'journal-practice'}
+      aria-label="Journal practice"
+    >
+      {(!workflow.session || workflow.session.state.phase === 'topics') && (
         <Link className="practice-back" to={`/app/journal/${entryId}`}>
           ← Back to Journal
         </Link>

@@ -15,10 +15,25 @@ import type { PracticeAction, PracticeRequest, PracticeSession } from './types';
 // request on replay, even if the user has reopened a newer session version.
 type PendingRequest = PracticeRequest & { messageStep?: string };
 
+// A restart reuses the session ID and question IDs, including question-0.
+// Clear only this session's old point drafts and leave pending requests alone.
+function clearRestartedDrafts(prefix: string) {
+  try {
+    Object.keys(sessionStorage).forEach((key) => {
+      if (key.startsWith(prefix) && /^\d+:/.test(key.slice(prefix.length))) {
+        sessionStorage.removeItem(key);
+      }
+    });
+  } catch {
+    /* Storage can be unavailable in private browsing. */
+  }
+}
+
 export default function usePracticeSession(ownerId: string, id: string) {
   const client = useQueryClient();
   const queryKey = ['journal-practice', ownerId, id];
-  const storageKey = `convolab:journal-practice:${ownerId}:${id}:pending`;
+  const prefix = `convolab:journal-practice:${ownerId}:${id}:`;
+  const storageKey = `${prefix}pending`;
   const pending = useRef(readPracticeDraft<PendingRequest | null>(storageKey, null));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +57,7 @@ export default function usePracticeSession(ownerId: string, id: string) {
     setError(null);
     try {
       const result = await work();
+      if (pending.current?.action === 'restart') clearRestartedDrafts(prefix);
       client.setQueryData(queryKey, result);
       remember(null);
       return result;

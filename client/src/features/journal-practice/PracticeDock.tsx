@@ -30,13 +30,20 @@ const PracticeDock = ({ children }: { children: ReactNode }) => {
     if (!node || !spacer) return undefined;
     const resize = () => placeDock(node, spacer);
     resize();
-    const observer = new ResizeObserver(resize);
+    // Updating the spacer resizes the observed lesson. Perform that write outside
+    // the dock's ResizeObserver delivery to avoid a nested resize loop.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(resize);
+    });
     observer.observe(node);
     const viewport = window.visualViewport;
     viewport?.addEventListener('resize', resize);
     viewport?.addEventListener('scroll', resize);
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       viewport?.removeEventListener('resize', resize);
       viewport?.removeEventListener('scroll', resize);
     };
@@ -46,7 +53,7 @@ const PracticeDock = ({ children }: { children: ReactNode }) => {
       <div ref={space} data-practice-space aria-hidden="true" />
       <div
         ref={dock}
-        className="practice-dock fixed inset-x-0 bottom-0 z-10 mx-auto min-h-[79px] max-w-[960px] bg-[#fbf9f3] pb-[env(safe-area-inset-bottom)] max-h-[min(66dvh,360px)] overflow-y-auto empty:pointer-events-none empty:invisible [.dark_&]:bg-[#191e1d]"
+        className="practice-dock fixed inset-x-0 bottom-0 z-10 min-h-[79px] bg-[#fbf9f3] pb-[env(safe-area-inset-bottom)] max-h-[min(66dvh,360px)] overflow-y-auto empty:pointer-events-none empty:invisible [.dark_&]:bg-[#191e1d]"
       >
         {children}
       </div>

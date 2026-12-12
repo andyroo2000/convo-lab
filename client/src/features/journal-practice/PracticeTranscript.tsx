@@ -48,7 +48,7 @@ const AnswerReaction = ({ reaction, fresh }: { reaction: Reaction; fresh: boolea
     id={reaction.id}
     role="status"
     className={clsx(
-      'absolute -bottom-[21px] left-[9px] z-[1] grid h-[41px] w-[41px] scroll-mt-[min(12rem,30vh)] max-[366px]:scroll-mt-[min(14rem,33vh)] place-items-center',
+      'absolute -bottom-[21px] left-[9px] z-[1] grid h-[41px] w-[41px] scroll-mt-[clamp(calc(4.5rem+84px),30vh,12rem)] max-[366px]:scroll-mt-[clamp(calc(4.5rem+84px),33vh,14rem)] place-items-center',
       'rounded-full border border-[#7499c2] bg-[color:var(--practice-blue)] shadow-[0_2px_4px_#3c526511]',
       '[.dark_&]:border-[#8db1d7]'
     )}

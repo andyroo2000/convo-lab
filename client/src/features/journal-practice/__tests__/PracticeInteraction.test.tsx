@@ -68,21 +68,13 @@ it('gives a direct question the answer bar alone', async () => {
   expect(send).toHaveBeenCalledExactlyOnceWith('answer', { text: '今日です。' });
 });
 
-it.each([
-  [0, 'Keep practicing', 'another'],
-  [0, 'Next point', 'next'],
-  [1, 'Keep practicing', 'another'],
-  [1, 'Finish practice', 'next'],
-] as const)(
-  'offers only feedback choices at index %i and handles %s',
-  (topicIndex, label, action) => {
-    const { send } = mount('feedback', { topicIndex });
-    expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.getAllByRole('button')).toHaveLength(2);
-    click(label);
-    expect(send).toHaveBeenCalledExactlyOnceWith(action);
-  }
-);
+it.each([0, 1])('keeps only the practice action in the feedback dock at index %i', (topicIndex) => {
+  const { send } = mount('feedback', { topicIndex });
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.getAllByRole('button')).toHaveLength(1);
+  click('Keep practicing');
+  expect(send).toHaveBeenCalledExactlyOnceWith('another');
+});
 
 it('preserves a follow-up after closing, escaping and reloading until sent', async () => {
   const openMessage = () => mount('feedback', { startMessage: true });
@@ -99,7 +91,7 @@ it('preserves a follow-up after closing, escaping and reloading until sent', asy
   view.unmount();
   const reopened = openMessage();
   fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
-  expect(screen.getByText('Next point')).toBeVisible();
+  expect(screen.getByText('Keep practicing')).toBeVisible();
   expect(reopened.send).not.toHaveBeenCalled();
   reopened.unmount();
   const sent = openMessage();
@@ -120,7 +112,7 @@ it('offers just one action to begin the exercise after the explanation', () => {
   expect(send).toHaveBeenCalledExactlyOnceWith('ready');
 });
 
-it('only allows skipping a new exercise after success when a later point exists', () => {
+it('allows the next point from feedback or after a correct answer on the current point', () => {
   const { state } = session;
   const [question] = state.turns;
   const turns = [
@@ -132,5 +124,7 @@ it('only allows skipping a new exercise after success when a later point exists'
   expect(canSkipPoint(state)).toBe(false);
   expect(canSkipPoint({ ...state, turns })).toBe(true);
   expect(canSkipPoint({ ...state, turns, topicIndex: 1 })).toBe(false);
-  expect(canSkipPoint({ ...state, turns, phase: 'feedback' })).toBe(false);
+  expect(canSkipPoint({ ...state, phase: 'feedback' })).toBe(true);
+  expect(canSkipPoint({ ...state, topicIndex: 1, phase: 'feedback' })).toBe(false);
+  expect(canSkipPoint({ ...state, turns, phase: 'explanation' })).toBe(false);
 });
