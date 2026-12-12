@@ -15,7 +15,6 @@ function mount(onSend = vi.fn().mockResolvedValue(true), step = 'answer') {
         ownerId="owner"
         sessionId="session"
         step={step}
-        portraits={{ narrator: '/narrator.png' }}
         busy={false}
         message={false}
         onSend={onSend}
@@ -23,9 +22,14 @@ function mount(onSend = vi.fn().mockResolvedValue(true), step = 'answer') {
     ),
   };
 }
-it('uses the selected narrator and a single-line growing reply field', () => {
+it('starts with a one-line field, showing the plane only for nonempty input', async () => {
   mount();
-  expect(screen.getByAltText('Your selected narrator')).toHaveAttribute('src', '/narrator.png');
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '   ' } });
+  expect(screen.queryByRole('button')).toBeNull();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '日本語' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Send answer' })).toBeVisible());
   expect(screen.getByRole('textbox')).toHaveAttribute('rows', '1');
 });
 it('does not submit when Enter confirms IME text or inserts a newline', async () => {
@@ -40,11 +44,56 @@ it('does not submit when Enter confirms IME text or inserts a newline', async ()
   await waitFor(() => expect(onSend).toHaveBeenCalledExactlyOnceWith('おもしろかったです。'));
   await waitFor(() => expect(input).toHaveValue(''));
 });
+it('ignores both the key that closes a native IME and a repeated Enter', () => {
+  const { onSend } = mount();
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: '変換' } });
+  fireEvent.compositionStart(input);
+  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
+  fireEvent.compositionEnd(input);
+  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.keyDown(input, { key: 'Enter', repeat: true });
+  expect(onSend).not.toHaveBeenCalled();
+});
+
+it.each([true, false])(
+  'lets the next Enter send after confirming Japanese text (keyup %s)',
+  (released) => {
+    const { onSend } = mount();
+    const input = screen.getByRole('textbox');
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    try {
+      fireEvent.compositionStart(input);
+      fireEvent.change(input, { target: { value: '学校' } });
+      fireEvent.compositionEnd(input);
+      clock.mockReturnValue(1055);
+      expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
+      expect(onSend).not.toHaveBeenCalled();
+      if (released) fireEvent.keyUp(input, { key: 'Enter' });
+      else clock.mockReturnValue(1056);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onSend).toHaveBeenCalledExactlyOnceWith('学校');
+    } finally {
+      clock.mockRestore();
+    }
+  }
+);
+
+it('guards a pending submit against keyboard and pointer double sends', () => {
+  const { onSend } = mount(vi.fn().mockReturnValue(new Promise(() => {})));
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: '行きます。' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
+  expect(onSend).toHaveBeenCalledExactlyOnceWith('行きます。');
+});
+
 it('retains exact text after failed submission and restores it after leaving the composer', async () => {
   const original = '  映画はおもしろかったです。\n';
   const first = mount(vi.fn().mockResolvedValue(false));
   fireEvent.change(screen.getByRole('textbox'), { target: { value: original } });
-  fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
   await waitFor(() => expect(first.onSend).toHaveBeenCalledWith(original));
   first.unmount();
   const message = mount(undefined, 'message');

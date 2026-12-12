@@ -1,8 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { entry, journalKeyboardFixture } from './fixtures/journalKeyboard';
 import type { PracticeSession } from '../client/src/features/journal-practice/types';
 
 const practiceId = '01arz3ndektsv4rrffq69g5fax';
+test.use({ serviceWorkers: 'block' });
+
 function initial(): PracticeSession {
   return {
     id: practiceId,
@@ -124,6 +126,195 @@ function advance(session: PracticeSession, action: string, text: string) {
   if (action === 'next') session.state.phase = 'complete';
 }
 
+async function checkExerciseBar(page: Page) {
+  const answer = page.getByRole('textbox', { name: 'Your answer' });
+  await expect(answer).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Let’s move on' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Say something else' })).toBeHidden();
+  await expect(page.locator('.practice-bubble textarea')).toHaveCount(0);
+  await expect(page.getByText('Submit answer', { exact: true })).toHaveCount(0);
+  const dock = page.locator('.practice-dock');
+  await expect(dock).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => {
+      const rect = (await dock.boundingBox())!;
+      return Math.abs(page.viewportSize()!.height - rect.y - rect.height);
+    })
+    .toBeLessThan(2);
+  return answer;
+}
+
+async function checkFollowUpDraft(page: Page) {
+  const ask = page.getByRole('button', { name: 'Say something else' });
+  const next = page.getByRole('button', { name: 'Let’s move on' });
+  const close = page.getByRole('button', { name: 'Back to choices' });
+  const field = page.getByRole('textbox', { name: 'Message your tutor' });
+  await expect(next).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await ask.click();
+  await expect(field).toBeFocused();
+  await expect(ask).toBeHidden();
+  await expect(next).toBeHidden();
+  await field.fill('どうしてですか？');
+  await close.click();
+  await expect(field).toBeHidden();
+  await ask.click();
+  await expect(field).toHaveValue('どうしてですか？');
+  await close.click();
+  await expect(next).toBeVisible();
+}
+
+async function checkKeyboardInset(page: Page) {
+  // Mobile browsers can shrink just the visual viewport when the keyboard opens.
+  const height = page.viewportSize()!.height - 260;
+  await page.evaluate((value) => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, 'height', { configurable: true, value });
+    viewport.dispatchEvent(new Event('resize'));
+  }, height);
+  const dock = page.locator('.practice-dock');
+  const translation = page.getByText('The movie was interesting.', { exact: true });
+  await expect
+    .poll(async () => {
+      const bar = (await dock.boundingBox())!;
+      const text = (await translation.boundingBox())!;
+      return Math.round(bar.y + bar.height) === height && text.y + text.height <= bar.y;
+    })
+    .toBe(true);
+  await page.evaluate(() => {
+    const viewport = window.visualViewport!;
+    Reflect.deleteProperty(viewport, 'height');
+    viewport.dispatchEvent(new Event('resize'));
+  });
+}
+
+async function expectOutline(bubble: Locator, learner = false) {
+  const color = learner ? 'rgb(173, 202, 158)' : 'rgb(182, 205, 229)';
+  await expect(bubble).toHaveCSS('border-top-color', color);
+  await expect(bubble).toHaveCSS('border-top-width', '1px');
+  const tail = await bubble.evaluate((element, right) => {
+    const style = getComputedStyle(element, '::before');
+    return right ? style.borderRight : style.borderLeft;
+  }, learner);
+  expect(tail).toBe(`1px solid ${color}`);
+}
+
+test('Draft and Final use the same outlined practice invitation', async ({ page }) => {
+  await journalKeyboardFixture(page);
+  await page.goto(`/app/journal/${entry.id}`);
+  for (const name of ['Draft', 'Final']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expectOutline(page.locator('.practice-invitation .practice-bubble'));
+  }
+});
+
+test('a follow-up stays visible once while waiting and returns to feedback choices', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 640 });
+  await journalKeyboardFixture(page);
+  await page.addInitScript(() => localStorage.setItem('convolab:journal-keyboard:v1', 'device'));
+  const session = initial();
+  advance(session, 'ready', '');
+  advance(session, 'answer', 'おもしろいでした');
+  const message = 'どうしてですか？';
+  const explanation = 'かった replaces the final い.';
+  const calls: string[] = [];
+  let resume!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route('**/api/journal/practice/**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON();
+      calls.push(body.action);
+      session.version++;
+      session.busy = true;
+      session.pendingText = body.text;
+    }
+    if (request.url().includes('/events?')) {
+      await ready;
+      session.version++;
+      session.busy = false;
+      session.pendingText = null;
+      session.state.turns.push(
+        {
+          id: 'message',
+          role: 'learner',
+          kind: 'message',
+          text: message,
+          blocks: [],
+          segments: [],
+        },
+        { id: 'info', role: 'tutor', kind: 'feedback', text: explanation, blocks: [], segments: [] }
+      );
+      await route.fulfill({ contentType: 'text/event-stream', body: 'data: changed\n\n' });
+      return;
+    }
+    await route.fulfill({ json: { data: session } });
+  });
+  await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
+  const ask = page.getByRole('button', { name: 'Say something else' });
+  await ask.click();
+  await page.getByRole('textbox', { name: 'Message your tutor' }).fill(message);
+  await checkKeyboardInset(page);
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const reply = page.locator('.practice-row--learner').filter({ hasText: message });
+  try {
+    await expect(page.locator('[data-practice-dots]')).toBeInViewport();
+    await expect(reply).toHaveCount(1);
+    await expect(ask).toBeHidden();
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+  } finally {
+    resume();
+  }
+  await expect(page.getByText(explanation)).toBeInViewport();
+  await expect(reply).toHaveCount(1);
+  await expect(ask).toBeInViewport();
+  await expect(page.locator('[data-practice-dots]')).toHaveCount(0);
+  expect(calls).toEqual(['message']);
+  await ask.click();
+  await expect(page.getByRole('textbox', { name: 'Message your tutor' })).toHaveValue('');
+});
+
+test('Japanese conversion in the answer bar confirms a candidate before Enter sends', async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 375, height: 640 });
+  await journalKeyboardFixture(page);
+  await page.addInitScript(() => localStorage.setItem('convolab:journal-keyboard:v1', 'built-in'));
+  const session = initial();
+  advance(session, 'ready', '');
+  const submissions: string[] = [];
+  await page.route('**/api/journal/practice/**', async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.action === 'answer') {
+      submissions.push(body.text);
+      advance(session, 'answer', body.text);
+    }
+    await route.fulfill({ json: { data: session } });
+  });
+  await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
+  const field = await checkExerciseBar(page);
+  await expect(field).toBeEditable({ timeout: 60000 });
+  await field.pressSequentially('amegafuru.', { delay: 40 });
+  await expect(field).toHaveValue('あめがふる。');
+  const choices = page.locator('.journal-kanji-candidates:visible');
+  await expect(choices.getByRole('button', { name: '雨が降る。', exact: true })).toBeInViewport({
+    timeout: 20000,
+  });
+  await field.press('Space');
+  await expect(page.locator('.composition-section.current')).toBeVisible();
+  await field.press('Enter');
+  await expect(field).not.toHaveClass(/composing/);
+  await expect(field).toHaveValue('雨が降る。');
+  expect(submissions).toEqual([]);
+  await field.press('Enter');
+  await expect.poll(() => submissions).toEqual(['雨が降る。']);
+});
+
 for (const width of [1280, 320]) {
   test(`correct answers keep the reaction on the bubble and the next question in view at ${width}px`, async ({
     page,
@@ -163,26 +354,71 @@ for (const width of [1280, 320]) {
       await route.fulfill({ json: { data: session } });
     });
     await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
-    const answer = page.getByRole('textbox', { name: 'Your answer' });
+    const answer = await checkExerciseBar(page);
+    if (width === 320) {
+      await page.evaluate(() => document.fonts.ready);
+      const section = (await page.locator('.workspace-single').boundingBox())!;
+      const contents = (await page
+        .getByRole('button', { name: 'Contents', exact: true })
+        .boundingBox())!;
+      const account = (await page
+        .getByRole('button', { name: 'Account menu', exact: true })
+        .boundingBox())!;
+      expect(contents.x - section.x - section.width).toBeGreaterThanOrEqual(4);
+      expect(contents.x + contents.width).toBeLessThanOrEqual(account.x);
+    }
+    const send = page.getByRole('button', { name: 'Send answer' });
+    await expect(send).toBeHidden();
+    await answer.fill('　 ');
+    await expect(send).toBeHidden();
     await answer.fill('映画はおもしろかったです。');
-    await answer.press('Enter');
-    const chip = page.getByText('いいですね！', { exact: true });
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await answer.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+    await expect(answer).toHaveValue('映画はおもしろかったです。');
+    await send.click();
+    const typing = page.locator('[data-practice-dots]');
+    await expect(typing).toBeVisible();
+    const tutor = await page.locator('[data-practice-incoming] .practice-avatar').elementHandle();
+    const chip = page.locator('#receipt');
     await expect(chip).toBeInViewport({ ratio: 1 });
-    await expect(page.getByText(note)).toBeInViewport({ ratio: 1 });
+    await expect(chip).toContainText('Correct');
+    const followUp = page.locator('.practice-bubble').filter({ hasText: next });
+    await expectOutline(followUp);
+    await expect(followUp.getByText(`That’s right, ${note}`)).toBeInViewport({ ratio: 1 });
+    await expect(followUp.getByText('Now try this one.')).toBeVisible();
     await expect(page.getByText(next)).toBeInViewport({ ratio: 1 });
     await expect(answer).toHaveValue('');
+    await checkExerciseBar(page);
+    await expect(send).toBeHidden();
+    await expect(page.locator('[data-practice-incoming]')).toHaveCount(0);
+    expect(await tutor!.evaluate((image) => image.isConnected)).toBe(true);
     const bubble = page.locator('.practice-bubble').filter({ has: chip });
-    const edge = await bubble.evaluate((el) => el.getBoundingClientRect().bottom);
-    const { y, height } = (await chip.boundingBox())!;
-    expect(y).toBeLessThan(edge);
-    expect(y + height).toBeGreaterThan(edge);
-    await page.screenshot({ path: `/tmp/journal-practice-reaction-${width}.png` });
+    await expectOutline(bubble, true);
+    const bounds = (await bubble.boundingBox())!;
+    const { x, y, height } = (await chip.boundingBox())!;
+    expect(x - bounds.x).toBe(10);
+    expect(height).toBe(41);
+    expect(Math.abs(y + height / 2 - bounds.y - bounds.height)).toBeLessThan(1);
+    expect((await followUp.boundingBox())!.y - y - height).toBeGreaterThanOrEqual(20);
+    const before = await chip.textContent();
+    await page.reload();
+    await expect(chip).toHaveText(before!);
+    await expect(followUp).toContainText(note);
+    await expect(typing).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    const top = (await page.locator('.journal-topbar').boundingBox())!;
+    expect((await bubble.boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height);
+    await page.screenshot({
+      path: `/tmp/journal-practice-reaction-${width}.png`,
+      animations: 'disabled',
+    });
   });
 }
 
 for (const width of [1280, 390]) {
   test(`journal practice completes at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
+    if (width === 390) await page.emulateMedia({ reducedMotion: 'reduce' });
     await journalKeyboardFixture(page);
     await page.addInitScript(() => localStorage.setItem('convolab:journal-keyboard:v1', 'device'));
     const session = initial();
@@ -201,9 +437,11 @@ for (const width of [1280, 390]) {
     await page.getByRole('button', { name: 'Start practice' }).click();
     await expect(page.getByText('Talking about the past')).toBeVisible();
     await page.getByRole('button', { name: 'I understand' }).click();
-    const answer = page.getByRole('textbox', { name: 'Your answer' });
+    const answer = await checkExerciseBar(page);
     await answer.fill('おもしろいでした');
     const single = await answer.boundingBox();
+    await answer.press('Shift+Enter');
+    await expect(answer).toHaveValue('おもしろいでした\n');
     await answer.fill('一行\n二行\n三行');
     expect((await answer.boundingBox())!.height).toBeGreaterThan(single!.height);
     await answer.fill('おもしろいでした');
@@ -212,13 +450,10 @@ for (const width of [1280, 390]) {
     await expect(
       page.getByText('Use おもしろかったです to describe how the movie was.')
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Say something else' }).click();
-    await expect(page.getByRole('textbox', { name: 'Your message' })).toBeVisible();
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await checkFollowUpDraft(page);
+    await expect(page.getByText('The movie was interesting.', { exact: true })).toBeInViewport();
     await page.screenshot({
       path: `/tmp/journal-practice-web-feedback-${width}.png`,
-      fullPage: true,
     });
     await page.getByRole('button', { name: 'Let’s move on' }).click();
     await expect(page.getByRole('heading', { name: 'Practice finished' })).toBeVisible();

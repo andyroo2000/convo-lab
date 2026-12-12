@@ -3,6 +3,7 @@ import './journalDraftActions.css';
 import './journalClarification.css';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import dialogueOutline from './dialogueOutline';
 import JournalAvatar from './JournalAvatar';
 import JournalThinking from './JournalThinking';
 import { getTutorPreferences, tutorAvatar } from './journalTutor';
@@ -143,7 +144,7 @@ const JournalClarificationDialog = ({
         alt="Your tutor"
         className="h-12 w-12 shrink-0 rounded-full object-cover"
       />
-      <div className="journal-clarification-panel space-y-4">
+      <div className={`journal-clarification-panel space-y-4 ${dialogueOutline('clarification')}`}>
         {question && <Question key={question.id} question={question} workflow={workflow} />}
         <ClarificationError workflow={workflow} />
         <button type="button" onClick={workflow.cancel} className="journal-clarification-back">

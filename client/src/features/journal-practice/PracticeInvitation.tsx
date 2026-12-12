@@ -20,7 +20,7 @@ const Selection = ({ ownerId, id, entryId }: { ownerId: string; id: string; entr
         <p>
           {workflow.error ?? 'Sending was interrupted. Retry to continue with the same topics.'}
         </p>
-        <button type="button" className="practice-secondary" onClick={workflow.retry}>
+        <button type="button" className="practice-secondary" onClick={() => workflow.retry()}>
           Retry
         </button>
       </div>

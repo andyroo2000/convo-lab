@@ -1,5 +1,8 @@
 import clsx from 'clsx';
-import { ThumbsUp } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { replyTiming } from './replyTiming';
+import type { ReplyMotion } from './useReplyMotion';
+import { transcriptRows, type Reaction } from './practiceReactions';
 import JournalRuby from '../journal/JournalRuby';
 import PracticeBubble, { type PracticePortraits } from './PracticeBubble';
 import PracticeBlocks from './PracticeBlocks';
@@ -30,76 +33,128 @@ const Answer = ({ turn }: { turn: PracticeTurn }) => {
   );
 };
 
-type TranscriptRow = { turn: PracticeTurn; receipt?: PracticeTurn };
+const pop = {
+  initial: { opacity: 0, scale: 0.68 },
+  animate: { opacity: 1, scale: [0.68, 1.08, 1] },
+  transition: {
+    duration: replyTiming.reaction / 1000,
+    times: [0, 0.65, 1],
+    ease: 'easeOut' as const,
+  },
+};
+const AnswerReaction = ({ reaction, fresh }: { reaction: Reaction; fresh: boolean }) => (
+  <motion.span
+    {...(fresh ? pop : { initial: false as const })}
+    id={reaction.id}
+    role="status"
+    className={clsx(
+      'absolute -bottom-[21px] left-[9px] z-[1] grid h-[41px] w-[41px] scroll-mt-[min(12rem,30vh)] max-[366px]:scroll-mt-[min(14rem,33vh)] place-items-center',
+      'rounded-full border border-[#7499c2] bg-[color:var(--practice-blue)] shadow-[0_2px_4px_#3c526511]',
+      '[.dark_&]:border-[#8db1d7]'
+    )}
+  >
+    <span className="sr-only">Correct</span>
+    <span
+      aria-hidden="true"
+      className="font-['Apple_Color_Emoji','Segoe_UI_Emoji','Noto_Color_Emoji',sans-serif] text-[22px] leading-none"
+    >
+      {reaction.emoji}
+    </span>
+  </motion.span>
+);
 
-function transcriptRows(turns: PracticeTurn[]) {
-  const rows: TranscriptRow[] = [];
-  turns.forEach((turn, index) => {
-    const previous = turns[index - 1];
-    const correct = turn.role === 'tutor' && turn.kind === 'correct';
-    const answer = previous?.role === 'learner' && previous.kind === 'answer';
-    if (correct && answer) {
-      rows[rows.length - 1].receipt = turn;
-    } else {
-      rows.push({ turn });
-    }
-  });
+const TutorIntroduction = ({ note, question }: { note: string; question: string }) => (
+  <>
+    <p className="practice-speech !mb-2.5 border-b border-[#c6d9ee] pb-2.5 !text-xl !font-medium !leading-snug [.dark_&]:border-[#536f8d]">
+      {note}
+    </p>
+    {!/^now try this one\b/i.test(question.trimStart()) && (
+      <p className="practice-speech !text-xl !font-medium">Now try this one.</p>
+    )}
+  </>
+);
+
+const Speech = ({ turn, introduction }: { turn: PracticeTurn; introduction?: string }) => (
+  <>
+    {introduction && <TutorIntroduction note={introduction} question={turn.text} />}
+    <p
+      {...(turn.kind === 'correct' && { role: 'status', id: turn.id })}
+      className={turn.role === 'learner' ? 'practice-answer' : 'practice-speech'}
+    >
+      {turn.role === 'learner' ? <Answer turn={turn} /> : <JournalRuby text={turn.text} />}
+    </p>
+    <PracticeBlocks blocks={turn.blocks} />
+  </>
+);
+
+function pending(role: PracticeTurn['role'], text = ''): PracticeTurn {
+  return { id: `waiting-${role}`, role, kind: 'pending', text, blocks: [], segments: [] };
+}
+
+function appendWaitingRows(rows: ReturnType<typeof transcriptRows>, live: ReplyMotion) {
+  const last = rows[rows.length - 1]?.turn;
+  const delivered = last?.role === 'tutor' && last.id === live.latestId;
+  if (live.pendingText) rows.push({ turn: pending('learner', live.pendingText) });
+  if (live.waiting && !delivered) rows.push({ turn: pending('tutor') });
+
+  return delivered || live.waiting;
+}
+
+function incomingReply(live: ReplyMotion | undefined, rows: ReturnType<typeof transcriptRows>) {
+  if (!live) return undefined;
+  if (appendWaitingRows(rows, live)) return live;
+  return undefined;
+}
+
+function outgoingRows(turns: PracticeTurn[], outgoing: NonNullable<ReplyMotion['outgoing']>) {
+  const rows = transcriptRows(turns.slice(0, outgoing.count));
+  rows.push({ turn: pending('learner', outgoing.text) });
   return rows;
 }
 
-const AnswerReaction = ({ receipt }: { receipt: PracticeTurn }) => {
-  const note = receipt.reinforcement?.trim();
-  return (
-    <div
-      id={receipt.id}
-      role="status"
-      className="scroll-mt-40 text-[#34633d] motion-safe:animate-fadeIn [.dark_&]:text-[#d5e8c7]"
-    >
-      <span className="sr-only">Correct. </span>
-      {note && (
-        <p className="mt-3 border-t border-[color:var(--practice-green-line)] pt-2 font-['Crimson_Pro','Noto_Serif_JP',serif] text-xl leading-snug [overflow-wrap:anywhere]">
-          {note}
-        </p>
-      )}
-      <PracticeBlocks blocks={receipt.blocks} />
-      <span
-        className={clsx(
-          // Extend 14px past the bubble's 26px desktop / 18px mobile padding.
-          'relative -mb-[40px] max-[600px]:-mb-[32px] ml-auto mt-2 flex w-fit max-w-full items-center gap-2',
-          'rounded-full border border-[color:var(--practice-green-line)] px-3 py-1 shadow-sm',
-          "font-['Noto_Serif_JP',serif] text-base font-semibold",
-          'bg-[#fffef9] [.dark_&]:bg-[#242a29]'
-        )}
-        lang="ja"
-      >
-        <ThumbsUp size={17} className="shrink-0" aria-hidden="true" />
-        いいですね！
-      </span>
-    </div>
-  );
-};
+function displayRows(turns: PracticeTurn[], complete?: boolean, live?: ReplyMotion) {
+  const outgoing = live?.outgoing;
+  const rows = outgoing ? outgoingRows(turns, outgoing) : transcriptRows(turns, complete);
+  const incoming = outgoing ? undefined : incomingReply(live, rows);
+  // Turns append within a topic. Keep each speaker's seat (and loaded portrait) when
+  // the pending answer, dots and standalone note become the real transcript rows.
+  return rows.map((row, position) => ({
+    ...row,
+    slot: `${row.turn.role}-${position}`,
+    incoming: position === rows.length - 1 ? incoming : undefined,
+    outgoing: Boolean(outgoing) && position === rows.length - 1,
+  }));
+}
 
 const PracticeTranscript = ({
   turns,
   portraits,
+  complete,
+  live,
 }: {
   turns: PracticeTurn[];
   portraits: PracticePortraits;
+  complete?: boolean;
+  live?: ReplyMotion;
 }) => (
   <div className="practice-transcript">
-    {transcriptRows(turns).map(({ turn, receipt }) => (
-      <PracticeBubble key={turn.id} speaker={turn.role} portraits={portraits}>
-        <p
-          role={turn.kind === 'correct' ? 'status' : undefined}
-          id={turn.kind === 'correct' ? turn.id : undefined}
-          className={turn.role === 'learner' ? 'practice-answer' : 'practice-speech'}
+    {displayRows(turns, complete, live).map(
+      ({ slot, turn, reaction, introduction, incoming, outgoing }) => (
+        <PracticeBubble
+          key={slot}
+          speaker={turn.role}
+          portraits={portraits}
+          incoming={incoming}
+          outgoing={outgoing}
+          reacted={Boolean(reaction)}
         >
-          {turn.role === 'learner' ? <Answer turn={turn} /> : <JournalRuby text={turn.text} />}
-        </p>
-        <PracticeBlocks blocks={turn.blocks} />
-        {receipt && <AnswerReaction receipt={receipt} />}
-      </PracticeBubble>
-    ))}
+          <Speech turn={turn} introduction={introduction} />
+          {reaction && (
+            <AnswerReaction reaction={reaction} fresh={reaction.id === live?.receiptId} />
+          )}
+        </PracticeBubble>
+      )
+    )}
   </div>
 );
 export default PracticeTranscript;

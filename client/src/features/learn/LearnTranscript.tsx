@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import dialogueOutline from '../journal/dialogueOutline';
 import JournalHighlight from '../journal/JournalHighlight';
 import JournalRuby from '../journal/JournalRuby';
 import type { LearnTurn } from './types';
@@ -45,7 +46,7 @@ export const LearnExchange = ({
     {showPrompt && <EarlierPrompt turn={turn} />}
     <p className="learn-eyebrow">{replyLabels[turn.kind]}</p>
     <div
-      className="learn-answer"
+      className={`learn-answer ${dialogueOutline('learner')}`}
       aria-label={turn.kind === 'answer' ? 'Your annotated answer' : replyLabels[turn.kind]}
     >
       {turn.kind === 'answer' && turn.segments.length

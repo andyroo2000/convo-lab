@@ -83,11 +83,20 @@ const JournalHighlight = ({ segment, separate = false }: HighlightProps) => {
           >
             {pointer.visible && (
               <span
-                className="journal-note-pointer"
+                className="journal-note-pointer after:!hidden"
                 data-placement={pointer.placement}
                 style={{ left: pointer.left }}
                 aria-hidden="true"
-              />
+              >
+                <svg width="24" height="14" viewBox="0 0 24 14">
+                  <path
+                    d="M0 12 L12 0.75 L24 12"
+                    fill="var(--journal-pointer-fill)"
+                    stroke="var(--journal-note-edge)"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
             )}
             <div className="journal-note-content">
               <JournalNote segment={segment} />

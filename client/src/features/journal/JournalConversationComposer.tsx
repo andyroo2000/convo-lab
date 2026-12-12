@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import dialogueOutline from './dialogueOutline';
 import JournalTeacher from './JournalTeacher';
 import JournalClarificationDialog from './JournalClarificationDialog';
 import { prepareTutorQuestion } from './journalTutor';
@@ -86,7 +87,7 @@ const JournalConversationComposer = (props: Props) => {
   });
   return (
     <section
-      className="space-y-6 rounded-2xl border border-[#dce5ef] bg-[#fafcff] p-3 sm:p-5"
+      className={`space-y-6 rounded-2xl border bg-[#fafcff] p-3 sm:p-5 ${dialogueOutline('tutor')}`}
       aria-label="Continue the conversation"
     >
       <JournalTeacher ownerId={ownerId} entryId={entryId} analysis={analysis} />

@@ -1,5 +1,6 @@
 import { useCallback, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import dialogueOutline from './dialogueOutline';
 import JournalEditor from './JournalEditor';
 import JournalFeedback from './JournalFeedback';
 import JournalTeacher from './JournalTeacher';
@@ -47,7 +48,7 @@ const ConversationReply = ({
       renderFeedback={(childAnalysis) => (
         <>
           <section
-            className="rounded-2xl border border-[#dce5ef] bg-[#fafcff] p-3 sm:p-5"
+            className={`rounded-2xl border bg-[#fafcff] p-3 sm:p-5 ${dialogueOutline('learner')}`}
             aria-label="Conversation reply"
           >
             {teacher}

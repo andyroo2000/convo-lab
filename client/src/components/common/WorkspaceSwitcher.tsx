@@ -53,7 +53,7 @@ const WorkspaceSwitcher = ({ items }: { items: UserMenuMobileNavItem[] }) => {
     const item = destinations[0];
     return (
       <div className="workspace-switcher">
-        <Link className="workspace-single" to={item.path}>
+        <Link className="workspace-single max-[381px]:mr-2" to={item.path}>
           {item.label}
         </Link>
       </div>

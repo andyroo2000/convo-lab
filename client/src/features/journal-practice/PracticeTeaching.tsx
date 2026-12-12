@@ -1,3 +1,4 @@
+import dialogueOutline from '../journal/dialogueOutline';
 import JournalRuby from '../journal/JournalRuby';
 import PracticeBubble, { type PracticePortraits } from './PracticeBubble';
 import PracticeBlocks from './PracticeBlocks';
@@ -11,7 +12,7 @@ const PracticeTeaching = ({
   portraits: PracticePortraits;
 }) => (
   <>
-    <section className="practice-teaching">
+    <section className={`practice-teaching ${dialogueOutline('teaching')}`}>
       <h2>
         <JournalRuby text={teaching.title} />
       </h2>
