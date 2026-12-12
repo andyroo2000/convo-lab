@@ -7,6 +7,9 @@ test.use({ serviceWorkers: 'block' });
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Lesson navigation' });
 const field = (page: Page) => page.getByRole('textbox', { name: 'Your reply' });
 const action = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
+const current = (page: Page) => page.locator('#learn-current-step');
+const heading = (page: Page, index: number) =>
+  page.getByRole('heading', { name: checks[index].teaching.title, exact: true });
 
 async function capture(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -79,12 +82,52 @@ async function checkAboveDock(page: Page, response: Locator) {
     .toBe(true);
 }
 
-async function checkPromptPosition(page: Page) {
+async function checkPromptPosition(page: Page, prompt: Locator) {
   const header = (await nav(page).boundingBox())!;
-  const prompt = page.locator('#learn-current-step .practice-bubble');
   await expect
     .poll(async () => (await prompt.boundingBox())!.y)
     .toBeGreaterThanOrEqual(header.y + header.height);
+}
+
+async function checkNotes(page: Page, index: number) {
+  const bubble = page.locator('.practice-row--tutor .practice-bubble').filter({
+    has: heading(page, index),
+  });
+  await expect(bubble).toHaveCSS('background-color', 'rgb(229, 239, 252)');
+  await expect(bubble).toContainText(checks[index].teaching.explanation);
+  await expect(bubble.locator('.practice-example')).toContainText(
+    checks[index].teaching.example.english
+  );
+}
+
+async function checkHandoff(page: Page) {
+  const next = action(page, 'Next explanation');
+  const bridge = page.getByText('Nice, let’s take a look at the next point.', { exact: true });
+  await next.click();
+  await checkAboveDock(page, page.locator('[data-practice-dots]'));
+  await expect(bridge).toHaveCount(0);
+  await expect(next).toBeDisabled();
+  await expect(page.getByText(/That sounds natural/)).toBeVisible();
+  await expect(bridge).toBeVisible();
+  await checkAboveDock(page, current(page).locator('[data-practice-dots]'));
+  await expect(heading(page, 1)).toHaveCount(0);
+  await expect(heading(page, 1)).toBeVisible();
+  await checkNotes(page, 1);
+  await expect(
+    current(page)
+      .locator('[data-practice-incoming]')
+      .filter({ has: heading(page, 1) })
+  ).toHaveCount(0);
+  await checkAboveDock(page, heading(page, 1));
+  await checkPromptPosition(page, heading(page, 1));
+  await capture(page, 'next-point');
+  await expect(next).toBeEnabled();
+  await expect(current(page)).toContainText(checks[1].prompt);
+  await checkPromptPosition(page, heading(page, 1));
+  await checkNotes(page, 0);
+  await expect(bridge).toHaveCount(1);
+  await expect(page.getByText('札幌といえば、家族旅行を思い出す。')).toBeVisible();
+  await expect(page.getByText(/That sounds natural/)).toBeVisible();
 }
 
 async function checkOptions(page: Page) {
@@ -108,13 +151,13 @@ async function answerWorkbook(page: Page, index: number) {
   await expect(page.getByText(workbook[index].source, { exact: true })).toBeVisible();
   const next = action(page, index === workbook.length - 1 ? 'Finish set' : 'Next question');
   await expect(next).toBeDisabled();
-  await checkPromptPosition(page);
+  await checkPromptPosition(page, current(page).locator('.practice-bubble'));
   await field(page).fill(answers[index]);
   const send = page.getByRole('button', { name: 'Send', exact: true });
   await expect(send).toBeInViewport({ ratio: 1 });
   if (!index) await capture(page, 'workbook');
   await send.click();
-  await expect(page.getByLabel('Your annotated answer')).toBeVisible();
+  await expect(page.locator('.learn-transcript').getByLabel('Your annotated answer')).toBeVisible();
   await expect(field(page)).toHaveValue('');
   await expect(next).toBeEnabled();
   if (index === 0) {
@@ -148,9 +191,19 @@ for (const viewport of [
       await checkConversation(page);
     });
 
+    test('keeps earlier exchanges through both typing pauses and the next tutor explanation', async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+      await openLesson(page, toieba, true);
+      await checkNotes(page, 0);
+      await checkHandoff(page);
+    });
+
     test('steps through all four explanations and finishes without a workbook', async ({
       page,
     }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await openLesson(page, toieba);
       await checkLayout(page);
       await expect(page.getByText(checks[0].prompt, { exact: true })).toBeVisible();
@@ -169,8 +222,10 @@ for (const viewport of [
       await expect(
         page.getByRole('heading', { name: 'You’ve finished this lesson.' })
       ).toBeVisible();
+      for (const [index] of checks.entries()) await expect(heading(page, index)).toBeVisible();
+      await expect(page.locator('[data-practice-dots]')).toHaveCount(0);
       await page.getByRole('button', { name: 'Review explanations' }).click();
-      await expect(page.getByRole('heading', { name: checks[0].teaching.title })).toBeVisible();
+      await expect(current(page)).toContainText(checks[0].teaching.title);
       await nav(page).getByRole('link', { name: 'Back to chapter' }).click();
       await expect(page).toHaveURL(/\/app\/learn$/);
     });
@@ -183,6 +238,10 @@ for (const viewport of [
       await action(page, 'Start workbook').click();
       for (const index of workbook.keys()) await answerWorkbook(page, index);
       await expect(page.getByRole('heading', { name: 'You’ve finished this set.' })).toBeVisible();
+      await expect(page.getByLabel('Your annotated answer')).toHaveCount(workbook.length);
+      await expect(
+        page.getByRole('button', { name: 'Correction: 郵便局に行きます' })
+      ).toBeVisible();
       await expect(page.getByRole('button', { name: 'Review explanations' })).toBeInViewport({
         ratio: 1,
       });
@@ -190,6 +249,24 @@ for (const viewport of [
     });
   });
 }
+
+test('leaves the reader in control when they scroll back during a point change', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openLesson(page, toieba, true);
+  const next = action(page, 'Next explanation');
+  await next.click();
+  await checkAboveDock(page, page.locator('[data-practice-dots]'));
+  await page.keyboard.press('Home');
+  await expect(heading(page, 0)).toBeInViewport();
+  await expect(next).toBeEnabled({ timeout: 12000 });
+  await expect(heading(page, 0)).toBeInViewport();
+  await expect(heading(page, 1)).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Latest message' }).click();
+  await checkAboveDock(page, current(page).getByText(checks[1].prompt, { exact: true }));
+});
 
 test('keeps lesson options above the dock in landscape and preserves a reply for retry', async ({
   page,
@@ -232,7 +309,9 @@ async function delayChatFont(page: Page) {
   await page.addStyleTag({
     content: `
     @font-face { font-family: LateChat; src: url(/fonts/Inter-Variable.woff2?delayed); font-display: swap; size-adjust: 155%; }
-    .practice-transcript .practice-bubble .practice-speech { font-family: LateChat, sans-serif; }
+    .learn-lesson .practice-transcript .practice-row--tutor .practice-bubble .practice-speech {
+      font-family: LateChat, sans-serif;
+    }
   `,
   });
   await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loading');
@@ -277,9 +356,22 @@ test('applies saved Journal typography to both sides of the lesson', async ({ pa
   );
   await openLesson(page, toieba, true);
   const tutor = page.getByText('Yes, try pairing Sapporo with something it makes you think of.');
-  await expectMatchingChatType(page, tutor);
-  await expect(tutor).toHaveCSS('font-size', '18px');
-  await expect(tutor).toHaveCSS('font-family', /system-ui/);
+  const notes = current(page)
+    .locator('.practice-row--tutor .practice-bubble')
+    .filter({
+      has: heading(page, 0),
+    });
+  const learner = page.locator('.practice-row--learner .practice-answer').last();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectMatchingChatType(page, tutor);
+    await expect(learner).toHaveCSS('font-family', /^system-ui/);
+    await expect(tutor).toHaveCSS('font-family', /^"Crimson Pro", system-ui/);
+    await expect(tutor).toHaveCSS('font-size', '18px');
+    await expect(notes.locator('.practice-speech')).toHaveCSS('font-size', '18px');
+    await expect(notes.locator('.practice-japanese')).toHaveCSS('font-size', '18px');
+    await expect(notes.locator('.practice-translation')).toHaveCSS('font-size', '18px');
+  }
 });
 
 test('asks before leaving an unsent workbook follow-up and keeps it if saving fails', async ({

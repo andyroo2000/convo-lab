@@ -132,8 +132,8 @@ const LessonOptions = ({ session, lesson, busy, onNavigate }: Props) => {
   );
 };
 
-const LearnStageNavigation = (props: Props) => {
-  const { session, lesson } = props;
+const LearnStageNavigation = (props: Props & { hasHistory: boolean }) => {
+  const { session, lesson, hasHistory } = props;
   return (
     <LessonNavigation
       title={lesson.title}
@@ -141,7 +141,7 @@ const LearnStageNavigation = (props: Props) => {
       back={{ label: 'Back to chapter', short: 'Chapter', to: '/app/learn' }}
       forward={forward(props)}
       options={<LessonOptions key={session.state.phase} {...props} />}
-      hasMessages={session.state.turns.length > 0}
+      hasMessages={hasHistory || session.state.turns.length > 0}
     />
   );
 };

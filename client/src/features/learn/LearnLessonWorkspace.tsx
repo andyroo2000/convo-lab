@@ -22,10 +22,10 @@ type ActiveProps = Props & { query: Workflow; session: LearnSession };
 const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
   const tutor = useLearnTutor(ownerId);
   const [typography] = useState(readTypography);
-  const intro = useLearnStepFocus(session);
+  const flow = useLearnStepFocus(session, query);
   const prefix = `learn-draft:${ownerId}:${session.id}:`;
   const reply = useLearnReply(session, (action, text) => query.send({ action, text }));
-  const busy = query.busy || Boolean(reply.motion);
+  const busy = query.busy || flow.intro.busy || Boolean(reply.motion);
   const advance = useLearnAdvance(session, prefix, query.send, busy);
   return (
     <section
@@ -37,6 +37,7 @@ const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
         lesson={lesson}
         session={session}
         busy={busy}
+        hasHistory={flow.steps.size > 1}
         onNavigate={advance.navigate}
       />
       {advance.discard && <DiscardAnswer action="workbook" {...advance.discard} />}
@@ -44,7 +45,7 @@ const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
         session={session}
         lesson={lesson}
         tutor={tutor}
-        intro={reply.motion ? 'settled' : intro}
+        flow={flow}
         reply={reply}
       />
       <div ref={reply.end} />

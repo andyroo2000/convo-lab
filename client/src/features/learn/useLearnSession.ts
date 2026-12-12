@@ -69,6 +69,10 @@ export default function useLearnSession(ownerId: string, lessonId: string) {
       ['next', 'previous', 'review', 'understand', 'ready', 'workbook', 'reflect'].includes(
         mutation.variables.action
       ),
+    advancing:
+      mutation.variables?.action === 'next' &&
+      (mutation.isPending || mutation.data?.version === query.data?.version),
+    restartVersion: mutation.variables?.action === 'restart' ? mutation.data?.version : undefined,
     sendError: mutation.error,
   };
 }

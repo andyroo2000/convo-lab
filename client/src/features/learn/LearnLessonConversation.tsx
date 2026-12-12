@@ -1,34 +1,63 @@
-import type { JournalTutor } from '../journal/journalTutor';
-import type { LessonIntro } from '../journal-practice/usePracticePresentation';
+import { tutorAvatar, type JournalTutor } from '../journal/journalTutor';
+import PointBridge from '../journal-practice/PointBridge';
 import type useLearnReply from './useLearnReply';
+import type useLearnStepFocus from './useLearnStepFocus';
 import { LearnQuestion } from './LearnLessonContent';
-import LearnTranscript, { LearnHistory } from './LearnTranscript';
-import type { LearnLesson, LearnSession } from './types';
-import learnStepKey from './learnStepKey';
+import LearnTranscript, { LearnExchange } from './LearnTranscript';
+import type { LearnLesson, LearnSession, LearnTurn } from './types';
 
 interface Props {
   session: LearnSession;
   lesson: LearnLesson;
   tutor?: JournalTutor;
-  intro: LessonIntro;
+  flow: ReturnType<typeof useLearnStepFocus>;
   reply: ReturnType<typeof useLearnReply>;
 }
 
-const LearnLessonConversation = ({ session, lesson, tutor, intro, reply }: Props) => {
-  const stepKey = learnStepKey(session.state);
+function groupTurns(turns: LearnTurn[]) {
+  const groups = new Map<string, LearnTurn[]>();
+  turns.forEach((turn) => {
+    const rows = groups.get(turn.stepKey) ?? [];
+    rows.push(turn);
+    groups.set(turn.stepKey, rows);
+  });
+  return groups;
+}
+
+const LearnLessonConversation = ({ session, lesson, tutor, flow, reply }: Props) => {
+  const { current, steps, intro } = flow;
   const { motion, turns } = reply;
-  const pending = motion?.pendingText ?? undefined;
+  const groups = groupTurns(turns);
+  const previous = Array.from(steps.values()).filter((step) => step.key !== current.key);
+  const portraits = { tutor: tutor && tutorAvatar(tutor) };
   return (
     <>
-      <LearnHistory key={stepKey} turns={turns} stepKey={stepKey} tutor={tutor} />
-      <div id="learn-current-step" className="scroll-mt-[164px]">
-        <LearnQuestion session={session} lesson={lesson} tutor={tutor} intro={intro} />
+      {previous.map((step) => (
+        <div key={step.key}>
+          {step.bridge && <PointBridge portraits={portraits} />}
+          <LearnQuestion session={step} lesson={lesson} tutor={tutor} historical />
+          {groups.get(step.key)?.map((turn) => (
+            <LearnExchange key={turn.id} turn={turn} tutor={tutor} />
+          ))}
+        </div>
+      ))}
+      <div key={current.key} ref={intro.ref} className="scroll-mt-[164px]">
+        {current.bridge && <PointBridge portraits={portraits} intro={intro.bridge} />}
+        <div id="learn-current-step">
+          <LearnQuestion
+            session={session}
+            lesson={lesson}
+            tutor={tutor}
+            intro={intro.question}
+            notes={intro.notes}
+          />
+        </div>
       </div>
       <LearnTranscript
         turns={turns}
-        stepKey={stepKey}
+        stepKey={current.key}
         tutor={tutor}
-        pending={pending}
+        pending={motion?.pendingText ?? undefined}
         typing={reply.typing}
         reveal={motion?.reveal}
       />

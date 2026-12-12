@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { LearnQuestion, LearnReference } from '../LearnLessonContent';
-import { LearnExchange, LearnHistory } from '../LearnTranscript';
-import type { LearnLesson, LearnSession, LearnTurn } from '../types';
+import { LearnExchange } from '../LearnTranscript';
+import type { LearnLesson, LearnSession } from '../types';
 
 const lesson: LearnLesson = {
   id: 'rashii',
@@ -73,54 +73,6 @@ describe('Conversational lesson steps', () => {
     expect(screen.getByText('Workbook p. 14 · §4.1 (1)')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Play Workbook audio' })).toBeEnabled();
     expect(screen.queryByText('This describes a typical quality.')).not.toBeInTheDocument();
-  });
-
-  it('retains teaching context in history and hides old redundant check labels', () => {
-    render(
-      <LearnExchange
-        showPrompt
-        turn={{
-          id: 'answer',
-          stepKey: 'check:1',
-          kind: 'answer',
-          text: 'Springlike.',
-          message: 'Yes.',
-          segments: [],
-          prompt: { ...session.prompt!, source: 'Understanding check · ConvoLab' },
-        }}
-      />
-    );
-    expect(screen.getByText('This describes a typical quality.')).toBeVisible();
-    expect(screen.getByText('Springlike.')).toBeVisible();
-    expect(screen.queryByText('Understanding check · ConvoLab')).not.toBeInTheDocument();
-  });
-
-  it('shows one prompt for consecutive historical replies and omits the current step', async () => {
-    const earlier: LearnTurn = {
-      id: 'old',
-      stepKey: 'check:1',
-      kind: 'clarify',
-      text: 'Why?',
-      message: 'Because.',
-      segments: [],
-      prompt: session.prompt,
-    };
-    render(
-      <LearnHistory
-        stepKey="review:1:1"
-        turns={[
-          earlier,
-          { ...earlier, id: 'second', text: 'Again?', message: 'Another example.' },
-          { ...earlier, id: 'current', stepKey: 'review:1:1', text: 'In review.' },
-        ]}
-      />
-    );
-    expect(screen.queryByText('Why?')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('Earlier questions and feedback'));
-    expect(await screen.findByText('Why?')).toBeVisible();
-    expect(screen.getByText('Another example.')).toBeVisible();
-    expect(screen.getAllByText('This describes a typical quality.')).toHaveLength(1);
-    expect(screen.queryByText('In review.')).not.toBeInTheDocument();
   });
 
   it('keeps annotated answers interactive in their learner bubble', () => {

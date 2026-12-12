@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import learnStepKey from '../learnStepKey';
 import { navigation, openLesson, options, saved, send } from './learnLessonFixture';
@@ -52,10 +52,8 @@ describe('Reviewing completed explanations', () => {
     ];
     await openLesson({ ...reviewing, state: { ...reviewing.state, turns } });
     expect(screen.getByText('Current review')).toBeInTheDocument();
-    expect(screen.queryByText('An earlier explanation')).toBeNull();
-    expect(screen.queryByText('First review')).toBeNull();
-    fireEvent.click(screen.getByText('Earlier questions and feedback'));
-    await waitFor(() => expect(screen.getByText('An earlier explanation')).toBeVisible());
+    expect(screen.queryByText('Earlier questions and feedback')).not.toBeInTheDocument();
+    expect(screen.getByText('An earlier explanation')).toBeVisible();
     expect(screen.getByText('First review')).toBeVisible();
     expect(screen.getAllByText('Current review')).toHaveLength(1);
     expect(learnStepKey(reviewing.state)).toBe('review:2:0');

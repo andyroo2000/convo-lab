@@ -66,7 +66,7 @@ describe('Learn tutor cards', () => {
     const explanation = screen.getByRole('region', { name: 'Explanation' });
     expect(within(explanation).getByText('Pass on something you heard.')).toBeVisible();
     expect(within(explanation).queryByText('What does らしい tell you?')).not.toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Your tutor' })).toBeVisible();
+    expect(screen.getAllByRole('img', { name: 'Your tutor' })).toHaveLength(2);
     expect(screen.getByText('What does らしい tell you?')).toBeVisible();
   });
 
@@ -76,9 +76,9 @@ describe('Learn tutor cards', () => {
     );
     const { rerender } = render(question('reading'));
     expect(screen.getByText('Pass on something you heard.')).toBeVisible();
-    expect(screen.queryByRole('img', { name: 'Your tutor' })).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Your tutor' })).toBeVisible();
     rerender(question('typing'));
-    expect(screen.getByRole('img', { name: 'Your tutor' })).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: 'Your tutor' })).toHaveLength(2);
     expect(screen.queryByText('What does らしい tell you?')).not.toBeInTheDocument();
     rerender(question('settled'));
     expect(screen.getByText('What does らしい tell you?')).toBeInTheDocument();
