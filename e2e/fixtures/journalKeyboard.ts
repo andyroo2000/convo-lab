@@ -16,7 +16,7 @@ const tutor = {
   avatar: 'hana-v1',
   avatarUrl: '/images/tutor-hana.webp',
 };
-const analysis = {
+export const analysis = {
   id: '01arz3ndektsv4rrffq69g5faw',
   sourceVersion: 1,
   status: 'ready',
@@ -45,6 +45,7 @@ const analysis = {
 };
 export async function journalKeyboardFixture(page: Page) {
   const writes: Array<{ path: string; body: Record<string, unknown> }> = [];
+  const drafts: Record<string, unknown> = {};
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/**', async (route) => {
     const request = route.request();
@@ -52,9 +53,17 @@ export async function journalKeyboardFixture(page: Page) {
     if (['POST', 'PUT'].includes(request.method()))
       writes.push({ path, body: request.postDataJSON() });
     if (request.method() === 'PUT' && /^\/api\/journal\/entries\/[^/]+$/.test(path)) {
-      await route.fulfill({
-        json: { data: { ...entry, ...request.postDataJSON(), id: path.split('/').at(-1) } },
-      });
+      // A slow conversion can autosave and refresh the new entry before the next keystroke.
+      const body = request.postDataJSON();
+      const saved = {
+        ...entry,
+        ...body,
+        id: path.split('/').at(-1),
+        version: body.expectedVersion + 1,
+      };
+      drafts[path] = { data: saved };
+      drafts[`${path}/analysis`] = { data: null, entry: saved };
+      await route.fulfill({ json: drafts[path] });
       return;
     }
     const responses: Record<string, unknown> = {
@@ -96,7 +105,9 @@ export async function journalKeyboardFixture(page: Page) {
       [`/api/journal/entries/${entry.id}/audio`]: { data: { voiceId: 'haru', hasAudio: false } },
       '/api/journal/tutor': { data: { selectedId: 'hana', tutors: [tutor] } },
     };
-    await route.fulfill({ json: responses[path] ?? { data: [], nextCursor: null } });
+    await route.fulfill({
+      json: drafts[path] ?? responses[path] ?? { data: [], nextCursor: null },
+    });
   });
   return writes;
 }

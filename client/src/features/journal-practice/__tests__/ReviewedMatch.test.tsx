@@ -38,13 +38,7 @@ it('pins the emoji to the answer and introduces the next exercise with the note'
   render(
     <>
       <PracticeTranscript turns={turns} portraits={{}} />
-      <PracticeControls
-        phase="exercise"
-        hasReviewedMatch
-        busy={false}
-        send={send}
-        onMessage={vi.fn()}
-      />
+      <PracticeControls phase="feedback" busy={false} send={send} onMessage={vi.fn()} />
     </>
   );
   const status = screen.getByRole('status');

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { entry, journalKeyboardFixture } from './fixtures/journalKeyboard';
+import { analysis, entry, journalKeyboardFixture } from './fixtures/journalKeyboard';
 
 // API fixtures must also apply after a full document navigation.
 test.use({ serviceWorkers: 'block' });
@@ -44,6 +44,11 @@ test('native picker works in draft, final and reply, with browser-local settings
       Object.values(localStorage).some((value) => value.includes('雨が降る。'))
     )
   ).toBe(true);
+  // Only entries with an existing conversation still show the reply notebook.
+  await page.evaluate(
+    (key) => localStorage.setItem(key, JSON.stringify({ body: '昨日' })),
+    `convolab:journal-answer:keyboard-user:${entry.id}:${analysis.id}:conversation`
+  );
   await page.goto(`/app/journal/${entry.id}`);
   await page.getByRole('button', { name: 'Final', exact: true }).click();
   await page.getByLabel('More journal options').first().click();

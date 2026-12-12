@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
+import { replyTiming } from './replyTiming';
 import type { ReplyMotion } from './useReplyMotion';
 import { transcriptRows, type Reaction } from './practiceReactions';
 import JournalRuby from '../journal/JournalRuby';
@@ -35,7 +36,11 @@ const Answer = ({ turn }: { turn: PracticeTurn }) => {
 const pop = {
   initial: { opacity: 0, scale: 0.68 },
   animate: { opacity: 1, scale: [0.68, 1.08, 1] },
-  transition: { duration: 0.22, times: [0, 0.65, 1], ease: 'easeOut' as const },
+  transition: {
+    duration: replyTiming.reaction / 1000,
+    times: [0, 0.65, 1],
+    ease: 'easeOut' as const,
+  },
 };
 const AnswerReaction = ({ reaction, fresh }: { reaction: Reaction; fresh: boolean }) => (
   <motion.span
@@ -101,15 +106,23 @@ function incomingReply(live: ReplyMotion | undefined, rows: ReturnType<typeof tr
   return undefined;
 }
 
+function outgoingRows(turns: PracticeTurn[], outgoing: NonNullable<ReplyMotion['outgoing']>) {
+  const rows = transcriptRows(turns.slice(0, outgoing.count));
+  rows.push({ turn: pending('learner', outgoing.text) });
+  return rows;
+}
+
 function displayRows(turns: PracticeTurn[], complete?: boolean, live?: ReplyMotion) {
-  const rows = transcriptRows(turns, complete);
-  const incoming = incomingReply(live, rows);
+  const outgoing = live?.outgoing;
+  const rows = outgoing ? outgoingRows(turns, outgoing) : transcriptRows(turns, complete);
+  const incoming = outgoing ? undefined : incomingReply(live, rows);
   // Turns append within a topic. Keep each speaker's seat (and loaded portrait) when
   // the pending answer, dots and standalone note become the real transcript rows.
   return rows.map((row, position) => ({
     ...row,
     slot: `${row.turn.role}-${position}`,
     incoming: position === rows.length - 1 ? incoming : undefined,
+    outgoing: Boolean(outgoing) && position === rows.length - 1,
   }));
 }
 
@@ -125,18 +138,23 @@ const PracticeTranscript = ({
   live?: ReplyMotion;
 }) => (
   <div className="practice-transcript">
-    {displayRows(turns, complete, live).map(({ slot, turn, reaction, introduction, incoming }) => (
-      <PracticeBubble
-        key={slot}
-        speaker={turn.role}
-        portraits={portraits}
-        incoming={incoming}
-        reacted={Boolean(reaction)}
-      >
-        <Speech turn={turn} introduction={introduction} />
-        {reaction && <AnswerReaction reaction={reaction} fresh={reaction.id === live?.receiptId} />}
-      </PracticeBubble>
-    ))}
+    {displayRows(turns, complete, live).map(
+      ({ slot, turn, reaction, introduction, incoming, outgoing }) => (
+        <PracticeBubble
+          key={slot}
+          speaker={turn.role}
+          portraits={portraits}
+          incoming={incoming}
+          outgoing={outgoing}
+          reacted={Boolean(reaction)}
+        >
+          <Speech turn={turn} introduction={introduction} />
+          {reaction && (
+            <AnswerReaction reaction={reaction} fresh={reaction.id === live?.receiptId} />
+          )}
+        </PracticeBubble>
+      )
+    )}
   </div>
 );
 export default PracticeTranscript;

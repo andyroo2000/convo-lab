@@ -3,14 +3,23 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { JsonRequestError } from '../../lib/apiClient';
 import usePracticeEvents from './usePracticeEvents';
 import { getPractice, retryPractice, sendPractice } from './practiceApi';
-import { readPracticeDraft, savePracticeDraft } from './practiceDraft';
+import {
+  clearRetriedDraft,
+  draftStep,
+  readPracticeDraft,
+  savePracticeDraft,
+} from './practiceDraft';
 import type { PracticeAction, PracticeRequest, PracticeSession } from './types';
+
+// The step is stored only on this device. The server requires the exact original
+// request on replay, even if the user has reopened a newer session version.
+type PendingRequest = PracticeRequest & { messageStep?: string };
 
 export default function usePracticeSession(ownerId: string, id: string) {
   const client = useQueryClient();
   const queryKey = ['journal-practice', ownerId, id];
   const storageKey = `convolab:journal-practice:${ownerId}:${id}:pending`;
-  const pending = useRef(readPracticeDraft<PracticeRequest | null>(storageKey, null));
+  const pending = useRef(readPracticeDraft<PendingRequest | null>(storageKey, null));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const query = useQuery({
@@ -24,7 +33,7 @@ export default function usePracticeSession(ownerId: string, id: string) {
   });
   const session = query.data;
   usePracticeEvents(ownerId, id, session?.busy ? session.version : undefined);
-  const remember = (input: PracticeRequest | null) => {
+  const remember = (input: PendingRequest | null) => {
     pending.current = input;
     savePracticeDraft(storageKey, input);
   };
@@ -59,13 +68,23 @@ export default function usePracticeSession(ownerId: string, id: string) {
       requestId: crypto.randomUUID(),
       expectedVersion: session.version,
     };
-    remember(input);
+    remember(action === 'message' ? { ...input, messageStep: draftStep(session, true) } : input);
     return run(() => sendPractice(id, input));
   }
-  function retry() {
+  async function replay(input: PendingRequest, onMessageSent?: () => void) {
+    const { messageStep, ...request } = input;
+    const result = await sendPractice(id, request);
+    if (request.action === 'message') {
+      const step = messageStep ?? draftStep(session ?? result, true);
+      clearRetriedDraft(ownerId, id, step, request.text);
+      onMessageSent?.();
+    }
+    return result;
+  }
+  function retry(onMessageSent?: () => void) {
     if (sending) return;
     const input = pending.current;
-    run(() => (input ? sendPractice(id, input) : retryPractice(id))).catch(() => undefined);
+    run(() => (input ? replay(input, onMessageSent) : retryPractice(id))).catch(() => undefined);
   }
   return {
     session,

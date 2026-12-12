@@ -8,7 +8,13 @@ function closeOverflow(element: HTMLDetailsElement, restoreFocus = false) {
   if (restoreFocus) element.querySelector('summary')?.focus();
 }
 
-const JournalOverflow = ({ children }: { children: ReactNode }) => {
+const JournalOverflow = ({
+  children,
+  label = 'More journal options',
+}: {
+  children: ReactNode;
+  label?: string;
+}) => {
   const root = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const element = root.current;
@@ -36,7 +42,7 @@ const JournalOverflow = ({ children }: { children: ReactNode }) => {
   return (
     <JournalCopyFeedback>
       <details ref={root} className="journal-overflow">
-        <summary aria-label="More journal options">
+        <summary aria-label={label}>
           <Ellipsis size={22} />
         </summary>
         <div className="journal-overflow-content">{children}</div>

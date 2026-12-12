@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import PracticeDock from './PracticeDock';
 import useReplyMotion from './useReplyMotion';
 import useReplyScroll from './useReplyScroll';
 import PracticeBubble from './PracticeBubble';
@@ -17,6 +19,58 @@ const ReplyStatus = ({ pending, quiet }: { pending: string | null; quiet: boolea
   </p>
 );
 
+function canReply(session: PracticeSession, animating: boolean) {
+  return !animating && !session.busy && !session.pendingText;
+}
+
+function useFollowUp(session: PracticeSession, showControls: boolean) {
+  const [message, setMessage] = useState(false);
+  const askTutor = showControls && !message ? () => setMessage(true) : undefined;
+  const topic = session.state.topicIndex;
+  const finished = session.state.phase === 'complete';
+  useEffect(() => {
+    setMessage(false);
+  }, [topic, finished]);
+  return { message, setMessage, askTutor };
+}
+
+function composerAvailable(session: PracticeSession) {
+  return ['explanation', 'exercise', 'feedback'].includes(session.state.phase);
+}
+
+const Recovery = ({
+  workflow,
+  onMessageSent,
+}: {
+  workflow: Workflow;
+  onMessageSent?: () => void;
+}) => {
+  if (!workflow.error && !workflow.interrupted) return null;
+  return (
+    <div role="alert" className="practice-error !m-0 px-3 py-2">
+      <p>
+        {workflow.error ?? 'Sending was interrupted. Retry to continue with the same response.'}
+      </p>
+      <button
+        type="button"
+        className="practice-secondary"
+        onClick={() => workflow.retry(onMessageSent)}
+      >
+        Retry
+      </button>
+      <button
+        type="button"
+        className="practice-text-button"
+        onClick={() => {
+          workflow.refresh().catch(() => undefined);
+        }}
+      >
+        Reload practice
+      </button>
+    </div>
+  );
+};
+
 const PracticeContent = ({
   ownerId,
   session,
@@ -27,33 +81,50 @@ const PracticeContent = ({
   workflow: Workflow;
 }) => {
   const portraits = usePracticePortraits(ownerId, session);
-  const { phase, turns } = session.state;
+  const { turns } = session.state;
   const reply = useReplyMotion(session, workflow);
   const live = reply.motion;
+  const showControls = canReply(session, Boolean(live));
+  const controls = { ...workflow, send: reply.send };
+  const { message, setMessage, askTutor } = useFollowUp(session, showControls);
   useReplyScroll(turns, reply);
   return (
     <>
-      <PracticePhase session={session} workflow={workflow} portraits={portraits} />
-      {phase !== 'complete' && (
+      <PracticePhase
+        session={session}
+        workflow={controls}
+        portraits={portraits}
+        askTutor={askTutor}
+      />
+      {session.state.phase !== 'complete' && (
         <PracticeTranscript turns={turns} portraits={portraits} live={live} />
       )}
-      {!live && session.pendingText && (
+      {session.pendingText && !live && (
         <PracticeBubble portraits={portraits} speaker="learner">
           <p className="practice-answer">{session.pendingText}</p>
         </PracticeBubble>
       )}
-      <div className={live && (!live.reveal || live.waiting) ? 'hidden' : 'contents'}>
-        <PracticeInteraction
-          ownerId={ownerId}
-          session={session}
-          workflow={{ ...workflow, send: reply.send }}
-          portraits={portraits}
-        />
-      </div>
+
       {session.busy && (
         <ReplyStatus pending={session.pendingText} quiet={Boolean(live && !live.reveal)} />
       )}
       <div ref={reply.end} />
+      {composerAvailable(session) ? (
+        <PracticeDock>
+          <Recovery workflow={workflow} onMessageSent={() => setMessage(false)} />
+          {showControls && (
+            <PracticeInteraction
+              ownerId={ownerId}
+              session={session}
+              workflow={controls}
+              message={message}
+              setMessage={setMessage}
+            />
+          )}
+        </PracticeDock>
+      ) : (
+        <Recovery workflow={workflow} />
+      )}
     </>
   );
 };
@@ -77,25 +148,7 @@ const PracticeWorkspace = ({
         <PracticeContent ownerId={ownerId} session={workflow.session} workflow={workflow} />
       )}
 
-      {(workflow.error || workflow.interrupted) && (
-        <div role="alert" className="practice-error">
-          <p>
-            {workflow.error ?? 'Sending was interrupted. Retry to continue with the same response.'}
-          </p>
-          <button type="button" className="practice-secondary" onClick={workflow.retry}>
-            Retry
-          </button>
-          <button
-            type="button"
-            className="practice-text-button"
-            onClick={() => {
-              workflow.refresh().catch(() => undefined);
-            }}
-          >
-            Reload practice
-          </button>
-        </div>
-      )}
+      {!workflow.session && <Recovery workflow={workflow} />}
     </main>
   );
 };
