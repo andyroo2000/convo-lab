@@ -27,6 +27,7 @@ function groupTurns(turns: LearnTurn[]) {
 const LearnLessonConversation = ({ session, lesson, tutor, flow, reply }: Props) => {
   const { current, steps, intro } = flow;
   const { motion, turns } = reply;
+  const { pendingText, paused, reveal } = motion ?? {};
   const groups = groupTurns(turns);
   const previous = Array.from(steps.values()).filter((step) => step.key !== current.key);
   const portraits = { tutor: tutor && tutorAvatar(tutor) };
@@ -59,9 +60,10 @@ const LearnLessonConversation = ({ session, lesson, tutor, flow, reply }: Props)
         turns={turns}
         stepKey={current.key}
         tutor={tutor}
-        pending={motion?.pendingText ?? undefined}
+        pending={pendingText ?? undefined}
         typing={reply.typing}
-        reveal={motion?.reveal}
+        paused={paused}
+        reveal={reveal}
       />
     </>
   );

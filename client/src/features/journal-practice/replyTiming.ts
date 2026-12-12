@@ -1,16 +1,44 @@
-// Milliseconds. The row, bubble and viewport move together during expansion.
-// A pending tutor response uses the typing interval while the learner waits.
+// Preset 08 at 0.75×. Deadlines below are relative to the local send.
+// The request runs immediately and time spent waiting counts toward typing.
 export const replyTiming = {
-  outgoing: 320,
-  reaction: 360,
-  reactionLead: 420,
-  entrance: 300,
-  typing: 1080,
-  expansion: 520,
+  pop: 400,
+  reaction: 480,
+  reading: 1467,
+  reactionLead: 1133,
+  pending: 800,
+  typing: 2200,
+  pause: 1267,
 } as const;
 
-export function revealDelay(reaction: boolean, elapsed: number) {
-  // A late grade still gets a brief lead without repeating the full typing delay.
-  const lead = reaction ? replyTiming.reactionLead : 0;
-  return lead + Math.max(0, replyTiming.typing - elapsed);
+type Arrival = {
+  sent: number;
+  approved: number;
+  ready: number;
+};
+
+export function replyPlan({ sent, approved, ready }: Arrival) {
+  const pending = sent ? sent + replyTiming.pending : 0;
+  const badge = Math.max(sent + replyTiming.reading, approved);
+  // Never roll back to "reading" when approval arrives after the dots.
+  const typing = approved <= pending ? badge + replyTiming.reactionLead : pending;
+  const firstPass = typing + replyTiming.typing;
+  const restart = firstPass + replyTiming.pause;
+  const afterBadge = Number.isFinite(badge) ? badge + replyTiming.reactionLead : 0;
+  const reveal = Math.max(firstPass, ready, afterBadge);
+  return { sent, badge, typing, firstPass, restart, reveal };
+}
+
+export function replyFrame(arrival: Arrival, elapsed: number) {
+  const plan = replyPlan(arrival);
+  const paused =
+    arrival.ready > plan.firstPass &&
+    elapsed >= plan.firstPass &&
+    Math.min(elapsed, arrival.ready) < plan.restart;
+  return {
+    sending: elapsed < plan.sent,
+    reacted: elapsed >= plan.badge,
+    started: elapsed >= plan.typing,
+    paused: paused && elapsed < plan.reveal,
+    reveal: elapsed >= plan.reveal,
+  };
 }

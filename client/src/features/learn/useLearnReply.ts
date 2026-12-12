@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { useReplyClock, type Submission } from '../journal-practice/useReplyMotion';
+import useReplyClock, { type Submission } from '../journal-practice/useReplyClock';
 import { showStaticReply, useLiveScroll } from '../journal-practice/useReplyScroll';
 import { replyTiming } from '../journal-practice/replyTiming';
 import type { LearnAction, LearnSession } from './types';
 
 type Send = (action: LearnAction, text?: string) => Promise<LearnSession>;
 
+function responsePending(count: number, request?: Submission) {
+  return Boolean(request && count <= request.count);
+}
+
 function useDelivery(request: Submission | undefined, session: LearnSession, reduced: boolean) {
-  const { outgoing, elapsed } = useReplyClock(reduced ? undefined : request, false);
-  if (!request) return undefined;
   const { turns } = session.state;
-  const waiting = turns.length <= request.count;
-  const reveal = !waiting && (elapsed || reduced);
-  const pendingText = waiting || outgoing ? request.text : null;
-  return { outgoing, waiting, reveal, pendingText, latestId: turns.at(-1)?.id };
+  const waiting = responsePending(turns.length, request);
+  const clock = useReplyClock(reduced ? undefined : request, !waiting);
+  if (!request) return undefined;
+  const reveal = reduced ? !waiting : clock.reveal;
+  const pendingText = waiting || (!clock.started && !reduced) ? request.text : null;
+  return { ...clock, waiting, reveal, pendingText, latestId: turns.at(-1)?.id };
 }
 
 function useSubmission(session: LearnSession, send: Send) {
@@ -52,7 +56,7 @@ function useSettle(
     if (!revealed) return undefined;
     const timer = window.setTimeout(
       () => setRequest(undefined),
-      reduced ? 0 : replyTiming.expansion + 50
+      reduced ? 0 : replyTiming.pop + 50
     );
     return () => window.clearTimeout(timer);
   }, [request, revealed, reduced, end, setRequest]);
@@ -70,7 +74,7 @@ export default function useLearnReply(session: LearnSession, send: Send) {
     end,
     submit,
     motion,
-    typing: Boolean(motion && !motion.outgoing && !reduced),
-    turns: motion?.outgoing ? turns.slice(0, motion.outgoing.count) : turns,
+    typing: Boolean(motion?.started && !reduced),
+    turns: motion?.pendingText && request ? turns.slice(0, request.count) : turns,
   };
 }

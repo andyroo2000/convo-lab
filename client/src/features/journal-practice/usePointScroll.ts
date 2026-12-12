@@ -23,7 +23,7 @@ function followBlock(block: HTMLElement) {
   const cleanup = stopOnInput(() => {
     stopped = true;
   });
-  const cancel = glide(measure(block), () => stopped, replyTiming.entrance);
+  const cancel = glide(measure(block), () => stopped, replyTiming.pop);
   let initial = block.offsetHeight;
   const observer = new ResizeObserver(() => {
     if (stopped || initial === block.offsetHeight) return;

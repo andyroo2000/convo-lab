@@ -107,19 +107,33 @@ function pending(role: PracticeTurn['role'], text = ''): PracticeTurn {
   return { id: `waiting-${role}`, role, kind: 'pending', text, blocks: [], segments: [] };
 }
 
-function appendWaitingRows(rows: ReturnType<typeof transcriptRows>, live: ReplyMotion) {
-  const last = rows[rows.length - 1]?.turn;
-  const delivered = last?.role === 'tutor' && last.id === live.latestId;
-  if (live.pendingText) rows.push({ turn: pending('learner', live.pendingText) });
-  if (live.waiting && !delivered) rows.push({ turn: pending('tutor') });
+type Rows = ReturnType<typeof transcriptRows>;
 
-  return delivered || live.waiting;
+function hasDelivery(rows: Rows, live: ReplyMotion) {
+  const last = rows.at(-1)?.turn;
+  return last?.role === 'tutor' && last.id === live.latestId;
 }
 
-function incomingReply(live: ReplyMotion | undefined, rows: ReturnType<typeof transcriptRows>) {
+function prepareRows(rows: Rows, live: ReplyMotion) {
+  const delivered = hasDelivery(rows, live);
+  if (delivered && !live.started) rows.pop();
+  if (live.pendingText) rows.push({ turn: pending('learner', live.pendingText) });
+  return delivered;
+}
+
+function incomingReply(live: ReplyMotion | undefined, rows: Rows) {
   if (!live) return undefined;
-  if (appendWaitingRows(rows, live)) return live;
-  return undefined;
+  const delivered = prepareRows(rows, live);
+  if (!live.started) return undefined;
+  if (delivered) return live;
+  if (!live.waiting) return undefined;
+  rows.push({ turn: pending('tutor') });
+  return live;
+}
+
+function visibleReaction(reaction?: Reaction, live?: ReplyMotion) {
+  if (reaction?.id === live?.receiptId) return live?.reacted ? reaction : undefined;
+  return reaction;
 }
 
 function outgoingRows(turns: PracticeTurn[], outgoing: NonNullable<ReplyMotion['outgoing']>) {
@@ -134,12 +148,16 @@ function displayRows(turns: PracticeTurn[], complete?: boolean, live?: ReplyMoti
   const incoming = outgoing ? undefined : incomingReply(live, rows);
   // Turns append within a topic. Keep each speaker's seat (and loaded portrait) when
   // the pending answer, dots and standalone note become the real transcript rows.
-  return rows.map((row, position) => ({
-    ...row,
-    slot: `${row.turn.role}-${position}`,
-    incoming: position === rows.length - 1 ? incoming : undefined,
-    outgoing: Boolean(outgoing) && position === rows.length - 1,
-  }));
+  return rows.map((row, position) => {
+    const last = position === rows.length - 1;
+    return {
+      ...row,
+      reaction: visibleReaction(row.reaction, live),
+      slot: `${row.turn.role}-${position}`,
+      incoming: last ? incoming : undefined,
+      outgoing: Boolean(outgoing) && last,
+    };
+  });
 }
 
 const PracticeTranscript = ({

@@ -1,16 +1,12 @@
-import { AnimatePresence, motion } from 'framer-motion';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { motion, type Variants } from 'framer-motion';
+import type { ReactNode } from 'react';
 import { replyTiming } from './replyTiming';
 
-const typingSize = { width: 84, height: 70 };
-
 const Dots = () => (
-  <motion.span
+  <span
     aria-hidden="true"
     data-practice-dots
-    className="absolute inset-0 flex h-[70px] w-[84px] items-center justify-center gap-[6px]"
-    exit={{ opacity: 0 }}
-    transition={{ duration: 0.18 }}
+    className="flex h-[70px] w-[84px] items-center justify-center gap-[6px]"
   >
     {[0, 1, 2].map((index) => (
       <motion.span
@@ -19,64 +15,56 @@ const Dots = () => (
         animate={{ y: [0, -5, 0, 0], opacity: [0.58, 1, 0.58, 0.58] }}
         transition={{
           times: [0, 0.22, 0.46, 1],
-          duration: 1.05,
-          delay: index * 0.13,
+          duration: 1.4,
+          delay: index * (0.13 / 0.75),
           repeat: Infinity,
         }}
       />
     ))}
-  </motion.span>
+  </span>
 );
 
-const TutorReply = ({
-  children,
-  reveal,
-  className,
-}: {
-  children: ReactNode;
-  reveal: boolean;
-  className: string;
-}) => {
-  const body = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState(typingSize);
-  useLayoutEffect(() => {
-    const node = body.current;
-    if (!node) return undefined;
-    // A late question grows this same note bubble without replaying the typing sequence.
-    const measure = () => {
-      const { width, height } = node.getBoundingClientRect();
-      setSize({ width, height });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [reveal]);
-  return (
-    <div className="min-w-0 flex-1 [container-type:inline-size]">
-      <div className={`${className} !p-0`}>
-        <AnimatePresence>{!reveal && <Dots />}</AnimatePresence>
-        <motion.div
-          className="max-w-full overflow-hidden rounded-[19px]"
-          initial={typingSize}
-          animate={reveal ? size : typingSize}
-          transition={{ duration: replyTiming.expansion / 1000, ease: 'easeOut' }}
-        >
-          {reveal && (
-            // Measure the final text column even while the balloon around it is expanding.
-            <motion.div
-              ref={body}
-              className="w-max max-w-[calc(100cqw-2px)] p-[26px] max-[600px]:px-4 max-[600px]:py-[18px]"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.36, delay: 0.12 }}
-            >
-              {children}
-            </motion.div>
-          )}
-        </motion.div>
-      </div>
-    </div>
-  );
+const variants: Variants = {
+  hidden: { opacity: 0, scale: 0.79 },
+  pop: {
+    opacity: [0, 1, 1],
+    scale: [0.79, 1.024, 1],
+    transition: {
+      duration: replyTiming.pop / 1000,
+      times: [0, 0.55, 1],
+      ease: [0.24, 0.65, 0.36, 1],
+    },
+  },
+  paused: { opacity: 0, scale: 0.94, transition: { duration: 0.187 } },
+  settled: { opacity: 1, scale: 1, transition: { duration: 0 } },
 };
-export default TutorReply;
+
+interface BubbleProps {
+  children: ReactNode;
+  className: string;
+  learner: boolean;
+  fresh: boolean;
+  typing: boolean;
+  paused?: boolean;
+}
+
+function phase(fresh: boolean, paused?: boolean) {
+  if (paused) return 'paused';
+  return fresh ? 'pop' : 'settled';
+}
+
+// A new key replaces the dots with a fully laid-out message. Only the tail-anchored
+// transform animates, so both speakers use the same pop regardless of text length.
+const BubbleBody = ({ children, className, learner, fresh, typing, paused }: BubbleProps) => (
+  <motion.div
+    key={typing ? 'dots' : 'message'}
+    className={typing ? `${className} !p-0` : className}
+    style={{ originX: learner ? 1 : 0, originY: '38.5px' }}
+    initial={fresh ? 'hidden' : false}
+    variants={variants}
+    animate={phase(fresh, paused)}
+  >
+    {typing ? <div className="h-[70px] w-[84px]">{!paused && <Dots />}</div> : children}
+  </motion.div>
+);
+export default BubbleBody;

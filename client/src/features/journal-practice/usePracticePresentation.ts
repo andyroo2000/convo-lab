@@ -3,7 +3,7 @@ import type { PracticeSession } from './types';
 import type { Conversation } from './practiceHistory';
 import usePointIntro from './usePointIntro';
 
-export type LessonIntro = 'reading' | 'typing' | 'revealing' | 'settled';
+export type LessonIntro = 'reading' | 'typing' | 'paused' | 'revealing' | 'settled';
 
 type Workflow = Pick<ReturnType<typeof usePracticeSession>, 'busy' | 'interrupted' | 'error'>;
 

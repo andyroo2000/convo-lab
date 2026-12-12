@@ -1,14 +1,13 @@
 import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
-import { replyTiming } from './replyTiming';
 import dialogueOutline from '../journal/dialogueOutline';
 import JournalAvatar from '../journal/JournalAvatar';
-import TutorReply from './TutorReply';
+import BubbleBody from './TutorReply';
 import type { LessonIntro } from './usePracticePresentation';
 import type { ReplyMotion } from './useReplyMotion';
 
-type Incoming = Pick<ReplyMotion, 'receiptId' | 'reveal'>;
+type Incoming = Pick<ReplyMotion, 'paused' | 'reveal'>;
 
 export interface PracticePortraits {
   tutor?: string;
@@ -19,25 +18,28 @@ function portraitLabel(speaker: string, portraits: PracticePortraits) {
   return portraits.narrator ? 'Your selected narrator' : 'You';
 }
 const Person = ({
+  fresh,
   speaker,
   portraits,
 }: {
+  fresh: boolean;
   speaker: 'learner' | 'tutor';
   portraits: PracticePortraits;
 }) => (
-  <div className="practice-person">
+  <motion.div
+    className="practice-person"
+    initial={fresh ? { opacity: 0 } : false}
+    animate={{ opacity: 1 }}
+    transition={{ duration: 0.233 }}
+  >
     <JournalAvatar
       src={speaker === 'tutor' ? portraits.tutor : portraits.narrator}
       alt={portraitLabel(speaker, portraits)}
       className="practice-avatar"
     />
     {speaker === 'tutor' && <span lang="ja">先生</span>}
-  </div>
+  </motion.div>
 );
-function entrance(outgoing?: boolean, incoming?: Incoming) {
-  if (outgoing) return { y: 76, scale: 0.94, opacity: 0.05 };
-  return incoming ? { y: 12, scale: 1, opacity: 0 } : (false as const);
-}
 function rowClasses(speaker: 'tutor' | 'learner', reacted?: boolean) {
   return clsx(
     `practice-row practice-row--${speaker} max-w-[90%] max-[600px]:max-w-[94%]`,
@@ -66,27 +68,22 @@ const PracticeBubble = ({
     reacted && '!pb-6'
   );
   return (
-    <motion.div
+    <div
       className={rowClasses(speaker, reacted)}
       {...(incoming && { 'data-practice-incoming': true, 'aria-live': 'polite' as const })}
       {...(outgoing && { 'data-practice-outgoing': true })}
-      initial={entrance(outgoing, incoming)}
-      animate={{ y: 0, scale: 1, opacity: 1 }}
-      transition={{
-        duration: (outgoing ? replyTiming.outgoing : replyTiming.entrance) / 1000,
-        delay: incoming?.receiptId ? replyTiming.reactionLead / 1000 : 0,
-        ease: 'easeOut',
-      }}
     >
-      <Person speaker={speaker} portraits={portraits} />
-      {incoming ? (
-        <TutorReply reveal={incoming.reveal} className={bubble}>
-          {children}
-        </TutorReply>
-      ) : (
-        <div className={bubble}>{children}</div>
-      )}
-    </motion.div>
+      <Person speaker={speaker} portraits={portraits} fresh={Boolean(incoming || outgoing)} />
+      <BubbleBody
+        learner={speaker === 'learner'}
+        className={bubble}
+        fresh={Boolean(incoming || outgoing)}
+        typing={Boolean(incoming && !incoming.reveal)}
+        paused={incoming?.paused}
+      >
+        {children}
+      </BubbleBody>
+    </div>
   );
 };
 export const TutorPrompt = ({
@@ -102,7 +99,11 @@ export const TutorPrompt = ({
   return (
     <PracticeBubble
       portraits={portraits}
-      incoming={intro === 'settled' ? undefined : { reveal: intro === 'revealing' }}
+      incoming={
+        intro === 'settled'
+          ? undefined
+          : { reveal: intro === 'revealing', paused: intro === 'paused' }
+      }
     >
       {children}
     </PracticeBubble>
