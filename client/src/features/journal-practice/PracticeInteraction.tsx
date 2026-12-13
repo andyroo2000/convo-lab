@@ -13,9 +13,11 @@ const PracticeInteraction = ({
   message,
   setMessage,
   answerField,
+  replayedAnswer,
   waiting = false,
 }: {
   waiting?: boolean;
+  replayedAnswer?: string;
   answerField?: RefObject<HTMLTextAreaElement>;
   ownerId: string;
   session: PracticeSession;
@@ -45,6 +47,7 @@ const PracticeInteraction = ({
       ownerId={ownerId}
       sessionId={session.id}
       step={step}
+      replayedAnswer={replayedAnswer}
       fieldRef={message ? undefined : answerField}
       message={message}
       waiting={waiting}

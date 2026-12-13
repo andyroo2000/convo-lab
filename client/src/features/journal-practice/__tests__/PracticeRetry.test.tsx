@@ -161,7 +161,7 @@ it('leaves a changed follow-up draft intact when replaying the original text', a
   expect(screen.getByRole('textbox')).toHaveValue('新しい質問');
 });
 
-it('clears a successfully retried answer without asking for a new question', async () => {
+it('clears a retried answer in the same focused field without asking a new question', async () => {
   vi.mocked(sendPractice).mockResolvedValue(accepted);
   openLesson();
   const answer = await screen.findByRole('textbox', { name: 'Your answer' });
@@ -170,7 +170,9 @@ it('clears a successfully retried answer without asking for a new question', asy
   expect(await screen.findByRole('alert')).toHaveTextContent('Offline');
   expect(answer).toHaveValue(message);
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  answer.focus();
   await screen.findByText('Try こんにちは.');
+  expect(answer).toHaveFocus();
   const [, sent] = vi.mocked(sendPractice).mock.calls[0];
   expect(sent).not.toHaveProperty('answerStep');
   expect(sendPractice).toHaveBeenLastCalledWith('lesson', sent);

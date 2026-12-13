@@ -30,7 +30,17 @@ export function clearRetriedDraft(owner: string, session: string, step: string, 
   if (readPracticeDraft<string | null>(key, null) === sent) savePracticeDraft(key, '');
 }
 
-export function usePracticeDraft(owner: string, session: string, step: string) {
+export function usePracticeDraft(
+  owner: string,
+  session: string,
+  step: string,
+  replayedAnswer?: string
+) {
   const key = draftKey(owner, session, step);
-  return useChatDraft(key, (name) => readPracticeDraft(name, ''), savePracticeDraft);
+  return useChatDraft(
+    key,
+    (name) => readPracticeDraft(name, ''),
+    savePracticeDraft,
+    replayedAnswer
+  );
 }

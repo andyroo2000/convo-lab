@@ -5,6 +5,7 @@ const PracticeComposer = ({
   ownerId,
   sessionId,
   step,
+  replayedAnswer,
   message,
   onSend,
   waiting,
@@ -13,11 +14,12 @@ const PracticeComposer = ({
   ownerId: string;
   sessionId: string;
   step: string;
+  replayedAnswer?: string;
   message: boolean;
   waiting?: boolean;
   onSend: (text: string) => Promise<boolean>;
 }) => {
-  const draft = usePracticeDraft(ownerId, sessionId, step);
+  const draft = usePracticeDraft(ownerId, sessionId, step, replayedAnswer);
   const labels = message
     ? { input: 'Message your tutor', send: 'Send message', placeholder: '先生にメッセージ…' }
     : { input: 'Your answer', send: 'Send answer' };

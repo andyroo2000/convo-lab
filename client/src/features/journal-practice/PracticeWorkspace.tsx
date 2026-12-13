@@ -127,7 +127,7 @@ const PracticeContent = ({
           <Recovery workflow={workflow} onMessageSent={() => setMessage(false)} />
           {showInteraction && (
             <PracticeInteraction
-              key={workflow.replayedAnswer}
+              replayedAnswer={workflow.replayedAnswer}
               answerField={exit.field}
               ownerId={ownerId}
               session={session}

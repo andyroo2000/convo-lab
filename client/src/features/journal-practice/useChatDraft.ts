@@ -4,21 +4,24 @@ import { useState } from 'react';
 export default function useChatDraft(
   key: string,
   read: (key: string) => string,
-  write: (key: string, text: string) => void
+  write: (key: string, text: string) => void,
+  revision?: string
 ) {
-  const [draft, update] = useState(() => ({ key, text: read(key) }));
-  if (draft.key !== key) update({ key, text: read(key) });
+  // A successful retry can clear the stored answer without changing the question.
+  const load = () => ({ key, revision, text: read(key) });
+  const [draft, update] = useState(load);
+  if (draft.key !== key || draft.revision !== revision) update(load());
 
   function setText(text: string) {
     write(key, text);
-    update({ key, text });
+    update({ key, revision, text });
   }
 
   function clearSent(sent: string) {
     // The tutor can move to a new question before this request resolves.
     if (read(key) === sent) write(key, '');
     update((current) =>
-      current.key === key && current.text === sent ? { key, text: '' } : current
+      current.key === key && current.text === sent ? { ...current, text: '' } : current
     );
   }
 
