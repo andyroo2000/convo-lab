@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import useChatDraft from './useChatDraft';
 import type { PracticeSession } from './types';
 
 export function readPracticeDraft<T>(key: string, fallback: T): T {
@@ -30,14 +30,17 @@ export function clearRetriedDraft(owner: string, session: string, step: string, 
   if (readPracticeDraft<string | null>(key, null) === sent) savePracticeDraft(key, '');
 }
 
-export function usePracticeDraft(owner: string, session: string, step: string) {
+export function usePracticeDraft(
+  owner: string,
+  session: string,
+  step: string,
+  replayedAnswer?: string
+) {
   const key = draftKey(owner, session, step);
-  const [text, update] = useState(() => readPracticeDraft(key, ''));
-  return {
-    text,
-    setText(value: string) {
-      savePracticeDraft(key, value);
-      update(value);
-    },
-  };
+  return useChatDraft(
+    key,
+    (name) => readPracticeDraft(name, ''),
+    savePracticeDraft,
+    replayedAnswer
+  );
 }

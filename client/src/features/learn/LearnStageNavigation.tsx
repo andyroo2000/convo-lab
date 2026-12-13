@@ -12,32 +12,44 @@ type Props = {
   onNavigate: (action: LearnAction) => void;
 };
 
-function position({ state, nextStep }: LearnSession, lesson: LearnLesson) {
+function position({ state, nextStep, stepIndex }: LearnSession, lesson: LearnLesson) {
   const { phase, index } = state;
   const { checkCount, exerciseCount } = lesson;
+  if (stepIndex !== undefined) return { index: stepIndex, count: checkCount + exerciseCount };
   if (phase === 'check') return { index, count: checkCount };
   if (phase === 'exercise') return { index, count: exerciseCount };
   const count = exerciseCount || checkCount;
   return { index: phase === 'ready' ? (nextStep?.index ?? 0) : count - 1, count };
 }
 
-function afterExplanation(session: LearnSession, lesson: LearnLesson) {
-  const { reviewing } = session.state;
+const nextExplanation = { label: 'Next explanation', short: 'Next' };
+const nextQuestion = { label: 'Next question', short: 'Next' };
+const finishLesson = { label: 'Finish lesson', short: 'Finish', finish: true };
+
+function explanationLabel({ reviewing, index }: LearnSession['state'], lesson: LearnLesson) {
+  if (index + 1 < lesson.checkCount) return nextExplanation;
   if (reviewing) return { label: 'Finish review', short: 'Finish', finish: true };
-  if (!lesson.exerciseCount) return { label: 'Finish lesson', short: 'Finish', finish: true };
-  return { label: 'Continue to workbook', short: 'Next' };
+  return lesson.exerciseCount ? { label: 'Continue to workbook', short: 'Next' } : finishLesson;
+}
+
+function guidedLabel({ nextStep, state }: LearnSession) {
+  if (!nextStep) return { label: 'Continue', short: 'Next' };
+  if (nextStep.phase === 'check') return nextExplanation;
+  if (nextStep.phase === 'complete') return finishLesson;
+  return state.phase === 'check' ? { label: 'Try it', short: 'Try it' } : nextQuestion;
+}
+
+function workbookLabel(index: number, count: number) {
+  return index + 1 < count ? nextQuestion : { label: 'Finish set', short: 'Finish', finish: true };
 }
 
 function advanceLabel(session: LearnSession, lesson: LearnLesson) {
   const { phase, index } = session.state;
   if (phase === 'complete') return { label: 'Review explanations', short: 'Review' };
+  if (session.stepIndex !== undefined) return guidedLabel(session);
   if (phase === 'ready') return { label: 'Start workbook', short: 'Start' };
-  if (phase === 'exercise')
-    return index + 1 < lesson.exerciseCount
-      ? { label: 'Next question', short: 'Next' }
-      : { label: 'Finish set', short: 'Finish', finish: true };
-  if (index + 1 < lesson.checkCount) return { label: 'Next explanation', short: 'Next' };
-  return afterExplanation(session, lesson);
+  if (phase === 'exercise') return workbookLabel(index, lesson.exerciseCount);
+  return explanationLabel(session.state, lesson);
 }
 
 function forward({ session, lesson, busy, onNavigate }: Props): LessonAction {

@@ -10,6 +10,7 @@ interface Props {
   session: LearnSession;
   lesson: LearnLesson;
   tutor?: JournalTutor;
+  narrator?: string;
   flow: ReturnType<typeof useLearnStepFocus>;
   reply: ReturnType<typeof useLearnReply>;
 }
@@ -24,8 +25,9 @@ function groupTurns(turns: LearnTurn[]) {
   return groups;
 }
 
-const LearnLessonConversation = ({ session, lesson, tutor, flow, reply }: Props) => {
+const LearnLessonConversation = ({ session, lesson, tutor, narrator, flow, reply }: Props) => {
   const { current, steps, intro } = flow;
+  const guided = session.stepIndex !== undefined;
   const { motion, turns } = reply;
   const { pendingText, paused, reveal } = motion ?? {};
   const groups = groupTurns(turns);
@@ -38,9 +40,9 @@ const LearnLessonConversation = ({ session, lesson, tutor, flow, reply }: Props)
           {step.bridgeFrom && previous[index - 1]?.key === step.bridgeFrom && (
             <PointBridge portraits={portraits} />
           )}
-          <LearnQuestion session={step} lesson={lesson} tutor={tutor} historical />
+          <LearnQuestion session={step} lesson={lesson} tutor={tutor} guided={guided} historical />
           {groups.get(step.key)?.map((turn) => (
-            <LearnExchange key={turn.id} turn={turn} tutor={tutor} />
+            <LearnExchange key={turn.id} turn={turn} tutor={tutor} narrator={narrator} />
           ))}
         </div>
       ))}
@@ -51,6 +53,7 @@ const LearnLessonConversation = ({ session, lesson, tutor, flow, reply }: Props)
             session={session}
             lesson={lesson}
             tutor={tutor}
+            guided={guided}
             intro={intro.question}
             notes={intro.notes}
           />
@@ -60,6 +63,7 @@ const LearnLessonConversation = ({ session, lesson, tutor, flow, reply }: Props)
         turns={turns}
         stepKey={current.key}
         tutor={tutor}
+        narrator={narrator}
         pending={pendingText ?? undefined}
         typing={reply.typing}
         paused={paused}

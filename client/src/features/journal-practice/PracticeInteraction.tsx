@@ -13,7 +13,11 @@ const PracticeInteraction = ({
   message,
   setMessage,
   answerField,
+  replayedAnswer,
+  waiting = false,
 }: {
+  waiting?: boolean;
+  replayedAnswer?: string;
   answerField?: RefObject<HTMLTextAreaElement>;
   ownerId: string;
   session: PracticeSession;
@@ -27,10 +31,9 @@ const PracticeInteraction = ({
     if (result) setMessage(false);
     return Boolean(result);
   };
-  if (session.state.phase !== 'exercise' && !message) {
+  if (session.state.phase === 'explanation' && !message) {
     return (
       <PracticeControls
-        state={session.state}
         busy={busy}
         send={(action) => {
           workflow.send(action).catch(() => undefined);
@@ -41,12 +44,13 @@ const PracticeInteraction = ({
   const step = draftStep(session, message);
   return (
     <PracticeComposer
-      key={`${session.id}:${step}`}
       ownerId={ownerId}
       sessionId={session.id}
       step={step}
+      replayedAnswer={replayedAnswer}
       fieldRef={message ? undefined : answerField}
       message={message}
+      waiting={waiting}
       busy={busy}
       onSend={reply}
       onCancel={message ? () => setMessage(false) : undefined}

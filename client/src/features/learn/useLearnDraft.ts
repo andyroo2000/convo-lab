@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import useChatDraft from '../journal-practice/useChatDraft';
 
 interface Draft {
   text: string;
@@ -38,17 +38,5 @@ export function clearMatchingDraft(storageKey: string, sent: string) {
 }
 
 export default function useLearnDraft(storageKey: string) {
-  const [text, update] = useState(() => readDraft(storageKey).text);
-  return {
-    text,
-    setText(value: string) {
-      writeDraft(storageKey, value);
-      update(value);
-    },
-    clearSent(sent: string) {
-      // A reply can arrive after changing steps or starting a different draft.
-      clearMatchingDraft(storageKey, sent);
-      update((current) => (current === sent ? '' : current));
-    },
-  };
+  return useChatDraft(storageKey, (key) => readDraft(key).text, writeDraft);
 }

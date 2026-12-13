@@ -30,7 +30,7 @@ function useFollowUp(session: PracticeSession, view: ReturnType<typeof usePracti
   useEffect(() => {
     setMessage(false);
   }, [topic, finished]);
-  const showInteraction = message ? view.available : view.choices || view.composer;
+  const showInteraction = view.composer || (message ? view.available : view.choices);
   return { message, setMessage, askTutor, showInteraction };
 }
 
@@ -127,10 +127,12 @@ const PracticeContent = ({
           <Recovery workflow={workflow} onMessageSent={() => setMessage(false)} />
           {showInteraction && (
             <PracticeInteraction
+              replayedAnswer={workflow.replayedAnswer}
               answerField={exit.field}
               ownerId={ownerId}
               session={session}
               workflow={controls}
+              waiting={!view.available}
               message={message}
               setMessage={setMessage}
             />

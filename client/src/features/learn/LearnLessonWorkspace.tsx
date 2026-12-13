@@ -9,7 +9,7 @@ import useLearnAdvance from './useLearnAdvance';
 import useLearnSession from './useLearnSession';
 import useLearnStepFocus from './useLearnStepFocus';
 import useLearnReply from './useLearnReply';
-import useLearnTutor from './useLearnTutor';
+import { useLearnPortraits } from './useLearnTutor';
 import LearnComposer from './LearnComposer';
 import LearnLessonConversation from './LearnLessonConversation';
 import { LearnSessionFeedback } from './LearnSessionControls';
@@ -20,7 +20,7 @@ type Workflow = ReturnType<typeof useLearnSession>;
 type ActiveProps = Props & { query: Workflow; session: LearnSession };
 
 const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
-  const tutor = useLearnTutor(ownerId);
+  const { tutor, narrator } = useLearnPortraits(ownerId);
   const [typography] = useState(readTypography);
   const flow = useLearnStepFocus(session, query);
   const prefix = `learn-draft:${ownerId}:${session.id}:`;
@@ -45,6 +45,7 @@ const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
         session={session}
         lesson={lesson}
         tutor={tutor}
+        narrator={narrator}
         flow={flow}
         reply={reply}
       />
@@ -57,7 +58,7 @@ const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
           onReload={() => query.refetch()}
         />
         <LearnComposer
-          key={`${advance.storageKey}:${advance.generation}`}
+          key={advance.generation}
           fieldRef={advance.field}
           storageKey={advance.storageKey}
           busy={busy}

@@ -14,7 +14,13 @@ import type { PracticeAction, PracticeRequest, PracticeSession } from './types';
 
 // The step is stored only on this device. The server requires the exact original
 // request on replay, even if the user has reopened a newer session version.
-type PendingRequest = PracticeRequest & { messageStep?: string };
+type PendingRequest = PracticeRequest & { messageStep?: string; answerStep?: string };
+
+function rememberStep(session: PracticeSession, input: PracticeRequest): PendingRequest {
+  if (input.action === 'message') return { ...input, messageStep: draftStep(session, true) };
+  if (input.action === 'answer') return { ...input, answerStep: draftStep(session, false) };
+  return input;
+}
 
 // A restart reuses the session ID and question IDs, including question-0.
 // Clear only this session's old point drafts and leave pending requests alone.
@@ -37,6 +43,7 @@ export default function usePracticeSession(ownerId: string, id: string) {
   const storageKey = `${prefix}pending`;
   const pending = useRef(readPracticeDraft<PendingRequest | null>(storageKey, null));
   const [sending, setSending] = useState(false);
+  const [replayedAnswer, setReplayedAnswer] = useState<string>();
   const [error, setError] = useState<string | null>(null);
   const query = useQuery({
     queryKey,
@@ -84,12 +91,17 @@ export default function usePracticeSession(ownerId: string, id: string) {
       requestId: crypto.randomUUID(),
       expectedVersion: session.version,
     };
-    remember(action === 'message' ? { ...input, messageStep: draftStep(session, true) } : input);
+    remember(rememberStep(session, input));
     return run(() => sendPractice(id, input));
   }
   async function replay(input: PendingRequest, onMessageSent?: () => void) {
-    const { messageStep, ...request } = input;
+    const { messageStep, answerStep, ...request } = input;
     const result = await sendPractice(id, request);
+    if (request.action === 'answer' && answerStep) {
+      // Retry runs outside the composer. Reload the saved draft after it succeeds.
+      clearRetriedDraft(ownerId, id, answerStep, request.text);
+      setReplayedAnswer(request.requestId);
+    }
     if (request.action === 'message') {
       const step = messageStep ?? draftStep(session ?? result, true);
       clearRetriedDraft(ownerId, id, step, request.text);
@@ -104,6 +116,7 @@ export default function usePracticeSession(ownerId: string, id: string) {
   }
   return {
     session,
+    replayedAnswer,
     send,
     retry,
     refresh: async () => {

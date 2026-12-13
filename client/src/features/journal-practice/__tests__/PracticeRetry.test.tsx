@@ -132,7 +132,7 @@ it.each(['in place', 'after reopening'])(
     expect(sendPractice).toHaveBeenLastCalledWith('lesson', input);
     expect(input).not.toHaveProperty('messageStep');
     expect(screen.getAllByText(message)).toHaveLength(1);
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Your answer' })).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Finish practice' })).toBeEnabled();
     await askTutor();
     expect(screen.getByRole('textbox')).toHaveValue('');
@@ -159,4 +159,22 @@ it('leaves a changed follow-up draft intact when replaying the original text', a
   await screen.findByText('Try こんにちは.');
   await askTutor();
   expect(screen.getByRole('textbox')).toHaveValue('新しい質問');
+});
+
+it('clears a retried answer in the same focused field without asking a new question', async () => {
+  vi.mocked(sendPractice).mockResolvedValue(accepted);
+  openLesson();
+  const answer = await screen.findByRole('textbox', { name: 'Your answer' });
+  fireEvent.change(answer, { target: { value: message } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Offline');
+  expect(answer).toHaveValue(message);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  answer.focus();
+  await screen.findByText('Try こんにちは.');
+  expect(answer).toHaveFocus();
+  const [, sent] = vi.mocked(sendPractice).mock.calls[0];
+  expect(sent).not.toHaveProperty('answerStep');
+  expect(sendPractice).toHaveBeenLastCalledWith('lesson', sent);
+  expect(screen.getByRole('textbox', { name: 'Your answer' })).toHaveValue('');
 });

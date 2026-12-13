@@ -5,6 +5,7 @@ import type usePracticeExit from './usePracticeExit';
 
 const exitDescription = {
   workbook: 'Moving on will discard your unsent reply to this question.',
+  another: 'Starting another question will discard your unsent answer.',
   next: 'Moving to the next point will discard your unsent answer.',
   finish: 'Finishing practice will discard your unsent answer.',
 };

@@ -36,6 +36,7 @@ export default function useLearnSession(ownerId: string, lessonId: string) {
             reviewing: next.reviewing ?? previous.state.reviewing,
             completed: next.completed ?? previous.state.completed,
           },
+          stepIndex: next.stepIndex,
           prompt: next.prompt,
           nextStep: null,
         });
@@ -70,7 +71,7 @@ export default function useLearnSession(ownerId: string, lessonId: string) {
         mutation.variables.action
       ),
     advancing:
-      mutation.variables?.action === 'next' &&
+      (mutation.variables?.action === 'next' || mutation.variables?.action === 'message') &&
       (mutation.isPending || mutation.data?.version === query.data?.version),
     restartVersion: mutation.variables?.action === 'restart' ? mutation.data?.version : undefined,
     sendError: mutation.error,

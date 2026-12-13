@@ -7,7 +7,7 @@ import LearnLessonWorkspace from '../LearnLessonWorkspace';
 import { getLearnSession, openLearnLesson, sendLearnTurn } from '../learnApi';
 import type { LearnLesson, LearnSession } from '../types';
 
-vi.mock('../useLearnTutor', () => ({ default: () => undefined }));
+vi.mock('../useLearnTutor', () => ({ useLearnPortraits: () => ({ narrator: '/narrator.png' }) }));
 vi.mock('../learnApi', () => ({
   getLearnSession: vi.fn(),
   openLearnLesson: vi.fn(),

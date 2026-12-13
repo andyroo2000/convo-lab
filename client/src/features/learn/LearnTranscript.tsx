@@ -11,6 +11,7 @@ interface TranscriptProps {
   turns: LearnTurn[];
   stepKey: string;
   tutor?: JournalTutor;
+  narrator?: string;
 }
 
 interface Delivery {
@@ -57,27 +58,31 @@ const LearnerReply = ({ turn }: { turn: LearnTurn | string }) => {
 export const LearnExchange = ({
   turn,
   tutor,
+  narrator,
   intro,
   outgoing,
 }: {
   turn: LearnTurn | string;
   tutor?: JournalTutor;
+  narrator?: string;
   intro?: LessonIntro;
   outgoing?: boolean;
 }) => {
   const pending = typeof turn === 'string';
   return (
     <article tabIndex={-1}>
-      <PracticeBubble speaker="learner" portraits={{}} outgoing={outgoing}>
+      <PracticeBubble speaker="learner" portraits={{ narrator }} outgoing={outgoing}>
         <LearnerReply turn={turn} />
       </PracticeBubble>
-      <LearnTutorCard tutor={tutor} intro={intro}>
-        {!pending && (
-          <p className="practice-speech">
-            <JournalRuby text={turn.message} />
-          </p>
-        )}
-      </LearnTutorCard>
+      {(pending || turn.kind !== 'acknowledge') && (
+        <LearnTutorCard tutor={tutor} intro={intro}>
+          {!pending && (
+            <p className="practice-speech">
+              <JournalRuby text={turn.message} />
+            </p>
+          )}
+        </LearnTutorCard>
+      )}
     </article>
   );
 };
@@ -88,7 +93,13 @@ function replyPhase({ typing, paused, reveal }: Delivery, pending: boolean): Les
   return pending ? 'reading' : 'settled';
 }
 
-const LearnTranscript = ({ turns, stepKey, tutor, ...delivery }: TranscriptProps & Delivery) => {
+const LearnTranscript = ({
+  turns,
+  stepKey,
+  tutor,
+  narrator,
+  ...delivery
+}: TranscriptProps & Delivery) => {
   const reduced = useReducedMotion();
   const current = turns.filter((turn) => turn.stepKey === stepKey);
   const { pending } = delivery;
@@ -105,6 +116,7 @@ const LearnTranscript = ({ turns, stepKey, tutor, ...delivery }: TranscriptProps
           key={`${stepKey}:${current[index - 1]?.id ?? 'start'}`}
           turn={turn}
           tutor={tutor}
+          narrator={narrator}
           outgoing={typeof turn === 'string' && !reduced}
           intro={
             index === rows.length - 1 ? replyPhase(delivery, pending !== undefined) : 'settled'

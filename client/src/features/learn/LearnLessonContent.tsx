@@ -15,6 +15,7 @@ interface QuestionProps {
   intro?: LessonIntro;
   notes?: LessonIntro;
   historical?: boolean;
+  guided?: boolean;
 }
 
 export const LearnReference = ({ lesson }: { lesson: LearnLesson }) => (
@@ -48,6 +49,10 @@ export const WorkbookPrompt = ({
   </LearnTutorCard>
 );
 
+function practiceLabel(index: number, count: number, guided?: boolean) {
+  return guided ? 'Practice' : `Workbook question ${index + 1} of ${count}`;
+}
+
 export const LearnQuestion = ({
   session,
   lesson,
@@ -55,6 +60,7 @@ export const LearnQuestion = ({
   intro,
   notes,
   historical,
+  guided,
 }: QuestionProps) => {
   const { phase, index } = session.state;
   const { prompt } = session;
@@ -94,7 +100,7 @@ export const LearnQuestion = ({
       prompt={historical ? { ...prompt, sourceAudio: undefined } : prompt}
       tutor={tutor}
       intro={intro}
-      position={`Workbook question ${index + 1} of ${lesson.exerciseCount}`}
+      position={practiceLabel(index, lesson.exerciseCount, guided)}
     />
   );
 };

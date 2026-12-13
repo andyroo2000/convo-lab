@@ -12,16 +12,29 @@ type Props = {
 
 const PracticeOptions = ({ session, workflow, askTutor }: Props) => {
   if (!askTutor || workflow.busy) return <span className="w-10" />;
+  function choose(button: HTMLButtonElement, action: 'another' | 'finish') {
+    button.closest('details')?.removeAttribute('open');
+    workflow.send(action).catch(() => undefined);
+  }
   return (
     <JournalOverflow label="Practice options">
       <button type="button" className="journal-menu-item" onClick={askTutor}>
         Ask your tutor
       </button>
+      {session.state.phase === 'feedback' && (
+        <button
+          type="button"
+          className="journal-menu-item"
+          onClick={(event) => choose(event.currentTarget, 'another')}
+        >
+          Try another question
+        </button>
+      )}
       {hasNextPoint(session.state) && (
         <button
           type="button"
           className="journal-menu-item"
-          onClick={() => workflow.send('finish').catch(() => undefined)}
+          onClick={(event) => choose(event.currentTarget, 'finish')}
         >
           Finish for now
         </button>

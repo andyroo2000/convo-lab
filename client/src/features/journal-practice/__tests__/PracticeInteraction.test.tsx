@@ -68,12 +68,13 @@ it('gives a direct question the answer bar alone', async () => {
   expect(send).toHaveBeenCalledExactlyOnceWith('answer', { text: '今日です。' });
 });
 
-it.each([0, 1])('keeps only the practice action in the feedback dock at index %i', (topicIndex) => {
+it.each([0, 1])('accepts a revised answer after feedback at index %i', async (topicIndex) => {
   const { send } = mount('feedback', { topicIndex });
-  expect(screen.queryByRole('textbox')).toBeNull();
-  expect(screen.getAllByRole('button')).toHaveLength(1);
-  click('Keep practicing');
-  expect(send).toHaveBeenCalledExactlyOnceWith('another');
+  const field = screen.getByRole('textbox', { name: 'Your answer' });
+  fireEvent.change(field, { target: { value: 'クッキーをください。' } });
+  click('Send answer');
+  await waitFor(() => expect(field).toHaveValue(''));
+  expect(send).toHaveBeenCalledExactlyOnceWith('answer', { text: 'クッキーをください。' });
 });
 
 it('preserves a follow-up after closing, escaping and reloading until sent', async () => {
@@ -85,19 +86,19 @@ it('preserves a follow-up after closing, escaping and reloading until sent', asy
   expect(screen.queryByText('Keep practicing')).toBeNull();
   fireEvent.change(input, { target: { value: draft } });
   click('Cancel message');
-  expect(screen.queryByRole('textbox')).toBeNull();
-  expect(screen.getByText('Keep practicing')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Your answer' })).toHaveValue('');
+  expect(screen.getByRole('textbox', { name: 'Your answer' })).toBeVisible();
   expect(view.send).not.toHaveBeenCalled();
   view.unmount();
   const reopened = openMessage();
   fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
-  expect(screen.getByText('Keep practicing')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Your answer' })).toBeVisible();
   expect(reopened.send).not.toHaveBeenCalled();
   reopened.unmount();
   const sent = openMessage();
   expect(screen.getByRole('textbox')).toHaveValue(draft);
   click('Send message');
-  await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+  await screen.findByRole('textbox', { name: 'Your answer' });
   expect(sent.send).toHaveBeenCalledExactlyOnceWith('message', { text: draft });
   sent.unmount();
   openMessage();

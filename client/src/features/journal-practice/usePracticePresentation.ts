@@ -8,7 +8,7 @@ export type LessonIntro = 'reading' | 'typing' | 'paused' | 'revealing' | 'settl
 type Workflow = Pick<ReturnType<typeof usePracticeSession>, 'busy' | 'interrupted' | 'error'>;
 
 function hasQuestion({ phase, turns }: PracticeSession['state']) {
-  return phase === 'exercise' && turns.length > 0;
+  return ['exercise', 'feedback'].includes(phase) && turns.length > 0;
 }
 
 function usePracticeIntro(session: Conversation, pending: boolean, inactive: boolean) {
@@ -48,8 +48,8 @@ export default function usePracticePresentation(
     resetScroll,
     status,
     choices: available && !recovery,
-    // A failed or interrupted submission must keep the learner's draft visible.
-    composer: available && hasQuestion(session.state),
+    // Keep the same field through pending work, feedback and the next question.
+    composer: hasQuestion(session.state),
     available,
   };
 }
