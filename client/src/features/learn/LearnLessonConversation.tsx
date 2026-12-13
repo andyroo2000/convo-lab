@@ -26,7 +26,7 @@ function groupTurns(turns: LearnTurn[]) {
 }
 
 const LearnLessonConversation = ({ session, lesson, tutor, narrator, flow, reply }: Props) => {
-  const { current, steps, intro } = flow;
+  const { current, steps, intro, feedbackId } = flow;
   const guided = session.stepIndex !== undefined;
   const { motion, turns } = reply;
   const { pendingText, paused, reveal } = motion ?? {};
@@ -42,11 +42,17 @@ const LearnLessonConversation = ({ session, lesson, tutor, narrator, flow, reply
           )}
           <LearnQuestion session={step} lesson={lesson} tutor={tutor} guided={guided} historical />
           {groups.get(step.key)?.map((turn) => (
-            <LearnExchange key={turn.id} turn={turn} tutor={tutor} narrator={narrator} />
+            <LearnExchange
+              key={turn.id}
+              turn={turn}
+              tutor={tutor}
+              narrator={narrator}
+              feedbackRef={turn.id === feedbackId ? intro.ref : undefined}
+            />
           ))}
         </div>
       ))}
-      <div key={current.key} ref={intro.ref} className="scroll-mt-[164px]">
+      <div key={current.key} ref={feedbackId ? undefined : intro.ref} className="scroll-mt-[164px]">
         {current.bridgeFrom && <PointBridge portraits={portraits} intro={intro.bridge} />}
         <div id="learn-current-step">
           <LearnQuestion

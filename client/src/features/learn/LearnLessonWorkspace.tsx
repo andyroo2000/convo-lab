@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { readTypography, typographyStyle } from '../journal/journalTypography';
 import PracticeDock from '../journal-practice/PracticeDock';
@@ -18,6 +19,19 @@ import type { LearnLesson, LearnSession } from './types';
 type Props = { ownerId: string; lesson: LearnLesson };
 type Workflow = ReturnType<typeof useLearnSession>;
 type ActiveProps = Props & { query: Workflow; session: LearnSession };
+
+const AnswerOptions = ({ onContinue }: { onContinue: () => void }) => (
+  <div className="mx-auto flex max-w-[962px] items-center justify-between gap-3 px-4 text-sm text-[#39582d] [.dark_&]:text-[#d5e8c7]">
+    <span>Revise your answer or ask a question below.</span>
+    <button
+      type="button"
+      className="flex min-h-11 shrink-0 items-center gap-1.5 font-medium hover:underline"
+      onClick={onContinue}
+    >
+      Move on <ArrowRight size={16} aria-hidden="true" />
+    </button>
+  </div>
+);
 
 const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
   const { tutor, narrator } = useLearnPortraits(ownerId);
@@ -51,6 +65,9 @@ const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
       />
       <div ref={reply.end} />
       <PracticeDock>
+        {!busy && session.state.phase === 'exercise' && session.state.answered && (
+          <AnswerOptions onContinue={() => advance.navigate('next')} />
+        )}
         <LearnSessionFeedback
           busy={query.busy}
           error={query.sendError}
