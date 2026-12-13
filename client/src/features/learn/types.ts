@@ -45,6 +45,7 @@ export interface LearnTurn {
 export interface LearnSession {
   id: string;
   lessonId: string;
+  stepIndex?: number;
   version: number;
   state: {
     phase: 'check' | 'ready' | 'exercise' | 'complete';
@@ -57,6 +58,7 @@ export interface LearnSession {
   };
   prompt: LearnPrompt | null;
   nextStep?: {
+    stepIndex?: number;
     phase: LearnSession['state']['phase'];
     index: number;
     prompt: LearnPrompt | null;

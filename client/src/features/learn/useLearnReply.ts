@@ -3,6 +3,7 @@ import { useReducedMotion } from 'framer-motion';
 import useReplyClock, { type Submission } from '../journal-practice/useReplyClock';
 import { showStaticReply, useLiveScroll } from '../journal-practice/useReplyScroll';
 import { replyTiming } from '../journal-practice/replyTiming';
+import learnStepKey from './learnStepKey';
 import type { LearnAction, LearnSession } from './types';
 
 type Send = (action: LearnAction, text?: string) => Promise<LearnSession>;
@@ -35,8 +36,14 @@ function useSubmission(session: LearnSession, send: Send) {
     });
     try {
       const result = await send(action, text);
-      // An acknowledged replay can return the current snapshot without a new exchange.
-      if (result.state.turns.length <= count) setRequest(undefined);
+      // A check-in can advance in the same response. Leave the new step's scroll
+      // and typing sequence to the lesson instead of replaying the old reply.
+      if (
+        result.state.turns.length <= count ||
+        learnStepKey(result.state) !== learnStepKey(session.state)
+      ) {
+        setRequest(undefined);
+      }
       return result;
     } catch (error) {
       setRequest(undefined);

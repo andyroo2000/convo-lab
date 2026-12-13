@@ -177,6 +177,15 @@
   border-color: currentColor;
   padding-inline: 14px;
 }
+.learn-lesson .practice-bubble {
+  padding: 12px 20px;
+}
+.learn-lesson .practice-bubble::before {
+  top: min(30px, calc(50% - 8.5px));
+}
+.learn-lesson .practice-row {
+  margin-block: 20px;
+}
 .learn-lesson .practice-person svg {
   padding: 16%;
   color: #64795b;
@@ -215,7 +224,13 @@
   .learn-lesson .practice-person > span {
     font-size: 14px;
   }
+  .learn-lesson .practice-bubble {
+    padding: 10px 14px;
+  }
+  .learn-lesson .practice-row {
+    margin-block: 16px;
+  }
   .learn-lesson .practice-bubble::before {
-    top: 18px;
+    top: min(18px, calc(50% - 8.5px));
   }
 }

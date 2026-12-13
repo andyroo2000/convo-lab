@@ -13,6 +13,7 @@ type TutorChange = { tutorId: JournalTutor['id'] } | { feedbackLevel: FeedbackLe
 export interface TutorPreferences {
   selectedId: string | null;
   feedbackLevel?: FeedbackLevel;
+  narratorAvatarUrl?: string;
   tutors: JournalTutor[];
 }
 export function feedbackForNewEntries(preferences: TutorPreferences): FeedbackLevel {
