@@ -38,6 +38,16 @@ const JournalPreferences = ({
   const [choosing, setChoosing] = useState(false);
   const client = useQueryClient();
   const openDialog = useDialogDismissal(dialog);
+  const openPreferences = (item: HTMLButtonElement) => {
+    // The menu item lives in a portal. Let its account toggle close the menu
+    // and restore focus to that visible toggle when the dialog is dismissed.
+    const account = item
+      .closest('nav')
+      ?.querySelector<HTMLButtonElement>('.journal-account-trigger[aria-expanded="true"]');
+    account?.click();
+    setChoosing(true);
+    openDialog(account ?? item);
+  };
   const close = () => {
     dialog.current?.close();
     setChoosing(false);
@@ -53,10 +63,7 @@ const JournalPreferences = ({
         aria-label="Tutor preferences"
         aria-describedby={summaryId}
         aria-haspopup="dialog"
-        onClick={(event) => {
-          setChoosing(true);
-          openDialog(event.currentTarget);
-        }}
+        onClick={(event) => openPreferences(event.currentTarget)}
       >
         <UserRound size={18} aria-hidden="true" />
         <span className="flex-1">
