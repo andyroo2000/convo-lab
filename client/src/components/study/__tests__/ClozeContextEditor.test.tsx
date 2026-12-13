@@ -78,18 +78,19 @@ beforeEach(() => {
 describe('Context authoring', () => {
   it('opens the linked example and saves edits to its own revision', async () => {
     render(<LinkedClozeContextEditor targetId="target-1" contextId={original.id} />);
-    const sentence = await screen.findByDisplayValue(original.published!.sentence);
-    fireEvent.change(sentence, { target: { value: 'テストです。' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(changeClozeContext).toHaveBeenLastCalledWith(
-      'target-1',
-      original.id,
-      expect.objectContaining({
-        action: 'save',
-        expectedVersion: original.editorVersion,
-        content: expect.objectContaining({ sentence: 'テストです。' }),
-      })
-    );
+    const sentence = await screen.findByDisplayValue('雨で試合を[延期しました]。');
+    expect(screen.queryByRole('button', { name: 'Publish draft' })).not.toBeInTheDocument();
+    fireEvent.change(sentence, { target: { value: '雨で[試合]を延期しました。' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect(changeClozeContext).toHaveBeenCalledWith('target-1', original.id, {
+      action: 'save',
+      expectedVersion: original.editorVersion,
+      content: { ...original.published, blank_start: 2, blank_length: 2 },
+    });
+    expect(changeClozeContext).toHaveBeenLastCalledWith('target-1', original.id, {
+      action: 'publish',
+      expectedVersion: 1,
+    });
   });
 
   it('copies a source by canonical sync identity and its actual revision', async () => {

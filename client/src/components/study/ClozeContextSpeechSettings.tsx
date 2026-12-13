@@ -20,15 +20,16 @@ const ClozeContextSpeechSettings = ({ content, onChange, generationBusy, onGener
         value={content.voice_id ?? ''}
         onChange={(voice) => update('voice_id', voice || null)}
       />
-      <label className="block space-y-1" htmlFor="cloze-pronunciation">
-        <span>{t('clozeContexts.pronunciation')}</span>
+      <details open={Boolean(content.pronunciation) || undefined}>
+        <summary className="cursor-pointer text-sm">{t('clozeContexts.pronunciation')}</summary>
         <input
           id="cloze-pronunciation"
+          aria-label={t('clozeContexts.pronunciation')}
           className="w-full rounded-lg border p-3"
           value={content.pronunciation ?? ''}
           onChange={(event) => update('pronunciation', event.target.value)}
         />
-      </label>
+      </details>
       <div className="flex flex-wrap gap-2">
         {(['reading', 'speech'] as const).map((kind) => (
           <button

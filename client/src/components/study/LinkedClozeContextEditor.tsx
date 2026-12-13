@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ulid } from 'ulid';
 import { changeClozeContext, getClozeContexts, type ClozeContext } from '../../lib/clozeContextApi';
-import ClozeContextEditor from './ClozeContextEditor';
+import ClozeExampleEditor from './ClozeExampleEditor';
 
 async function findEditableExample(targetId: string, contextId: string) {
   const { contexts } = await getClozeContexts(targetId);
-  return contexts.find((item) => item.id === contextId && !item.removedAt);
+  return contexts.find((item) => item.id === contextId && !item.removedAt && !item.disabledAt);
 }
 
 function useExamplePreview(targetId: string, contextId: string) {
@@ -44,23 +44,53 @@ function useExamplePreview(targetId: string, contextId: string) {
   return { context, error, retry: () => setRetry((count) => count + 1) };
 }
 
+interface Props {
+  targetId: string;
+  contextId: string;
+  onClose?: () => void;
+  onPreviewed?: () => void;
+  onSaved?: () => void;
+}
+
 const LinkedClozeContextEditor = ({
   targetId,
   contextId,
-}: {
-  targetId: string;
-  contextId: string;
-}) => {
+  onClose,
+  onPreviewed,
+  onSaved,
+}: Props) => {
   const { t } = useTranslation('study');
   const { context, error, retry } = useExamplePreview(targetId, contextId);
-  if (context) return <ClozeContextEditor targetId={targetId} initialContext={context} />;
-  if (!error) return null;
+  useEffect(() => {
+    if (context) onPreviewed?.();
+  }, [context, onPreviewed]);
+  if (context) {
+    return (
+      <ClozeExampleEditor
+        key={context.id}
+        initialContext={context}
+        onClose={onClose}
+        onSaved={onSaved}
+      />
+    );
+  }
   return (
-    <div>
-      <p role="alert">{error}</p>
-      <button type="button" className="app-button-secondary" onClick={retry}>
-        {t('clozeContexts.reload')}
-      </button>
+    <div className="space-y-3">
+      {error ? (
+        <>
+          <p role="alert">{error}</p>
+          <button type="button" className="app-button-secondary" onClick={retry}>
+            {t('clozeContexts.reload')}
+          </button>
+        </>
+      ) : (
+        <p role="status">{t('clozePilot.opening')}</p>
+      )}
+      {onClose && (
+        <button type="button" className="app-button-secondary" onClick={onClose}>
+          {t('editor.cancel')}
+        </button>
+      )}
     </div>
   );
 };

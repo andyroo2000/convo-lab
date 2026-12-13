@@ -4,7 +4,7 @@ import type useClozeGeneration from '../../hooks/useClozeGeneration';
 interface Props {
   state: ReturnType<typeof useClozeGeneration>;
   dirty: boolean;
-  onLoad: () => Promise<void>;
+  onLoad?: () => Promise<void>;
 }
 
 function generationInfo(state: Props['state']) {
@@ -26,7 +26,7 @@ const ClozeContextGenerationStatus = ({ state, dirty, onLoad }: Props) => {
       <p>{t(`clozeContexts.generation.${status}`)}</p>
       {error && <p role="alert">{error}</p>}
       {failure && <p>{failure}</p>}
-      {status === 'ready' && (
+      {status === 'ready' && onLoad && (
         <button type="button" className="app-button-primary" disabled={dirty} onClick={onLoad}>
           {t('clozeContexts.generation.load')}
         </button>

@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+import { getKeyboardGrade, isReviewInputBlocked, isReviewSpace } from '../lib/studyReviewKeys';
+
 type RunBackgroundTask = (
   task?: Promise<unknown> | (() => Promise<unknown> | unknown),
   options?: { errorMessage?: string; label?: string; onError?: (message: string) => void }
@@ -21,31 +23,6 @@ interface UseStudyKeyboardShortcutsOptions {
   reviewPending: boolean;
   runBackgroundTask: RunBackgroundTask;
   setEditing: (editing: boolean) => void;
-}
-
-const getKeyboardGrade = (event: KeyboardEvent): 'again' | 'hard' | 'good' | 'easy' | null => {
-  const gradeByKey: Record<string, 'again' | 'hard' | 'good' | 'easy'> = {
-    '1': 'again',
-    '2': 'hard',
-    '3': 'good',
-    '4': 'easy',
-    Digit1: 'again',
-    Digit2: 'hard',
-    Digit3: 'good',
-    Digit4: 'easy',
-    Numpad1: 'again',
-    Numpad2: 'hard',
-    Numpad3: 'good',
-    Numpad4: 'easy',
-  };
-
-  return gradeByKey[event.key] ?? gradeByKey[event.code] ?? null;
-};
-
-function isTypingTarget(target: EventTarget | null) {
-  if (target instanceof Element && target.closest('[data-study-action-menu]')) return true;
-  if (target instanceof HTMLInputElement) return true;
-  return target instanceof HTMLTextAreaElement;
 }
 
 function hasUndoModifier(event: KeyboardEvent) {
@@ -91,7 +68,7 @@ function handleSpaceShortcut(
   revealCurrentCard: () => void,
   toggleAnswerAudio: () => boolean
 ) {
-  if (event.code !== 'Space') return false;
+  if (!isReviewSpace(event)) return false;
 
   event.preventDefault();
   if (!revealed) {
@@ -162,7 +139,7 @@ export default function useStudyKeyboardShortcuts({
     if (!focusMode || interactionBlocked) return undefined;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target)) return;
+      if (isReviewInputBlocked(event)) return;
       if (handleUndoShortcut(event, handleUndo, runBackgroundTask, onError)) return;
       if (handleEditingShortcut(event, editing, setEditing)) return;
       if (cardActionPending) return;
