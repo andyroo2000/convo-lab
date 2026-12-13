@@ -1,11 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { analysis, entry, journalKeyboardFixture } from './fixtures/journalKeyboard';
+import { openLesson, toieba } from './fixtures/learnChat';
 
 // API fixtures must also apply after a full document navigation.
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(180000);
-async function chooseInput(page: Page) {
-  await page.getByRole('button', { name: 'Account menu' }).click();
+async function chooseInput(page: Page, menu = 'Account menu') {
+  await page.getByLabel(menu, { exact: true }).click();
   await page.getByRole('button', { name: 'Keyboard', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'How would you like to type?' });
   await expect(dialog.getByText(/Remembers|Reset learned/)).toHaveCount(0);
@@ -124,6 +125,38 @@ test('onboarding, punctuation, full candidates, section adjustments and length l
   await expect(field).toHaveValue('あああ');
   await field.press('Backspace');
   await expect(field).toHaveValue('ああ');
+});
+
+test('the built-in keyboard converts Japanese in a Learn lesson', async ({ page }, info) => {
+  await openLesson(page, toieba);
+  await page.getByRole('button', { name: 'Next explanation' }).click();
+  const reply = page.getByRole('textbox', { name: 'Your reply' });
+  await expect(reply).toBeEditable({ timeout: 20000 });
+  await chooseInput(page, 'Lesson options');
+  await convert(page, reply);
+  await expect(page.getByText(/Japanese input is unavailable/)).toBeHidden();
+  await page.screenshot({ path: info.outputPath('learn-keyboard.png') });
+});
+
+test('Learn shares a document with Journal and reloads when crossing into Study', async ({
+  page,
+}) => {
+  await openLesson(page, toieba);
+  const documents: string[] = [];
+  page.on('request', (request) => {
+    if (request.resourceType() === 'document') documents.push(new URL(request.url()).pathname);
+  });
+  const switchTo = async (name: string) => {
+    await page.getByLabel(/switch section/).click();
+    await page.getByRole('link', { name, exact: true }).click();
+    await expect(page.getByLabel(`${name}, switch section`)).toBeVisible();
+  };
+  await switchTo('Journal');
+  await switchTo('Learn');
+  expect(documents).toEqual([]);
+  await switchTo('Study');
+  await switchTo('Learn');
+  expect(documents).toEqual(['/app/study', '/app/learn']);
 });
 
 test('entering Journal refreshes document policy while settings remains a modal', async ({
