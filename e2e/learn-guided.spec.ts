@@ -107,7 +107,8 @@ for (const viewport of [
       const field = page.getByRole('textbox', { name: 'Your reply' });
       await expect(page.getByRole('button', { name: 'Try it' })).toBeEnabled();
       await field.fill('はい');
-      await field.press('Enter');
+      // Firefox fires compositionend on fill. An immediate Enter can confirm the IME.
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       const portrait = page.getByAltText('Your selected narrator');
       await expect(portrait).toHaveAttribute('src', avatar);
       await expect
