@@ -1,35 +1,37 @@
 import { useEffect } from 'react';
 import type { ClozePilotAction } from '../lib/clozePilotApi';
+import { getKeyboardGrade, isReviewInputBlocked, isReviewSpace } from '../lib/studyReviewKeys';
 
 interface ShortcutOptions {
   enabled: boolean;
   revealed: boolean;
   act: (action: ClozePilotAction) => Promise<void>;
+  replayAnswer: () => void;
 }
 
-const isEditing = (target: EventTarget | null) =>
-  target instanceof Element &&
-  Boolean(target.closest('button, input, textarea, select, [data-study-action-menu]'));
-
-const shortcutAction = (event: KeyboardEvent, revealed: boolean): ClozePilotAction | undefined => {
-  if (!revealed) return event.code === 'Space' ? 'reveal' : undefined;
-  return ({ '1': 'again', '2': 'hard', '3': 'good', '4': 'easy' } as const)[
-    event.key as '1' | '2' | '3' | '4'
-  ];
-};
-
-export default function useClozePilotShortcuts({ enabled, revealed, act }: ShortcutOptions) {
+export default function useClozePilotShortcuts({
+  enabled,
+  revealed,
+  act,
+  replayAnswer,
+}: ShortcutOptions) {
   useEffect(() => {
     if (!enabled) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || isEditing(event.target)) return;
-      if ([event.metaKey, event.ctrlKey, event.altKey].some(Boolean)) return;
-      const action = shortcutAction(event, revealed);
-      if (!action) return;
+      if (isReviewInputBlocked(event)) return;
+      if (isReviewSpace(event)) {
+        event.preventDefault();
+        if (revealed) replayAnswer();
+        else act('reveal');
+        return;
+      }
+      if (!revealed) return;
+      const grade = getKeyboardGrade(event);
+      if (!grade) return;
       event.preventDefault();
-      act(action);
+      act(grade);
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [act, enabled, revealed]);
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
+  }, [act, enabled, replayAnswer, revealed]);
 }

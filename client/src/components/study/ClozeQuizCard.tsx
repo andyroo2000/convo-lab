@@ -6,6 +6,7 @@ import type { ClozePilotAttempt } from '../../lib/clozePilotApi';
 import useClozeQuizLayout from './useClozeQuizLayout';
 import { StudyCardFace, type AudioPlayerHandle } from './StudyCardPreview';
 import StudyGradeButtons from './StudyGradeButtons';
+import LinkedClozeContextEditor from './LinkedClozeContextEditor';
 import StudyReviewActions from './StudyReviewActions';
 
 type PilotSession = ReturnType<typeof useClozePilot>;
@@ -41,7 +42,12 @@ function useQuizReveal({ attempt, disabled, act }: Omit<ClozeCardProps, 'selecte
     }
     return act(action);
   };
-  useClozePilotShortcuts({ enabled: !disabled, revealed, act: answer });
+  useClozePilotShortcuts({
+    enabled: !disabled,
+    revealed,
+    act: answer,
+    replayAnswer: () => answerAudioRef.current?.play(),
+  });
   return { layout, revealed, answerAudioRef, answer };
 }
 
@@ -75,11 +81,15 @@ const ClozeQuizActions = ({
   );
 };
 
-function editExample(target: string, context: string | null) {
-  if (!context) return undefined;
-  const query = new URLSearchParams({ edit: 'contexts', target, context });
-  return () => window.open(`/app/study/cloze-pilot?${query}`, '_blank', 'noopener,noreferrer');
-}
+const ReviewStatus = ({ saved, practice }: { saved: boolean; practice: boolean }) => {
+  const { t } = useTranslation('study');
+  return (
+    <>
+      {saved && <p role="status">{t('clozePilot.editSaved')}</p>}
+      {practice && <p role="status">{t('clozePilot.practiceMode')}</p>}
+    </>
+  );
+};
 
 const ClozeQuizCard = ({
   target,
@@ -89,15 +99,39 @@ const ClozeQuizCard = ({
   selectedGrade,
 }: ClozeCardProps & { target: string }) => {
   const { t } = useTranslation('study');
-  const { layout, revealed, answerAudioRef, answer } = useQuizReveal({ attempt, disabled, act });
+  const [editing, setEditing] = useState(false);
+  const [previewed, setPreviewed] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const { layout, revealed, answerAudioRef, answer } = useQuizReveal({
+    attempt,
+    disabled: disabled || editing,
+    act,
+  });
+  if (editing && attempt.contextId) {
+    return (
+      <div className="mx-auto w-full max-w-[680px] text-left">
+        <LinkedClozeContextEditor
+          key={attempt.contextId}
+          targetId={target}
+          contextId={attempt.contextId}
+          onPreviewed={() => setPreviewed(true)}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setSaved(true);
+            setEditing(false);
+          }}
+        />
+      </div>
+    );
+  }
   return (
     <>
-      {attempt.practice && <p role="status">{t('clozePilot.practiceMode')}</p>}
-      <div className="mx-auto flex w-full max-w-[680px] justify-end">
+      <ReviewStatus saved={saved} practice={Boolean(attempt.practice) || previewed} />
+      <div className="relative z-10 mx-auto flex w-full max-w-[680px] justify-end">
         <StudyReviewActions
           card={attempt.card}
           disabled={disabled}
-          onEditExample={editExample(target, attempt.contextId)}
+          onEditExample={attempt.contextId ? () => setEditing(true) : undefined}
           onBury={() => act('bury')}
           buryLabel={t('clozePilot.bury')}
           onReportContext={attempt.contextId ? () => act('report') : undefined}

@@ -38,6 +38,7 @@ const ClozePilotPage = () => {
   const { t } = useTranslation('study');
   const [params, setParams] = useSearchParams();
   const targetId = params.get('target');
+  const linked = params.get('edit') === 'contexts' && targetId && params.get('context');
   const [targets, setTargets] = useState<ClozePilotTarget[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -58,8 +59,12 @@ const ClozePilotPage = () => {
   return (
     <main className="mx-auto max-w-3xl space-y-5 p-6">
       <Link to="/app/study">{t('clozePilot.back')}</Link>
-      <h1 className="text-2xl font-semibold">{t('clozePilot.title')}</h1>
-      <p>{t('clozePilot.description')}</p>
+      {!linked && (
+        <>
+          <h1 className="text-2xl font-semibold">{t('clozePilot.title')}</h1>
+          <p>{t('clozePilot.description')}</p>
+        </>
+      )}
       {!targetId && (
         <button
           type="button"

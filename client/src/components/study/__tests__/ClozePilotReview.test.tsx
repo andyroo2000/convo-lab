@@ -29,6 +29,30 @@ vi.mock('../../../lib/clozePilotApi', () => ({
   actOnClozePilot: vi.fn(),
 }));
 
+interface EditorProps {
+  targetId: string;
+  contextId: string;
+  onPreviewed: () => void;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+vi.mock('../LinkedClozeContextEditor', () => ({
+  default: ({ targetId, contextId, onPreviewed, onClose, onSaved }: EditorProps) => (
+    <section aria-label={`Edit ${targetId} ${contextId}`}>
+      <button type="button" onClick={onPreviewed}>
+        Preview example
+      </button>
+      <button type="button" onClick={onClose}>
+        Cancel example
+      </button>
+      <button type="button" onClick={onSaved}>
+        Save example
+      </button>
+    </section>
+  ),
+}));
+
 const response = (status: 'started' | 'revealed' = 'started'): ClozePilotResponse => ({
   target: { id: 'target-1', sense: 'postpone', timeZone: 'America/New_York', cards: [] },
   attempt: {
@@ -47,6 +71,31 @@ const response = (status: 'started' | 'revealed' = 'started'): ClozePilotRespons
     },
   },
 });
+
+function audioResponse() {
+  const revealed = response('revealed');
+  revealed.attempt!.card.answer.answerAudio = {
+    mediaKind: 'audio',
+    source: 'generated',
+    filename: 'rain.mp3',
+    url: '/api/media/rain.mp3',
+  };
+  return revealed;
+}
+
+async function openExample() {
+  await userEvent.click(await screen.findByRole('button', { name: 'More card options' }));
+  expect(screen.queryByRole('button', { name: 'Regenerate audio' })).not.toBeInTheDocument();
+  expect(screen.getByText(/Opening the editor makes this review practice only/i)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Edit card' }));
+  const editor = screen.getByRole('region', { name: 'Edit target-1 context-1' });
+  expect(screen.queryByRole('button', { name: 'Reveal answer' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Good' })).not.toBeInTheDocument();
+  await userEvent.click(within(editor).getByRole('button', { name: 'Preview example' }));
+  expect(fireEvent.keyDown(document.body, { code: 'Space' })).toBe(true);
+  expect(fireEvent.keyDown(document.body, { key: '3' })).toBe(true);
+  expect(actOnClozePilot).not.toHaveBeenCalled();
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -148,14 +197,8 @@ describe('Rotating cloze review', () => {
   );
 
   it('plays the frozen sentence on quiz reveal and offers replay in the toolbar', async () => {
-    const taught = response('revealed');
+    const taught = audioResponse();
     taught.attempt!.initialLearning = true;
-    taught.attempt!.card.answer.answerAudio = {
-      mediaKind: 'audio',
-      source: 'generated',
-      filename: 'rain.mp3',
-      url: '/api/media/rain.mp3',
-    };
     vi.mocked(beginClozePilot).mockResolvedValue(taught);
     const toolbar = document.createElement('div');
     render(
@@ -205,29 +248,75 @@ describe('Rotating cloze review', () => {
     ]);
   });
 
-  it.each(['started', 'revealed'] as const)(
-    'opens the displayed example editor from the %s card menu',
-    async (status) => {
-      vi.mocked(beginClozePilot).mockResolvedValue(response(status));
-      const open = vi.spyOn(window, 'open').mockReturnValue(null);
-      try {
-        render(<ClozePilotReview targetId="target-1" />);
-        if (status === 'revealed') {
-          await userEvent.click(await screen.findByRole('button', { name: /Reveal answer/i }));
-          expect(screen.getByRole('button', { name: 'Good' })).toBeEnabled();
-        }
-        await userEvent.click(await screen.findByRole('button', { name: 'More card options' }));
-        expect(screen.queryByRole('button', { name: 'Regenerate audio' })).not.toBeInTheDocument();
-        await userEvent.click(screen.getByRole('button', { name: 'Edit card' }));
-        expect(open).toHaveBeenCalledWith(
-          '/app/study/cloze-pilot?edit=contexts&target=target-1&context=context-1',
-          '_blank',
-          'noopener,noreferrer'
-        );
-        expect(actOnClozePilot).not.toHaveBeenCalled();
-      } finally {
-        open.mockRestore();
-      }
+  it('returns to the same hidden question after cancelling an inline edit', async () => {
+    render(<ClozePilotReview targetId="target-1" />);
+    await openExample();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel example' }));
+    expect(screen.getByRole('button', { name: 'Reveal answer' })).toBeEnabled();
+    expect(screen.queryByText('postpone')).not.toBeInTheDocument();
+    expect(screen.getByText(/Practice only/i)).toBeVisible();
+    await userEvent.keyboard('[Space]');
+    await screen.findByRole('button', { name: 'Good' });
+    expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'reveal');
+    expect(beginClozePilot).toHaveBeenCalledOnce();
+  });
+
+  it('resumes the same revealed answer after save without autoplaying twice', async () => {
+    vi.mocked(beginClozePilot).mockResolvedValue(audioResponse());
+    render(
+      <StudyReplayMount.Provider value={vi.fn()}>
+        <ClozePilotReview targetId="target-1" />
+      </StudyReplayMount.Provider>
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Reveal answer' }));
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
+    await openExample();
+    await userEvent.click(screen.getByRole('button', { name: 'Save example' }));
+    expect(screen.getByText(/Saved for future reviews/i)).toBeVisible();
+    expect(screen.getByText('postpone')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Good' })).toBeEnabled();
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
+    await userEvent.keyboard('[Space]');
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(document.body, { code: 'Numpad3', key: 'PageDown' });
+    await waitFor(() => expect(actOnClozePilot).toHaveBeenCalledOnce());
+    expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'good');
+    expect(beginClozePilot).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['1', 'Digit1', 'again'],
+    ['２', 'Digit2', 'hard'],
+    ['PageDown', 'Numpad3', 'good'],
+    ['4', '', 'easy'],
+  ])(
+    'replays the frozen audio and grades with %s from the focused player',
+    async (key, code, grade) => {
+      vi.mocked(actOnClozePilot).mockResolvedValueOnce(audioResponse());
+      render(<ClozePilotReview targetId="target-1" />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Reveal answer' }));
+      const replay = await screen.findByRole('button', { name: 'Play answer audio' });
+      await userEvent.keyboard('[Space]');
+      expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
+      await waitFor(() =>
+        expect(recordClozePlayback).toHaveBeenCalledWith(
+          expect.objectContaining({
+            targetId: 'target-1',
+            attemptId: 'attempt-1',
+            surface: 'answer',
+          })
+        )
+      );
+      replay.focus();
+      await userEvent.keyboard('[Space]');
+      expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
+      fireEvent.keyDown(replay, { key, code });
+      await waitFor(() =>
+        expect(vi.mocked(actOnClozePilot).mock.calls).toEqual([
+          ['target-1', 'attempt-1', 'reveal'],
+          ['target-1', 'attempt-1', grade],
+        ])
+      );
     }
   );
 
