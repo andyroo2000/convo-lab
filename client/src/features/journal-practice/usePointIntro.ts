@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState, type RefObject } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import type { LessonIntro } from './usePracticePresentation';
 import { replyTiming } from './replyTiming';
@@ -54,10 +54,15 @@ function useBeat(key: Key, mode: Mode, waiting: boolean) {
   return beat;
 }
 
-export default function usePointIntro(key: Key, mode: Mode, waiting = false) {
+export default function usePointIntro(
+  key: Key,
+  mode: Mode,
+  waiting = false,
+  start?: RefObject<HTMLElement>
+) {
   const reduced = useReducedMotion();
   const beat = useBeat(key, reduced ? 'static' : mode, waiting);
   const busy = !reduced && beat !== settled;
-  const ref = usePointScroll(key, busy);
+  const ref = usePointScroll(key, busy, start);
   return { ...(reduced ? settled : beat), busy, ref };
 }

@@ -8,10 +8,15 @@ function fnvStep(value: number, byte: number) {
 }
 
 // Share the native clients' FNV-1a selection so replaying a transcript never reshuffles it.
-function reactionFor(id: string, recent: string[]) {
-  const hash = new TextEncoder().encode(id).reduce(fnvStep, 2166136261);
-  const choices = reactions.filter((emoji) => !recent.includes(emoji));
-  return choices[hash % choices.length];
+export function variedPicker(bank: string[]) {
+  let recent: string[] = [];
+  return (id: string) => {
+    const hash = new TextEncoder().encode(id).reduce(fnvStep, 2166136261);
+    const choices = bank.filter((line) => !recent.includes(line));
+    const selected = choices[hash % choices.length];
+    recent = [...recent.slice(-1), selected];
+    return selected;
+  };
 }
 
 function reinforcement(turn: PracticeTurn) {
@@ -22,6 +27,12 @@ function reinforcement(turn: PracticeTurn) {
 }
 
 export type Reaction = { id: string; emoji: string };
+
+export function reactionPicker() {
+  const pick = variedPicker(reactions);
+  return (id: string): Reaction => ({ id, emoji: pick(id) });
+}
+
 type TranscriptRow = { turn: PracticeTurn; reaction?: Reaction; introduction?: string };
 
 function pairedReceipt(turn: PracticeTurn, previous?: PracticeTurn) {
@@ -44,7 +55,7 @@ function closingRows(rows: TranscriptRow[], last?: PracticeTurn) {
 
 export function transcriptRows(turns: PracticeTurn[], complete = false) {
   const rows: TranscriptRow[] = [];
-  let recent: string[] = [];
+  const pick = reactionPicker();
   let introduction: string | undefined;
   turns.forEach((turn, index) => {
     if (!pairedReceipt(turn, turns[index - 1])) {
@@ -53,9 +64,7 @@ export function transcriptRows(turns: PracticeTurn[], complete = false) {
       return;
     }
 
-    const emoji = reactionFor(turn.id, recent);
-    recent = [...recent.slice(-1), emoji];
-    rows[rows.length - 1].reaction = { id: turn.id, emoji };
+    rows[rows.length - 1].reaction = pick(turn.id);
 
     const note = reinforcement(turn);
     if (canIntroduce(turn, turns[index + 1])) {

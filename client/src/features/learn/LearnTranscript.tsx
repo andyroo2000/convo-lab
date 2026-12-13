@@ -4,12 +4,16 @@ import JournalHighlight from '../journal/JournalHighlight';
 import JournalRuby from '../journal/JournalRuby';
 import type { JournalTutor } from '../journal/journalTutor';
 import PracticeBubble from '../journal-practice/PracticeBubble';
+import { AnswerReaction } from '../journal-practice/PracticeTranscript';
+import type { PresentedTurn } from './learnFeedback';
+import type usePointIntro from '../journal-practice/usePointIntro';
 import type { LessonIntro } from '../journal-practice/usePracticePresentation';
 import LearnTutorCard from './LearnTutorCard';
 import type { LearnTurn } from './types';
 
 interface TranscriptProps {
-  turns: LearnTurn[];
+  turns: PresentedTurn[];
+  followUp?: ReturnType<typeof usePointIntro>;
   stepKey: string;
   tutor?: JournalTutor;
   narrator?: string;
@@ -56,6 +60,27 @@ const LearnerReply = ({ turn }: { turn: LearnTurn | string }) => {
   );
 };
 
+type InvitationProps = {
+  turn: PresentedTurn;
+  tutor?: JournalTutor;
+  intro?: LessonIntro;
+  followUp?: TranscriptProps['followUp'];
+};
+
+const Invitation = ({ turn, tutor, intro, followUp }: InvitationProps) => {
+  if (!turn.invitation) return null;
+  return (
+    <div ref={followUp?.ref} className="scroll-mt-[164px]">
+      <LearnTutorCard
+        tutor={tutor}
+        intro={turn.kind === 'acknowledge' ? intro : followUp?.question}
+      >
+        <p className="practice-speech">{turn.invitation}</p>
+      </LearnTutorCard>
+    </div>
+  );
+};
+
 export const LearnExchange = ({
   turn,
   tutor,
@@ -63,19 +88,28 @@ export const LearnExchange = ({
   intro,
   outgoing,
   feedbackRef,
+  followUp,
 }: {
-  turn: LearnTurn | string;
+  turn: PresentedTurn | string;
   tutor?: JournalTutor;
   narrator?: string;
   intro?: LessonIntro;
   outgoing?: boolean;
   feedbackRef?: RefObject<HTMLParagraphElement>;
+  followUp?: TranscriptProps['followUp'];
 }) => {
   const pending = typeof turn === 'string';
+  const reaction = pending ? undefined : turn.reaction;
   return (
     <article tabIndex={-1}>
-      <PracticeBubble speaker="learner" portraits={{ narrator }} outgoing={outgoing}>
+      <PracticeBubble
+        speaker="learner"
+        portraits={{ narrator }}
+        outgoing={outgoing}
+        reacted={Boolean(reaction)}
+      >
         <LearnerReply turn={turn} />
+        {reaction && <AnswerReaction reaction={reaction} fresh={reaction.fresh} />}
       </PracticeBubble>
       {(pending || turn.kind !== 'acknowledge') && (
         <LearnTutorCard tutor={tutor} intro={intro}>
@@ -86,6 +120,7 @@ export const LearnExchange = ({
           )}
         </LearnTutorCard>
       )}
+      {!pending && <Invitation turn={turn} tutor={tutor} intro={intro} followUp={followUp} />}
     </article>
   );
 };
@@ -93,7 +128,7 @@ export const LearnExchange = ({
 function replyPhase({ typing, paused, reveal }: Delivery, pending: boolean): LessonIntro {
   if (paused) return 'paused';
   if (typing) return reveal && !pending ? 'revealing' : 'typing';
-  return pending ? 'reading' : 'settled';
+  return pending || reveal === false ? 'reading' : 'settled';
 }
 
 const LearnTranscript = ({
@@ -101,6 +136,7 @@ const LearnTranscript = ({
   stepKey,
   tutor,
   narrator,
+  followUp,
   ...delivery
 }: TranscriptProps & Delivery) => {
   const reduced = useReducedMotion();
@@ -118,6 +154,7 @@ const LearnTranscript = ({
         <LearnExchange
           key={`${stepKey}:${current[index - 1]?.id ?? 'start'}`}
           turn={turn}
+          followUp={index === rows.length - 1 ? followUp : undefined}
           tutor={tutor}
           narrator={narrator}
           outgoing={typeof turn === 'string' && !reduced}

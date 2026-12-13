@@ -42,7 +42,7 @@ const pop = {
     ease: 'easeOut' as const,
   },
 };
-const AnswerReaction = ({
+export const AnswerReaction = ({
   reaction,
   fresh,
   archived,

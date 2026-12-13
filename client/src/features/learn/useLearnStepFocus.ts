@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import usePointIntro from '../journal-practice/usePointIntro';
 import learnStepKey from './learnStepKey';
 import type { LearnSession, LearnTurn } from './types';
@@ -63,8 +63,7 @@ function initial(session: LearnSession) {
   };
 }
 
-function entrance(session: LearnSession, next: boolean, seen: boolean, feedbackId?: string): Mode {
-  if (feedbackId) return 'static';
+function entrance(session: LearnSession, next: boolean, seen: boolean): Mode {
   if (!next || seen) return 'static';
   if (session.state.phase === 'check' && session.prompt?.teaching) return 'point';
   return session.state.phase === 'exercise' ? 'prompt' : 'static';
@@ -97,10 +96,9 @@ function visit(
     latest(steps, trail.current);
     return { ...trail, steps, count };
   }
-  // A single response can contain feedback and the next point. Start reading
-  // at the feedback and let the new content follow it without a second intro.
+  // Anchor the intro at the feedback while the bridge and notes appear below it.
   const feedbackId = arrivingFeedback(trail, turns);
-  const mode = entrance(session, advancing, steps.has(key), feedbackId);
+  const mode = entrance(session, advancing, steps.has(key));
   const current = snapshot(session, mode === 'point' ? trail.current.key : undefined);
   latest(steps, current);
   return { ...trail, steps, current, mode, count, feedbackId };
@@ -119,6 +117,12 @@ export default function useLearnStepFocus(session: LearnSession, query: Workflow
   useLayoutEffect(() => {
     if (view !== trail && !savingProgress) remember(view);
   }, [view, trail, savingProgress]);
-  const intro = usePointIntro(view.current.key, query.sendError ? 'static' : view.mode);
-  return { ...view, intro };
+  const feedbackRef = useRef<HTMLParagraphElement>(null);
+  const intro = usePointIntro(
+    view.current.key,
+    query.sendError ? 'static' : view.mode,
+    false,
+    feedbackRef
+  );
+  return { ...view, intro, feedbackRef };
 }

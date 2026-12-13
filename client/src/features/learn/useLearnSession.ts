@@ -30,6 +30,7 @@ export default function useLearnSession(ownerId: string, lessonId: string) {
           ...previous,
           state: {
             ...previous.state,
+            practiceOffer: undefined,
             phase: next.phase,
             index: next.index,
             answered: next.answered ?? false,
@@ -71,7 +72,7 @@ export default function useLearnSession(ownerId: string, lessonId: string) {
         mutation.variables.action
       ),
     advancing:
-      (mutation.variables?.action === 'next' || mutation.variables?.action === 'message') &&
+      ['next', 'message', 'practice', 'skipPractice'].includes(mutation.variables?.action ?? '') &&
       (mutation.isPending || mutation.data?.version === query.data?.version),
     restartVersion: mutation.variables?.action === 'restart' ? mutation.data?.version : undefined,
     sendError: mutation.error,
