@@ -9,6 +9,7 @@ interface StudyReviewHeaderProps {
     reviewRemaining: number;
     newRemaining: number;
   };
+  preview?: boolean;
   actions?: ReactNode;
   onExit: () => void;
   exitLabel?: string;
@@ -18,6 +19,7 @@ interface StudyReviewHeaderProps {
 const StudyReviewHeader = ({
   progress,
   counts,
+  preview,
   actions,
   onExit,
   exitLabel,
@@ -28,29 +30,38 @@ const StudyReviewHeader = ({
   const countLabel = t('reviewHeader.queueCounts', { failed: counts.failedDue, remaining });
 
   return (
-    <header className="study-session-toolbar" data-testid="study-review-header">
+    <header
+      className={
+        preview
+          ? 'study-session-toolbar mx-auto w-full !max-w-[54.5rem] !px-3 !py-3 sm:!px-6 sm:!py-4'
+          : 'study-session-toolbar'
+      }
+      data-testid="study-review-header"
+    >
       <button type="button" onClick={onExit} disabled={exitDisabled} className="study-session-exit">
         <span>{exitLabel ?? t('reviewHeader.exit')}</span>
       </button>
-      <div
-        className="study-queue-counts"
-        data-testid="study-review-metrics"
-        role="group"
-        aria-label={countLabel}
-        title={countLabel}
-      >
-        <span className="study-count-failed" aria-hidden="true">
-          <RotateCcw size={15} />
-          {counts.failedDue}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span aria-hidden="true">
-          <Layers2 size={15} />
-          {remaining}
-        </span>
-      </div>
+      {!preview && (
+        <div
+          className="study-queue-counts"
+          data-testid="study-review-metrics"
+          role="group"
+          aria-label={countLabel}
+          title={countLabel}
+        >
+          <span className="study-count-failed" aria-hidden="true">
+            <RotateCcw size={15} />
+            {counts.failedDue}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span aria-hidden="true">
+            <Layers2 size={15} />
+            {remaining}
+          </span>
+        </div>
+      )}
       <div className="ml-auto">{actions}</div>
-      {progress.total > 0 && (
+      {!preview && progress.total > 0 && (
         <div className="study-session-progress">
           <div
             className="study-session-progress-track"
