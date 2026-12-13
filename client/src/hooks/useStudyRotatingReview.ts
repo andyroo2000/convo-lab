@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { ulid } from 'ulid';
+import type { StudyCardSummary } from '@languageflow/shared/src/types';
 import { isClozeGrade, type ClozeReviewOptions } from './useClozePilot';
 import type { ClozePilotResponse } from '../lib/clozePilotApi';
 import type { StudyReviewSessionCore } from './useStudyReviewSessionCore';
@@ -8,6 +9,8 @@ import { startStudySession } from './useStudy';
 import { getStudyBrowserNoteDetail } from '../lib/studyBrowseApi';
 
 type CompletionAction = Parameters<NonNullable<ClozeReviewOptions['onComplete']>>[1];
+export type RotatingCard = StudyCardSummary & Pick<ClozeReviewOptions, 'lessonRetry'>;
+
 const recordGrade = (
   core: StudyReviewSessionCore,
   response: ClozePilotResponse,
@@ -38,7 +41,10 @@ const recordGrade = (
 
 const loadCompletion = async (core: StudyReviewSessionCore, response: ClozePilotResponse) => {
   const card = core.currentCard!;
-  const shouldLoad = response.attempt?.status === 'graded' && card.noteId;
+  const status = response.attempt?.status;
+  const lesson = core.state.sessionKind === 'lessons' ? core.state.session : null;
+  if (lesson && status === 'practice') return { session: lesson, cardAfter: null };
+  const shouldLoad = status === 'graded' && card.noteId;
   const [session, detail] = await Promise.all([
     startStudySession(),
     shouldLoad ? getStudyBrowserNoteDetail(card.noteId!) : Promise.resolve(null),
@@ -65,6 +71,7 @@ const applyCompletionQueue = (
   input: {
     session: Awaited<ReturnType<typeof startStudySession>>;
     response: ClozePilotResponse;
+    action: CompletionAction;
   }
 ) => {
   const { session, response } = input;
@@ -73,6 +80,15 @@ const applyCompletionQueue = (
   const lessons = core.state.sessionKind === 'lessons';
   const queue = lessons ? core.cards : session.cards;
   const remaining = queue.filter((item) => item.clozeTargetId !== card.clozeTargetId);
+  const miss = input.action === 'again' ? response.attempt : null;
+  if (lessons && miss) {
+    // The initial attempt has closed. Each retry gets one practice identity,
+    // reused on network failures, without advancing the scheduled rotation.
+    const lessonRetry = { activityId: ulid().toLowerCase(), contextId: miss.contextId };
+    const retryCard: RotatingCard = { ...card, lessonRetry };
+    remaining.push(retryCard);
+    core.state.setRetriedBatchIds((ids) => new Set(ids).add(card.id));
+  }
   core.state.setSession({ ...session, cards: remaining });
   core.state.setCurrentIndex(0);
   core.state.setRevealed(false);
@@ -103,6 +119,6 @@ export default function useStudyRotatingReview(
     }
     completed.current.add(key);
     interactions.stopAllAudio();
-    applyCompletionQueue(core, { session, response });
+    applyCompletionQueue(core, { session, response, action });
   };
 }
