@@ -27,6 +27,7 @@ export async function sendLearnTurn(session: LearnSession, action: LearnAction, 
       method: 'POST',
       body: JSON.stringify({
         action,
+        guided: action === 'message' ? true : undefined,
         text,
         expectedVersion: session.version,
         requestId: crypto.randomUUID(),

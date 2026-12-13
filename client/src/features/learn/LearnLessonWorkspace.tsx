@@ -33,13 +33,45 @@ const AnswerOptions = ({ onContinue }: { onContinue: () => void }) => (
   </div>
 );
 
-const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
+const PracticeChoices = ({ navigate }: Pick<ReturnType<typeof useLearnAdvance>, 'navigate'>) => (
+  <div
+    className="flex justify-center gap-3 pb-2 text-sm font-medium"
+    role="group"
+    aria-label="Practice options"
+  >
+    <button type="button" className="practice-primary" onClick={() => navigate('practice')}>
+      Yes, please
+    </button>
+    <button type="button" className="practice-secondary" onClick={() => navigate('skipPractice')}>
+      No, thanks
+    </button>
+  </div>
+);
+
+function replyChoices(
+  state: LearnSession['state'],
+  navigate: ReturnType<typeof useLearnAdvance>['navigate']
+) {
+  if (state.practiceOffer) return <PracticeChoices navigate={navigate} />;
+  if (state.phase === 'exercise' && state.answered)
+    return <AnswerOptions onContinue={() => navigate('next')} />;
+  return null;
+}
+
+function offerYes(session: LearnSession, stepKey: string) {
+  if (session.state.phase !== 'check' || session.state.practiceOffer) return false;
+  if (session.prompt?.prompt !== 'Does that make sense so far?') return false;
+  return !session.state.turns.some((turn) => turn.stepKey === stepKey);
+}
+
+const ActiveLesson = ({ ownerId, lesson, query, session: saved }: ActiveProps) => {
   const { tutor, narrator } = useLearnPortraits(ownerId);
   const [typography] = useState(readTypography);
+  const reply = useLearnReply(saved, (action, text) => query.send({ action, text }));
+  const session = reply.display;
   const flow = useLearnStepFocus(session, query);
   const prefix = `learn-draft:${ownerId}:${session.id}:`;
-  const reply = useLearnReply(session, (action, text) => query.send({ action, text }));
-  const busy = query.busy || flow.intro.busy || Boolean(reply.motion);
+  const busy = query.busy || flow.intro.busy || reply.followUp.busy || Boolean(reply.motion);
   const advance = useLearnAdvance(session, prefix, query.send, busy);
   return (
     <section
@@ -65,9 +97,7 @@ const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
       />
       <div ref={reply.end} />
       <PracticeDock>
-        {!busy && session.state.phase === 'exercise' && session.state.answered && (
-          <AnswerOptions onContinue={() => advance.navigate('next')} />
-        )}
+        {!busy && replyChoices(session.state, advance.navigate)}
         <LearnSessionFeedback
           busy={query.busy}
           error={query.sendError}
@@ -78,6 +108,7 @@ const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
           key={advance.generation}
           fieldRef={advance.field}
           storageKey={advance.storageKey}
+          suggestYes={offerYes(session, flow.current.key)}
           busy={busy}
           sending={Boolean(reply.motion)}
           busyLabel={query.savingProgress ? 'Saving progress…' : undefined}

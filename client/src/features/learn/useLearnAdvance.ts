@@ -6,7 +6,13 @@ import type useLearnSession from './useLearnSession';
 
 interface Pending {
   text: string;
+  action: LearnAction;
   version: number;
+}
+
+function leavesReply(action: LearnAction, state: LearnSession['state']) {
+  if (action === 'next') return state.phase === 'exercise' || Boolean(state.practiceOffer);
+  return action === 'practice' || action === 'skipPractice';
 }
 
 export default function useLearnAdvance(
@@ -18,7 +24,9 @@ export default function useLearnAdvance(
   const field = useRef<HTMLTextAreaElement>(null);
   const [generation, reset] = useState(0);
   const [pending, setPending] = useState<Pending>();
-  const storageKey = prefix + learnStepKey(session.state);
+  // A pending invitation is a new reply, even when it shares the exercise's step.
+  const storageKey =
+    prefix + learnStepKey(session.state) + (session.state.practiceOffer ? ':offer' : '');
 
   async function advance(action: LearnAction, discard?: string) {
     if (busy) return;
@@ -33,9 +41,8 @@ export default function useLearnAdvance(
   function navigate(action: LearnAction) {
     const text = field.current?.value;
     // Stages have bookmarks, but a previous workbook question cannot be reopened.
-    const leavingQuestion = action === 'next' && session.state.phase === 'exercise';
-    if (leavingQuestion && text?.trim()) {
-      setPending({ text, version: session.version });
+    if (text?.trim() && leavesReply(action, session.state)) {
+      setPending({ text, action, version: session.version });
       return;
     }
     advance(action).catch(() => undefined);
@@ -48,7 +55,8 @@ export default function useLearnAdvance(
 
   function proceed() {
     setPending(undefined);
-    if (pending?.version === session.version) advance('next', pending.text).catch(() => undefined);
+    if (pending?.version === session.version)
+      advance(pending.action, pending.text).catch(() => undefined);
   }
   const discard = pending?.version === session.version ? { cancel, proceed } : undefined;
   return { field, storageKey, generation, navigate, discard };

@@ -26,9 +26,10 @@ describe('Previous explanation', () => {
       .mockResolvedValueOnce({ ...saved, version: 2 })
       .mockResolvedValueOnce({ ...second, version: 3 });
     await openLesson(second);
+    expect(reply()).toHaveValue('');
     fireEvent.change(reply(), { target: { value: 'A question about this example' } });
     fireEvent.click(options().getByRole('button', { name: 'Previous explanation' }));
-    await waitFor(() => expect(reply()).toHaveValue(''));
+    await waitFor(() => expect(reply()).toHaveValue('Yes'));
     expect(await screen.findByText('Does that make sense so far?')).toBeInTheDocument();
     fireEvent.change(reply(), { target: { value: 'A question about the first example' } });
     fireEvent.click(navigation().getByRole('button', { name: 'Next explanation' }));

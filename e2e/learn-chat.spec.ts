@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { checks, nara, openLesson, toieba, workbook } from './fixtures/learnChat';
+
 import { expectMatchingChatType } from './fixtures/chatTypography';
+import { checks, nara, openLesson, toieba, workbook } from './fixtures/learnChat';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -48,6 +49,7 @@ async function checkConversation(page: Page) {
   await expect(jump).toBeInViewport({ ratio: 1 });
   await jump.click();
   await expect(jump).toBeHidden();
+  await expect(field(page)).toHaveValue('');
   const question = 'Can I use a longer phrase?';
   await field(page).fill(question);
   await field(page).press('Enter');
@@ -161,6 +163,7 @@ async function answerWorkbook(page: Page, index: number) {
   await expect(field(page)).toHaveValue('');
   await expect(next).toBeEnabled();
   if (index === 0) {
+    await expect(page.getByRole('status').filter({ hasText: 'Correct' })).toHaveCount(0);
     await checkAboveDock(
       page,
       page.getByText('You have the right idea. Try changing the verb ending.')

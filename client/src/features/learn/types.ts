@@ -23,6 +23,8 @@ export interface LearnPrompt {
 }
 export type LearnAction =
   | 'message'
+  | 'practice'
+  | 'skipPractice'
   | 'answer'
   | 'clarify'
   | 'next'
@@ -33,9 +35,13 @@ export type LearnAction =
   | 'ready'
   | 'workbook'
   | 'reflect';
+export type PracticeOffer = 'start' | 'more';
 export interface LearnTurn {
   id: string;
   stepKey: string;
+  correct?: boolean;
+  practiceOffer?: PracticeOffer;
+  nextStepKey?: string;
   prompt?: LearnPrompt | null;
   kind: 'answer' | 'clarify' | 'acknowledge';
   text: string;
@@ -53,6 +59,8 @@ export interface LearnSession {
     answered: boolean;
     completed?: boolean;
     reviewing?: boolean;
+    guided?: boolean;
+    practiceOffer?: PracticeOffer;
     reviewRun?: number;
     turns: LearnTurn[];
   };
