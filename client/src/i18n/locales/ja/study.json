@@ -104,8 +104,7 @@
     "completeDescription": "レビュー予定を変更せずにカードを練習しました。"
   },
   "lesson": {
-    "previewTitle": "このレッスンを予習",
-    "previewDescription": "まずカードを確認します。クイズにはこのバッチだけが出題されます。",
+    "previewTitle": "予習",
     "cardPosition": "{{total}} 枚中 {{current}} 枚目",
     "previous": "前へ",
     "next": "次へ",

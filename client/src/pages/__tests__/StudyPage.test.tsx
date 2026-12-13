@@ -375,7 +375,10 @@ describe('StudyPage overview and lessons', () => {
     renderStudyPage();
     await userEvent.click(screen.getByRole('button', { name: 'Start lesson' }));
 
-    expect(await screen.findByText('Card 1 of 2')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'First look' })).toBeVisible();
+    expect(screen.queryByText(/Get familiar with these cards/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('study-review-metrics')).not.toBeInTheDocument();
+    expect(screen.getByText('Card 1 of 2')).toBeVisible();
     expect(screen.getByText('会社')).toBeInTheDocument();
     expect(screen.queryByText('学校')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
@@ -390,6 +393,10 @@ describe('StudyPage overview and lessons', () => {
 
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(screen.getByText('Card 1 of 2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start quiz' }));
+    expect(screen.getByTestId('study-review-metrics')).toBeVisible();
+    expect(screen.queryByText('First look')).not.toBeInTheDocument();
   });
 
   it('autoplays an audio-recognition prompt when the lesson quiz starts', async () => {

@@ -1,5 +1,5 @@
 import type { StudyCardSummary } from '@languageflow/shared/src/types';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -46,7 +46,8 @@ describe('lesson preview audio', () => {
 
   it('plays and restarts the current lesson audio by button and Space without grading', async () => {
     await startLesson();
-    const button = screen.getByRole('button', { name: 'Play answer audio' });
+    const header = screen.getByTestId('study-review-header');
+    const button = within(header).getByRole('button', { name: 'Play answer audio' });
     expect(button).toBeVisible();
     expect(screen.getByTestId('study-answer-audio').innerHTML).not.toContain('md:hidden');
     expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();

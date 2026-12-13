@@ -104,8 +104,7 @@
     "completeDescription": "These cards were practiced without changing their review schedules."
   },
   "lesson": {
-    "previewTitle": "Preview this lesson",
-    "previewDescription": "Get familiar with these cards first. The quiz will contain only this batch.",
+    "previewTitle": "First look",
     "cardPosition": "Card {{current}} of {{total}}",
     "previous": "Previous",
     "next": "Next",

@@ -1,4 +1,4 @@
-import type { StudyCardSummary } from '@languageflow/shared/src/types';
+import type { RotatingCard } from '../../hooks/useStudyRotatingReview';
 import type { ClozeReviewOptions } from '../../hooks/useClozePilot';
 import ClozePilotReview from './ClozePilotReview';
 
@@ -7,14 +7,21 @@ const StudyRotatingCard = ({
   visible,
   ...options
 }: {
-  card: StudyCardSummary;
+  card: RotatingCard;
   visible: boolean;
 } & ClozeReviewOptions) => {
   if (!visible) return null;
   if (!card.clozeTargetId)
     return <p role="alert">This card needs updated review data. Reload your reviews.</p>;
+  const lessonRetry = options.lessonPhase === 'quiz' ? card.lessonRetry : undefined;
   return (
-    <ClozePilotReview targetId={card.clozeTargetId} cardId={card.syncId ?? card.id} {...options} />
+    <ClozePilotReview
+      key={lessonRetry?.priorAttemptId}
+      targetId={card.clozeTargetId}
+      cardId={card.syncId ?? card.id}
+      {...options}
+      lessonRetry={lessonRetry}
+    />
   );
 };
 

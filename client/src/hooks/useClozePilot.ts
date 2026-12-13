@@ -23,6 +23,7 @@ export interface ClozeReviewOptions {
   gradeConfirmation?: ReturnType<typeof useStudyGradeConfirmation>;
   cardId?: string;
   practiceMode?: boolean;
+  lessonRetry?: { priorAttemptId: string; contextId: string | null };
   lessonPhase?: 'preview' | 'quiz';
   lessonScope?: ClozeLessonScope;
   onComplete?: (
@@ -49,17 +50,33 @@ const finishAction = async (
   return next.begin();
 };
 
+function usePracticeActivity(targetId: string, options: ClozeReviewOptions) {
+  const { cardId, practiceMode, lessonRetry } = options;
+  return useMemo(() => {
+    if (!lessonRetry && !practiceMode) return null;
+    // Network retries reuse this ID, but restoring a card via Undo starts fresh.
+    return {
+      targetId,
+      cardId,
+      activityId: ulid().toLowerCase(),
+      contextId: lessonRetry?.contextId,
+    };
+  }, [targetId, cardId, practiceMode, lessonRetry]);
+}
+
 function useClozeBegin(targetId: string, options: ClozeReviewOptions) {
-  const { cardId, practiceMode = false, lessonPhase } = options;
+  const { cardId, lessonPhase } = options;
   const pileId = options.lessonScope?.pileId;
   const cohortId = options.lessonScope?.cohortId;
-  const practiceId = useMemo(
-    () => ({ targetId, cardId, id: ulid().toLowerCase() }),
-    [targetId, cardId]
-  );
+  const practice = usePracticeActivity(targetId, options);
   return useCallback(async () => {
-    if (practiceMode)
-      return beginClozeActivity(targetId, practiceId.id, { kind: 'practice', cardId });
+    if (practice) {
+      return beginClozeActivity(practice.targetId, practice.activityId, {
+        kind: 'practice',
+        cardId: practice.cardId,
+        contextId: practice.contextId ?? undefined,
+      });
+    }
     const response = await (lessonPhase
       ? beginClozePilot(targetId, cardId, { scope: { pileId, cohortId } })
       : beginClozePilot(targetId, cardId));
@@ -67,7 +84,7 @@ function useClozeBegin(targetId: string, options: ClozeReviewOptions) {
       return actOnClozePilot(targetId, response.attempt.id, 'reveal');
     }
     return response;
-  }, [targetId, cardId, practiceMode, practiceId, lessonPhase, pileId, cohortId]);
+  }, [targetId, cardId, practice, lessonPhase, pileId, cohortId]);
 }
 
 function recordPlayback(

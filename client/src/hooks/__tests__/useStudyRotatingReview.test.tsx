@@ -57,7 +57,7 @@ beforeEach(() => {
   });
 });
 describe('rotating reviews in the shared session', () => {
-  it('keeps the lesson batch instead of replacing it with due reviews', async () => {
+  it('moves a missed rotating card behind the remaining lesson cards without adding due reviews', async () => {
     startStudyLessonMock.mockResolvedValue({
       overview: baseOverview,
       cards: [rotating, baseCardTwo],
@@ -71,7 +71,9 @@ describe('rotating reviews in the shared session', () => {
     await act(async () => {
       await result.current.completeRotatingReview(completed(), 'again');
     });
-    expect(result.current.cards.map((card) => card.id)).toEqual([baseCardTwo.id]);
+    expect(result.current.cards.map((card) => card.id)).toEqual([baseCardTwo.id, rotating.id]);
+    expect(result.current.sessionCounts).toMatchObject({ failedDue: 1, reviewRemaining: 1 });
+    expect(result.current.sessionProgress).toEqual({ completed: 0, total: 2 });
     expect(result.current.lessonPhase).toBe('quiz');
     expect(result.current.lessonScope).toEqual({ pileId: 'quartet', cohortId: undefined });
     expect(result.current.sessionWrapUp.reviewsCompleted).toBe(1);

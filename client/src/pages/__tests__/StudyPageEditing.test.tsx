@@ -539,7 +539,7 @@ describe('StudyPage editing and session actions', () => {
         '01k00000000000000000000000'
       )
     );
-    expect(await screen.findByText('Preview this lesson')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'First look' })).toBeInTheDocument();
     expect(new URLSearchParams(window.location.search).has('lessonCohortId')).toBe(false);
   });
 });

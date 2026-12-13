@@ -84,41 +84,9 @@ const useLessonPreview = ({
     });
   }, [enabled, lessonCohortId, reviewSession, runBackgroundTask, searchParams, setSearchParams]);
 
-  useEffect(() => {
-    if (
-      !isLessonPreviewActive(
-        reviewSession.focusMode,
-        reviewSession.sessionKind,
-        reviewSession.lessonPhase
-      )
-    ) {
-      return undefined;
-    }
-
-    const handlePreviewKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        setIndex((current) => Math.max(0, current - 1));
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        setIndex((current) => Math.min(reviewSession.cards.length - 1, current + 1));
-      }
-    };
-
-    window.addEventListener('keydown', handlePreviewKeyDown);
-    return () => window.removeEventListener('keydown', handlePreviewKeyDown);
-  }, [
-    reviewSession.cards.length,
-    reviewSession.focusMode,
-    reviewSession.lessonPhase,
-    reviewSession.sessionKind,
-  ]);
-
   return {
     card: reviewSession.cards[index] ?? null,
     index,
-    isFirst: index === 0,
-    isLast: reviewSession.cards.length > 0 && index === reviewSession.cards.length - 1,
     setIndex,
   };
 };
@@ -213,8 +181,14 @@ const StudyFocusHeader = ({
 }) => {
   const { t } = useTranslation('study');
   if (hideFocusHeader(reviewSession)) return null;
+  const preview = isLessonPreviewActive(
+    reviewSession.focusMode,
+    reviewSession.sessionKind,
+    reviewSession.lessonPhase
+  );
   return (
     <StudyReviewHeader
+      preview={preview}
       progress={reviewSession.sessionProgress}
       counts={reviewSession.sessionCounts}
       actions={
@@ -227,7 +201,7 @@ const StudyFocusHeader = ({
             />
           ) : null}
           {reviewSession.currentCard &&
-            isQuizSurfaceVisible(reviewSession) &&
+            (preview || isQuizSurfaceVisible(reviewSession)) &&
             !reviewSession.editing &&
             !reviewSession.masteryAnimation && <StudySessionReplay />}
         </div>
@@ -296,24 +270,14 @@ const StudyLessonContent = ({
       preview={{
         card: lessonPreview.card,
         lessonScope: reviewSession.lessonScope,
-        cardPosition: t('lesson.cardPosition', {
-          current: lessonPreview.index + 1,
-          total: reviewSession.cards.length,
-        }),
-        description: t('lesson.previewDescription'),
-        emptyMessage: t('lesson.noneAvailable'),
-        isFirst: lessonPreview.isFirst,
-        isLast: lessonPreview.isLast,
-        nextLabel: t('lesson.next'),
+        index: lessonPreview.index,
+        total: reviewSession.cards.length,
         onNext: () =>
           lessonPreview.setIndex((current) =>
             Math.min(reviewSession.cards.length - 1, current + 1)
           ),
         onPrevious: () => lessonPreview.setIndex((current) => Math.max(0, current - 1)),
         onStartQuiz: reviewSession.beginLessonQuiz,
-        previousLabel: t('lesson.previous'),
-        startQuizLabel: t('lesson.startQuiz'),
-        title: t('lesson.previewTitle'),
       }}
       sessionKind={reviewSession.sessionKind}
       sessionLoading={reviewSession.sessionLoading}
@@ -474,7 +438,7 @@ const StudyFocusExperience = ({
         className={`study-washi-backdrop ${sessionFinished ? 'study-washi-complete' : 'fixed inset-0 z-[60] overflow-hidden'}`}
         data-study-session-active={!sessionFinished}
       >
-        <StudyReplayMount.Provider value={showQuizSurface ? setReplayHost : null}>
+        <StudyReplayMount.Provider value={setReplayHost}>
           <StudyReplayHost.Provider value={replayHost}>
             <section className="study-washi-viewport">
               <div
