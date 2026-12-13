@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import JournalTeacher from '../JournalTeacher';
 import JournalPreferences from '../JournalPreferences';
 import { getTutorPreferences, prepareTutorQuestion, saveTutorPreference } from '../journalTutor';
-import type { JournalTutor, TutorQuestion } from '../journalTutor';
+import type { FeedbackLevel, JournalTutor, TutorQuestion } from '../journalTutor';
 import type { JournalAnalysis } from '../types';
 
 vi.mock('../journalTutor', async (importOriginal) => ({
@@ -39,6 +39,7 @@ const originalDialogs = {
   close: HTMLDialogElement.prototype.close,
 };
 let selected: string | null;
+let feedbackLevel: FeedbackLevel | undefined;
 let question: TutorQuestion;
 beforeEach(() => {
   vi.clearAllMocks();
@@ -49,6 +50,7 @@ beforeEach(() => {
     this.removeAttribute('open');
   };
   selected = null;
+  feedbackLevel = undefined;
   question = {
     id: 'question',
     text: '誰と見ましたか。',
@@ -57,11 +59,12 @@ beforeEach(() => {
     tutor: null,
   };
   vi.mocked(getTutorPreferences).mockImplementation(async () => ({
-    data: { selectedId: selected, tutors },
+    data: { selectedId: selected, tutors, feedbackLevel },
   }));
-  vi.mocked(saveTutorPreference).mockImplementation(async (id) => {
-    selected = id;
-    return { data: { selectedId: selected, tutors } };
+  vi.mocked(saveTutorPreference).mockImplementation(async (change) => {
+    if ('tutorId' in change) selected = change.tutorId;
+    else feedbackLevel = change.feedbackLevel;
+    return { data: { selectedId: selected, tutors, feedbackLevel } };
   });
   vi.mocked(prepareTutorQuestion).mockImplementation(async () => {
     if (!question.tutor)
@@ -85,7 +88,7 @@ it('asks for the first tutor, saves the choice, and shows their portrait with hi
   mount();
   fireEvent.click(await screen.findByRole('button', { name: 'Hana (F)' }));
   await screen.findByRole('img', { name: 'Hana, your tutor' });
-  expect(saveTutorPreference).toHaveBeenCalledWith('hana', expect.anything());
+  expect(saveTutorPreference).toHaveBeenCalledWith({ tutorId: 'hana' }, expect.anything());
   expect(screen.queryByRole('region', { name: 'Choose your tutor' })).not.toBeInTheDocument();
   const translation = screen.getByText('Who did you watch it with?');
   expect(translation).not.toBeVisible();
@@ -111,11 +114,79 @@ it('changes the account default while keeping the existing question with its ori
   [question.tutor] = tutors;
   mount();
   await screen.findByRole('img', { name: 'Hana, your tutor' });
-  fireEvent.click(screen.getByRole('button', { name: 'Choose your tutor' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Tutor preferences' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Ren (M)' }));
   await waitFor(() => expect(selected).toBe('ren'));
+  expect(screen.getByRole('dialog', { name: 'Tutor preferences' })).toBeVisible();
   expect(screen.getByRole('img', { name: 'Hana, your tutor' })).toBeInTheDocument();
   expect(question.tutor?.id).toBe('hana');
+});
+it('defaults missing feedback to Balanced and saves feedback without replacing the tutor or question', async () => {
+  selected = 'hana';
+  [question.tutor] = tutors;
+  mount();
+  await screen.findByRole('img', { name: 'Hana, your tutor' });
+  const opener = screen.getByRole('button', { name: 'Tutor preferences' });
+  fireEvent.click(opener);
+  const balanced = await screen.findByRole('button', { name: /^Balanced/ });
+  expect(balanced).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(balanced);
+  expect(saveTutorPreference).not.toHaveBeenCalled();
+  const thorough = screen.getByRole('button', { name: /^Thorough/ });
+  fireEvent.click(thorough);
+  await waitFor(() => expect(thorough).toHaveAttribute('aria-pressed', 'true'));
+  expect(saveTutorPreference).toHaveBeenCalledWith(
+    { feedbackLevel: 'thorough' },
+    expect.anything()
+  );
+  expect(prepareTutorQuestion).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Close tutor preferences' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(opener).toHaveTextContent('Hana · Thorough');
+});
+it('keeps the current selection and prevents overlapping changes while saving', async () => {
+  selected = 'hana';
+  [question.tutor] = tutors;
+  let finish!: () => void;
+  vi.mocked(saveTutorPreference).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ data: { selectedId: selected, tutors, feedbackLevel: 'gentle' } });
+      })
+  );
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Tutor preferences' }));
+  const gentle = await screen.findByRole('button', { name: /^Gentle/ });
+  fireEvent.click(gentle);
+  const ren = screen.getByRole('button', { name: 'Ren (M)' });
+  await waitFor(() => expect(ren).toBeDisabled());
+  expect(screen.getByRole('button', { name: /^Balanced/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: /^Thorough/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Close tutor preferences' })).toBeDisabled();
+  fireEvent.click(ren);
+  finish();
+  await waitFor(() => expect(gentle).toHaveAttribute('aria-pressed', 'true'));
+  expect(ren).toBeEnabled();
+  expect(saveTutorPreference).toHaveBeenCalledTimes(1);
+});
+it('retains the saved level on failure and retries just the failed change', async () => {
+  selected = 'ren';
+  [question.tutor] = tutors;
+  feedbackLevel = 'thorough';
+  vi.mocked(saveTutorPreference).mockRejectedValueOnce(new Error('Offline'));
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Tutor preferences' }));
+  const gentle = await screen.findByRole('button', { name: /^Gentle/ });
+  fireEvent.click(gentle);
+  await screen.findByRole('alert');
+  expect(screen.getByRole('button', { name: /^Thorough/ })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(gentle).toHaveAttribute('aria-pressed', 'true'));
+  expect(saveTutorPreference).toHaveBeenLastCalledWith(
+    { feedbackLevel: 'gentle' },
+    expect.anything()
+  );
+  expect(selected).toBe('ren');
 });
 it('keeps the chooser available when the preference cannot be saved', async () => {
   vi.mocked(saveTutorPreference).mockRejectedValue(new Error('Offline'));

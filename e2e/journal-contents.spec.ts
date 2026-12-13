@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 
 const entry = {
   id: '01arz3ndektsv4rrffq69g5fav',
@@ -53,6 +53,19 @@ const analysis = {
   },
 };
 
+function tutorPreferencesFixture() {
+  const preferences = { selectedId: 'hana', feedbackLevel: 'balanced' };
+  return (request: Request) => {
+    if (request.method() === 'PUT') {
+      const change = request.postDataJSON();
+      expect(Object.keys(change)).toHaveLength(1);
+      if ('tutorId' in change) preferences.selectedId = change.tutorId;
+      else preferences.feedbackLevel = change.feedbackLevel;
+    }
+    return { data: { ...preferences, tutors } };
+  };
+}
+
 async function fixture(page: Page, correction = false) {
   // These flows test writing and recovery; keyboard onboarding has its own suite.
   await page.addInitScript(() => localStorage.setItem('convolab:journal-keyboard:v1', 'device'));
@@ -60,7 +73,7 @@ async function fixture(page: Page, correction = false) {
   await page.addInitScript((key) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ body: '昨日' }));
   }, `convolab:journal-answer:reader:${entry.id}:${analysis.id}:conversation`);
-  let selectedId = 'hana';
+  const preferences = tutorPreferencesFixture();
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }));
   await page.route('**/fixture-*.png', async (route) => {
     const source = process.env.JOURNAL_AVATAR_DIRECTORY;
@@ -72,8 +85,7 @@ async function fixture(page: Page, correction = false) {
   });
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === '/api/journal/tutor' && route.request().method() === 'PUT')
-      selectedId = route.request().postDataJSON().tutorId;
+    if (path === '/api/journal/tutor') return route.fulfill({ json: preferences(route.request()) });
     const responses: Record<string, unknown> = {
       '/api/convolab/auth/me': {
         id: 'reader',
@@ -132,7 +144,6 @@ async function fixture(page: Page, correction = false) {
           avatarUrl: `/fixture-${['male-01', 'male-02', 'male-03', 'female-03', 'female-02', 'female-01'][index]}-v2.png`,
         })),
       },
-      '/api/journal/tutor': { data: { selectedId, tutors } },
     };
     await route.fulfill({ json: responses[path] ?? { data: [] } });
   });
@@ -173,22 +184,67 @@ test('Contents, entry actions, and account preferences stay at their proper leve
   await expect(voice).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(entryMenu).toBeFocused();
-  await nav.getByRole('button', { name: 'Account menu' }).click();
+  const accountMenu = nav.getByRole('button', { name: 'Account menu' });
+  await accountMenu.click();
   await page.getByRole('button', { name: 'Appearance', exact: true }).click();
   await page.getByRole('button', { name: 'Sans-serif', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Journal appearance' })).toBeVisible();
   await page.getByRole('button', { name: 'Close appearance' }).click();
   await expect(page.getByRole('button', { name: 'Appearance', exact: true })).toBeFocused();
-  await page.getByRole('button', { name: 'Choose your tutor', exact: true }).click();
-  await page.getByRole('button', { name: 'Ren (M)' }).click();
-  await expect(page.getByRole('dialog', { name: 'Choose your tutor' })).not.toBeVisible();
+  const preferences = page.getByRole('button', { name: 'Tutor preferences', exact: true });
+  await preferences.click();
+  const dialog = page.getByRole('dialog', { name: 'Tutor preferences' });
+  const ren = dialog.getByRole('button', { name: 'Ren (M)' });
+  await ren.click();
+  await expect(ren).toHaveAttribute('aria-pressed', 'true');
+  const thorough = dialog.getByRole('button', { name: /^Thorough/ });
+  await thorough.click();
+  await expect(thorough).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Close tutor preferences' }).click();
+  await expect(dialog).not.toBeVisible();
   await expect(page.getByRole('img', { name: 'Hana, your tutor' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Choose your tutor', exact: true })).toBeFocused();
+  await expect(preferences).not.toBeVisible();
+  await expect(accountMenu).toBeFocused();
+  await accountMenu.click();
+  await expect(preferences).toContainText('Ren · Thorough');
+  await preferences.click();
+  await expect(thorough).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
-  await expect(nav.getByRole('button', { name: 'Account menu' })).toBeFocused();
+  await expect(accountMenu).toBeFocused();
+  await expect(preferences).not.toBeVisible();
   await page.getByLabel('More journal options').first().click();
   await page.getByRole('button', { name: 'Edit final text' }).click();
   await expect(nav.getByRole('button', { name: 'Contents', exact: true })).toBeDisabled();
+});
+
+test('tutor preferences recover from a failed save and persist across a reload', async ({
+  page,
+}) => {
+  await fixture(page);
+  const menu = page.getByRole('button', { name: 'Account menu', exact: true });
+  const opener = page.getByRole('button', { name: 'Tutor preferences', exact: true });
+  await menu.click();
+  await expect(opener).toHaveAccessibleDescription('Hana · Balanced');
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Tutor preferences' });
+  const gentle = dialog.getByRole('button', { name: /^Gentle/ });
+  await page.route('**/api/journal/tutor', (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await gentle.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^Balanced/ })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await dialog.getByRole('button', { name: 'Try again' }).click();
+  await expect(gentle).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.click(5, 5);
+  await expect(menu).toBeFocused();
+  await expect(opener).not.toBeVisible();
+  await page.reload();
+  await menu.click();
+  await expect(opener).toHaveAccessibleDescription('Hana · Gentle');
+  await opener.click();
+  await expect(gentle).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a tutor reply uses notebook paper and restores multiline writing on a phone', async ({
@@ -499,6 +555,12 @@ test('Journal font settings fit phones and preserve live typography changes', as
   await expect(dialog).not.toBeVisible();
 });
 
+async function waitForPortraits(dialog: Locator) {
+  await dialog.locator('img').evaluateAll(async (images) => {
+    await Promise.all(images.map((image) => (image as HTMLImageElement).decode().catch(() => {})));
+  });
+}
+
 test('voice and tutor choosers share Journal styling and preserve selection', async ({
   page,
 }, info) => {
@@ -522,30 +584,38 @@ test('voice and tutor choosers share Journal styling and preserve selection', as
     expect(await chooser.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
       true
     );
-    await chooser.locator('img').evaluateAll(async (images) => {
-      await Promise.all(
-        images.map((image) => (image as HTMLImageElement).decode().catch(() => {}))
-      );
-    });
+    await waitForPortraits(chooser);
     await page.screenshot({ path: info.outputPath(`voices-${width}.png`) });
     await chooser.screenshot({ path: info.outputPath(`voices-detail-${width}.png`) });
     await chooser.getByRole('button', { name: 'Cancel' }).click();
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Account menu', exact: true }).click();
-    const tutor = page.getByRole('button', { name: 'Choose your tutor', exact: true });
+    const accountMenu = page.getByRole('button', { name: 'Account menu', exact: true });
+    await accountMenu.click();
+    const tutor = page.getByRole('button', { name: 'Tutor preferences', exact: true });
     await tutor.click();
-    const tutors = page.getByRole('dialog', { name: 'Choose your tutor' });
-    await expect(tutors.getByRole('button', { name: 'Close tutor picker' })).toHaveCount(1);
-    await tutors.locator('img').evaluateAll(async (images) => {
-      await Promise.all(
-        images.map((image) => (image as HTMLImageElement).decode().catch(() => {}))
-      );
-    });
+    await expect(page.locator('.workspace-account-menu')).toBeHidden();
+    const tutors = page.getByRole('dialog', { name: 'Tutor preferences' });
+    expect(await tutors.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true
+    );
+    const close = tutors.getByRole('button', { name: 'Close tutor preferences' });
+    await expect(close).toHaveCount(1);
+    await waitForPortraits(tutors);
     await page.screenshot({ path: info.outputPath(`tutors-${width}.png`) });
     await tutors.screenshot({ path: info.outputPath(`tutors-detail-${width}.png`) });
     await tutors.getByRole('button', { name: 'Ren (M)' }).click();
+    await expect(tutors.getByRole('button', { name: 'Ren (M)' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await close.click();
     await expect(tutors).not.toBeVisible();
-    await expect(tutor).toBeFocused();
+    await expect(accountMenu).toBeFocused();
+    await expect(tutor).not.toBeVisible();
+    await page.screenshot({ path: info.outputPath(`tutor-closed-${width}.png`) });
+    await accountMenu.click();
+    await expect(tutor).toHaveAccessibleDescription('Ren · Balanced');
+    await page.screenshot({ path: info.outputPath(`tutor-menu-${width}.png`) });
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Contents', exact: true }).click();
     await page.getByRole('button', { name: `Actions for ${entry.title}` }).click();
