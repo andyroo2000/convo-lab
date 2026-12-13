@@ -56,16 +56,25 @@ function initial(session: LearnSession) {
   return {
     steps,
     current,
+    feedbackId: undefined as string | undefined,
     mode: 'static' as Mode,
     start: session.version,
     count: session.state.turns.length,
   };
 }
 
-function entrance(session: LearnSession, next: boolean, seen: boolean): Mode {
+function entrance(session: LearnSession, next: boolean, seen: boolean, feedbackId?: string): Mode {
+  if (feedbackId) return 'static';
   if (!next || seen) return 'static';
   if (session.state.phase === 'check' && session.prompt?.teaching) return 'point';
   return session.state.phase === 'exercise' ? 'prompt' : 'static';
+}
+
+function arrivingFeedback(trail: ReturnType<typeof initial>, turns: LearnTurn[]) {
+  if (trail.current.state.phase !== 'exercise' || turns.length !== trail.count + 1)
+    return undefined;
+  const turn = turns[trail.count];
+  return turn.kind === 'answer' && turn.stepKey === trail.current.key ? turn.id : undefined;
 }
 
 function visit(
@@ -88,10 +97,13 @@ function visit(
     latest(steps, trail.current);
     return { ...trail, steps, count };
   }
-  const mode = entrance(session, advancing, steps.has(key));
+  // A single response can contain feedback and the next point. Start reading
+  // at the feedback and let the new content follow it without a second intro.
+  const feedbackId = arrivingFeedback(trail, turns);
+  const mode = entrance(session, advancing, steps.has(key), feedbackId);
   const current = snapshot(session, mode === 'point' ? trail.current.key : undefined);
   latest(steps, current);
-  return { ...trail, steps, current, mode, count };
+  return { ...trail, steps, current, mode, count, feedbackId };
 }
 
 export default function useLearnStepFocus(session: LearnSession, query: Workflow) {

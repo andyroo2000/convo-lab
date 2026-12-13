@@ -7,6 +7,7 @@ import learnStepKey from './learnStepKey';
 import type { LearnAction, LearnSession } from './types';
 
 type Send = (action: LearnAction, text?: string) => Promise<LearnSession>;
+type LearnSubmission = Submission & { stepKey: string };
 
 function responsePending(count: number, request?: Submission) {
   return Boolean(request && count <= request.count);
@@ -22,9 +23,10 @@ function captureSubmission(
   session: LearnSession,
   text: string,
   end: HTMLDivElement | null
-): Submission {
+): LearnSubmission {
   return {
     text,
+    stepKey: learnStepKey(session.state),
     count: session.state.turns.length,
     version: session.version,
     height: end?.parentElement?.offsetHeight ?? 0,
@@ -58,7 +60,9 @@ function useDelivery(request: Submission | undefined, session: LearnSession, red
 
 function useSubmission(session: LearnSession, send: Send) {
   const end = useRef<HTMLDivElement>(null);
-  const [request, setRequest] = useState<Submission>();
+  const [pending, setRequest] = useState<LearnSubmission>();
+  // The cache can publish the next step before send resolves. Its intro now owns the scroll.
+  const request = pending?.stepKey === learnStepKey(session.state) ? pending : undefined;
   const submit: Send = async (action, text) => {
     if (!text) return send(action, text);
     setRequest(captureSubmission(session, text, end.current));

@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import JournalHighlight from '../journal/JournalHighlight';
 import JournalRuby from '../journal/JournalRuby';
@@ -61,12 +62,14 @@ export const LearnExchange = ({
   narrator,
   intro,
   outgoing,
+  feedbackRef,
 }: {
   turn: LearnTurn | string;
   tutor?: JournalTutor;
   narrator?: string;
   intro?: LessonIntro;
   outgoing?: boolean;
+  feedbackRef?: RefObject<HTMLParagraphElement>;
 }) => {
   const pending = typeof turn === 'string';
   return (
@@ -77,7 +80,7 @@ export const LearnExchange = ({
       {(pending || turn.kind !== 'acknowledge') && (
         <LearnTutorCard tutor={tutor} intro={intro}>
           {!pending && (
-            <p className="practice-speech">
+            <p className="practice-speech scroll-mt-[180px]" ref={feedbackRef}>
               <JournalRuby text={turn.message} />
             </p>
           )}

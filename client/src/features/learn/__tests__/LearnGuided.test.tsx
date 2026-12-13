@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { navigation, openLesson, reply, saved, send } from './learnLessonFixture';
 import type { LearnSession, LearnTurn } from '../types';
 
@@ -68,35 +68,63 @@ describe('Practice between explanations', () => {
     expect(screen.getByAltText('Your selected narrator')).toHaveAttribute('src', '/narrator.png');
   });
 
-  it('unlocks the next explanation after practice, including on resume', async () => {
-    const answer: LearnTurn = {
-      ...yes,
-      id: 'answer',
-      kind: 'answer',
-      stepKey: 'exercise:0',
-      text: '雨',
-      message: 'That works.',
-      prompt: question,
-    };
-    const answered: LearnSession = {
-      ...practice,
-      version: 3,
-      state: { ...practice.state, answered: true, turns: [yes, answer] },
-      nextStep: {
-        phase: 'check',
-        index: 1,
-        stepIndex: 2,
-        prompt: { id: 'contrast', prompt: 'What is the difference?' },
-      },
-    };
-    send.mockResolvedValueOnce(answered).mockResolvedValueOnce({
-      ...answered,
-      version: 4,
+  const answer: LearnTurn = {
+    ...yes,
+    id: 'answer',
+    kind: 'answer',
+    stepKey: 'exercise:0',
+    text: '雨',
+    message: 'That works.',
+    prompt: question,
+  };
+  const answered: LearnSession = {
+    ...practice,
+    version: 3,
+    state: { ...practice.state, answered: true, turns: [yes, answer] },
+    nextStep: {
+      phase: 'check',
+      index: 1,
       stepIndex: 2,
-      state: { ...answered.state, phase: 'check', index: 1, answered: false },
-      prompt: answered.nextStep!.prompt,
-      nextStep: null,
-    });
+      prompt: { id: 'contrast', prompt: 'What is the difference?' },
+    },
+  };
+  const nextPoint: LearnSession = {
+    ...answered,
+    version: 4,
+    stepIndex: 2,
+    state: { ...answered.state, phase: 'check', index: 1, answered: false },
+    prompt: answered.nextStep!.prompt,
+    nextStep: null,
+  };
+
+  it('keeps accepted feedback in view and opens the next point in one message', async () => {
+    send.mockResolvedValueOnce(nextPoint);
+    await openLesson(practice);
+    const field = reply();
+    field.focus();
+    submit(answer.text);
+    expect(await screen.findByText('What is the difference?')).toBeVisible();
+    const feedback = screen.getByText(answer.message);
+    expect(feedback).toBeVisible();
+    expect(vi.mocked(HTMLElement.prototype.scrollIntoView).mock.contexts.at(-1)).toBe(feedback);
+    expect(navigation().getByText('3 / 10')).toBeVisible();
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Move on' })).toBeNull();
+    expect(send).toHaveBeenCalledExactlyOnceWith(practice, 'message', answer.text);
+  });
+
+  it('offers a way to move on next to the reply field when resuming older feedback', async () => {
+    send.mockResolvedValueOnce(nextPoint);
+    await openLesson(answered);
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Move on' }));
+    expect(await screen.findByText('What is the difference?')).toBeVisible();
+    expect(send).toHaveBeenCalledExactlyOnceWith(answered, 'next', undefined);
+  });
+
+  it('still allows manual navigation after feedback that needs a revision', async () => {
+    send.mockResolvedValueOnce(answered).mockResolvedValueOnce(nextPoint);
     await openLesson(practice);
     expect(screen.queryByText(yes.message)).not.toBeInTheDocument();
     submit(answer.text);
