@@ -69,6 +69,18 @@ assert_status private 200
 assert_header private '^Cache-Control: no-cache, no-store, must-revalidate'
 assert_body private '<title>ConvoLab</title>'
 assert_body private '<meta name="robots" content="noindex,nofollow" />'
+if grep -Eiq '^Cross-Origin-Embedder-Policy: require-corp' "$TEMP_DIR/private.headers"; then
+  echo "Study unexpectedly requires cross-origin isolation"
+  exit 1
+fi
+
+for keyboard_path in /app/journal /app/settings/study /app/learn /app/learn/quartet-1-toieba; do
+  echo "Checking Japanese input headers on $keyboard_path"
+  request keyboard "$keyboard_path"
+  assert_status keyboard 200
+  assert_header keyboard '^Cross-Origin-Opener-Policy: same-origin'
+  assert_header keyboard '^Cross-Origin-Embedder-Policy: require-corp'
+done
 
 request missing /definitely-not-a-convolab-route
 assert_status missing 200

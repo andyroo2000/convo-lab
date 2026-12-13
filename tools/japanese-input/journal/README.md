@@ -66,18 +66,18 @@ the test asserts which binary was downloaded. The deterministic adapter test is
 
 ## Hosting and checks
 
-Journal/settings documents and worker responses need cross-origin isolation.
-Crossing between these screens and other sections loads a fresh document; navigation
-within Journal and opening settings as a modal stays client-side. This keeps the
-other sections’ media policies unchanged.
+Journal, Learn and settings documents and the keyboard workers need cross-origin
+isolation. The static server and client share the list in
+`client/src/config/keyboardDocumentPrefixes.json`. Crossing into or out of this
+group loads a fresh document. Navigation within it stays client-side.
 The static server sends COOP `same-origin` and COEP `require-corp`, and serves MJS
 as JavaScript and WASM as `application/wasm`. Generated assets must not fall through
 to SPA HTML. Vite supplies the same isolation headers in development.
 
 Run the normal precheck and production frontend smoke checks. The real-model
 Playwright scenarios are in `e2e/journal-keyboard.spec.ts`; use Chrome with WebGPU,
-a prepared runtime, and a running frontend. They mock only Journal API responses,
-not the conversion engine. They cover all three editors, local autosave, final saves,
+a prepared runtime, and a running frontend. The tests use fixture API responses
+and the real conversion engine. They cover Learn chat, Journal editors, autosave, final saves,
 settings, punctuation, section adjustments, full alternatives, undo, and deletion.
 The component tests additionally cover preparation failure/retry and late async cleanup.
 

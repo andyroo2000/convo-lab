@@ -41,16 +41,17 @@ const redirectConfig = Object.entries(LEGACY_REDIRECTS)
   .map(([source, target]) => `location = ${source} { return 301 ${target}; }`)
   .join('\n');
 
-const noindexPrefixPattern = NOINDEX_PREFIXES.map((prefix) =>
-  prefix.slice(1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-).join('|');
-const journalRouteConfig = `location ~ ^/app/(?:journal|settings)(?:/|$) {
+const prefixPattern = (prefixes) =>
+  prefixes.map((prefix) => prefix.slice(1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+const keyboardConfig = new URL('../client/src/config/keyboardDocumentPrefixes.json', import.meta.url);
+const keyboardPrefixes = JSON.parse(await readFile(keyboardConfig, 'utf8'));
+const keyboardRouteConfig = `location ~ ^/(?:${prefixPattern(keyboardPrefixes)})(?:/|$) {
   try_files /__spa/noindex.html =404;
   add_header Cross-Origin-Opener-Policy "same-origin" always;
   add_header Cross-Origin-Embedder-Policy "require-corp" always;
   add_header Cache-Control "no-cache, no-store, must-revalidate";
 }`;
-const noindexRouteConfig = `location ~ ^/(?:${noindexPrefixPattern})(?:/|$) {
+const noindexRouteConfig = `location ~ ^/(?:${prefixPattern(NOINDEX_PREFIXES)})(?:/|$) {
   try_files /__spa/noindex.html =404;
   add_header Cache-Control "no-cache, no-store, must-revalidate";
   add_header Pragma "no-cache";
@@ -74,5 +75,5 @@ const indexableRouteConfig = Object.keys(INDEXABLE_ROUTE_CONFIG)
 
 await writeFile(
   path.join(outputDirectory, '__spa', 'generated-routes.conf'),
-  `${redirectConfig}\n\n${journalRouteConfig}\n\n${noindexRouteConfig}\n\n${indexableRouteConfig}\n`
+  `${redirectConfig}\n\n${keyboardRouteConfig}\n\n${noindexRouteConfig}\n\n${indexableRouteConfig}\n`
 );
