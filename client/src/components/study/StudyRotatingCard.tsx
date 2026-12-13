@@ -16,7 +16,7 @@ const StudyRotatingCard = ({
   const lessonRetry = options.lessonPhase === 'quiz' ? card.lessonRetry : undefined;
   return (
     <ClozePilotReview
-      key={lessonRetry?.activityId}
+      key={lessonRetry?.priorAttemptId}
       targetId={card.clozeTargetId}
       cardId={card.syncId ?? card.id}
       {...options}

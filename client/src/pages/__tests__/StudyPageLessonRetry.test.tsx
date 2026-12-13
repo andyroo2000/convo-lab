@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { beginClozeActivity } from '../../lib/clozeActivityApi';
@@ -14,6 +14,7 @@ import {
   renderStudyPage,
   setUpStudyPageTest,
 } from './studyPageTestHarness';
+import useClozePilot from '../../hooks/useClozePilot';
 
 vi.mock('../../lib/clozeActivityApi', () => ({ beginClozeActivity: vi.fn() }));
 vi.mock('../../lib/clozePilotApi', () => ({ beginClozePilot: vi.fn(), actOnClozePilot: vi.fn() }));
@@ -119,4 +120,17 @@ it('retries an interrupted practice request without resubmitting the failed grad
   expect(calls).toHaveLength(2);
   expect(calls[0]).toEqual(calls[1]);
   expect(actOnClozePilot).toHaveBeenCalledOnce();
+});
+
+it('opens a fresh practice attempt when undo restores a previously displayed retry', async () => {
+  const lessonRetry = { priorAttemptId: 'previous', contextId: 'example' };
+  const open = () => renderHook(() => useClozePilot('target', { cardId: card.id, lessonRetry }));
+  const { result, unmount } = open();
+  await waitFor(() => expect(result.current.view?.attempt).toBeTruthy());
+  unmount();
+  const { result: restored } = open();
+  await waitFor(() => expect(restored.current.view?.attempt).toBeTruthy());
+  const [original, reopened] = vi.mocked(beginClozeActivity).mock.calls;
+  expect(reopened[1]).not.toBe(original[1]);
+  expect(reopened[2]).toEqual(original[2]);
 });

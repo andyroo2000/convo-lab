@@ -23,7 +23,7 @@ export interface ClozeReviewOptions {
   gradeConfirmation?: ReturnType<typeof useStudyGradeConfirmation>;
   cardId?: string;
   practiceMode?: boolean;
-  lessonRetry?: { activityId: string; contextId: string | null };
+  lessonRetry?: { priorAttemptId: string; contextId: string | null };
   lessonPhase?: 'preview' | 'quiz';
   lessonScope?: ClozeLessonScope;
   onComplete?: (
@@ -53,9 +53,14 @@ const finishAction = async (
 function usePracticeActivity(targetId: string, options: ClozeReviewOptions) {
   const { cardId, practiceMode, lessonRetry } = options;
   return useMemo(() => {
-    if (lessonRetry) return { targetId, cardId, ...lessonRetry };
-    if (!practiceMode) return null;
-    return { targetId, cardId, activityId: ulid().toLowerCase(), contextId: null };
+    if (!lessonRetry && !practiceMode) return null;
+    // Network retries reuse this ID, but restoring a card via Undo starts fresh.
+    return {
+      targetId,
+      cardId,
+      activityId: ulid().toLowerCase(),
+      contextId: lessonRetry?.contextId,
+    };
   }, [targetId, cardId, practiceMode, lessonRetry]);
 }
 

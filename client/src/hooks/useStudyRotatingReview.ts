@@ -82,9 +82,8 @@ const applyCompletionQueue = (
   const remaining = queue.filter((item) => item.clozeTargetId !== card.clozeTargetId);
   const miss = input.action === 'again' ? response.attempt : null;
   if (lessons && miss) {
-    // The initial attempt has closed. Each retry gets one practice identity,
-    // reused on network failures, without advancing the scheduled rotation.
-    const lessonRetry = { activityId: ulid().toLowerCase(), contextId: miss.contextId };
+    // Keep the same example in the batch without advancing the scheduled rotation.
+    const lessonRetry = { priorAttemptId: miss.id, contextId: miss.contextId };
     const retryCard: RotatingCard = { ...card, lessonRetry };
     remaining.push(retryCard);
     core.state.setRetriedBatchIds((ids) => new Set(ids).add(card.id));
