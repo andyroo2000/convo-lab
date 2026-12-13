@@ -7,12 +7,14 @@ const PracticeComposer = ({
   step,
   message,
   onSend,
+  waiting,
   ...controls
 }: ChatControls & {
   ownerId: string;
   sessionId: string;
   step: string;
   message: boolean;
+  waiting?: boolean;
   onSend: (text: string) => Promise<boolean>;
 }) => {
   const draft = usePracticeDraft(ownerId, sessionId, step);
@@ -22,12 +24,13 @@ const PracticeComposer = ({
   return (
     <ChatComposer
       {...controls}
-      value={draft.text}
+      busy={controls.busy || Boolean(waiting)}
+      value={waiting ? '' : draft.text}
       onChange={draft.setText}
       labels={labels}
       focusOnOpen={message}
       onSend={async (text) => {
-        if (await onSend(text)) draft.setText('');
+        if (await onSend(text)) draft.clearSent(text);
       }}
     />
   );

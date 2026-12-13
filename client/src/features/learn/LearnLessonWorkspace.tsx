@@ -58,7 +58,7 @@ const ActiveLesson = ({ ownerId, lesson, query, session }: ActiveProps) => {
           onReload={() => query.refetch()}
         />
         <LearnComposer
-          key={`${advance.storageKey}:${advance.generation}`}
+          key={advance.generation}
           fieldRef={advance.field}
           storageKey={advance.storageKey}
           busy={busy}

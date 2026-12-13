@@ -4,14 +4,20 @@ import type usePracticeSession from './usePracticeSession';
 import type { PracticeAction, PracticeSession } from './types';
 
 type Send = ReturnType<typeof usePracticeSession>['send'];
-type Exit = { action: 'finish' | 'next'; text: string; version: number };
+type Exit = { action: 'finish' | 'next' | 'another'; text: string; version: number };
+
+const exits = new Set<PracticeAction>(['next', 'finish', 'another']);
+
+function leavesQuestion(action: PracticeAction): action is Exit['action'] {
+  return exits.has(action);
+}
 
 function unsentAnswer(
   action: PracticeAction,
   field: HTMLTextAreaElement | null,
   version: number
 ): Exit | undefined {
-  if (action !== 'next' && action !== 'finish') return undefined;
+  if (!leavesQuestion(action)) return undefined;
   const text = field?.value;
   return text?.trim() ? { action, text, version } : undefined;
 }

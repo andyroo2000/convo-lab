@@ -164,7 +164,7 @@ async function checkFollowUpDraft(page: Page) {
   const close = page.getByRole('button', { name: 'Cancel message' });
   const field = page.getByRole('textbox', { name: 'Message your tutor' });
   await expect(next).toBeVisible();
-  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Your answer' })).toBeEditable();
   await askTutor(page);
   await expect(field).toBeFocused();
   await expect(ask).toBeHidden();
@@ -225,7 +225,15 @@ test('Draft and Final use the same outlined practice invitation', async ({ page 
   }
 });
 
-test('a follow-up stays visible once while waiting and returns to feedback choices', async ({
+async function checkPendingMessage(page: Page, reply: Locator) {
+  await expect(page.locator('[data-practice-dots]')).toBeInViewport();
+  await expect(reply).toHaveCount(1);
+  await expect(page.getByLabel('Practice options')).toBeHidden();
+  await expect(page.getByRole('textbox')).toBeFocused();
+  await expect(page.getByRole('textbox')).not.toBeEditable();
+}
+
+test('a follow-up stays visible once while waiting and returns to the answer field', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 640 });
@@ -272,23 +280,21 @@ test('a follow-up stays visible once while waiting and returns to feedback choic
     await route.fulfill({ json: { data: session } });
   });
   await page.goto(`/app/journal/${entry.id}/practice/${practiceId}`);
-  const ask = page.getByLabel('Practice options');
   await askTutor(page);
   await page.getByRole('textbox', { name: 'Message your tutor' }).fill(message);
   await checkKeyboardInset(page);
   await page.getByRole('button', { name: 'Send message' }).click();
   const reply = page.locator('.practice-row--learner').filter({ hasText: message });
   try {
-    await expect(page.locator('[data-practice-dots]')).toBeInViewport();
-    await expect(reply).toHaveCount(1);
-    await expect(ask).toBeHidden();
-    await expect(page.getByRole('textbox')).toHaveCount(0);
+    await checkPendingMessage(page, reply);
   } finally {
     resume();
   }
   await expect(page.getByText(explanation)).toBeInViewport();
   await expect(reply).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Keep practicing' })).toBeInViewport();
+  const answer = page.getByRole('textbox', { name: 'Your answer' });
+  await expect(answer).toBeEditable();
+  await expect(answer).toBeFocused();
   await expect(page.locator('[data-practice-dots]')).toHaveCount(0);
   expect(calls).toEqual(['message']);
   await askTutor(page);
@@ -396,9 +402,12 @@ for (const width of [1280, 320]) {
     await expect(send).toBeInViewport({ ratio: 1 });
     await answer.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
     await expect(answer).toHaveValue('映画はおもしろかったです。');
+    const originalField = await answer.elementHandle();
     await send.click();
     const typing = page.locator('[data-practice-dots]');
     await expect(typing).toBeVisible();
+    await expect(answer).toBeFocused();
+    await expect(answer).not.toBeEditable();
     const tutor = await page.locator('[data-practice-incoming] .practice-avatar').elementHandle();
     const chip = page.locator('#receipt');
     await expect(chip).toBeInViewport({ ratio: 1 });
@@ -415,6 +424,12 @@ for (const width of [1280, 320]) {
     await checkExerciseBar(page);
     await expect(send).toBeHidden();
     await expect(advancePoint).toBeEnabled();
+    await expect(answer).toBeEditable();
+    await expect(answer).toBeFocused();
+    expect(await originalField!.evaluate((node) => node === document.activeElement)).toBe(true);
+    await page.keyboard.type('Next reply');
+    await expect(answer).toHaveValue('Next reply');
+    await answer.fill('');
     await expect(page.locator('[data-practice-incoming]')).toHaveCount(0);
     expect(await tutor!.evaluate((image) => image.isConnected)).toBe(true);
     const bubble = page.locator('.practice-bubble').filter({ has: chip });

@@ -114,10 +114,14 @@ for (const viewport of [
       await expect
         .poll(() => portrait.evaluate((node) => (node as HTMLImageElement).naturalWidth))
         .toBeGreaterThan(0);
+      await expect(field).toBeFocused();
+      const back = page.getByRole('link', { name: 'Back to chapter' });
+      if (viewport.width === 390) await back.focus();
       advance();
       const practice = page.locator('#learn-current-step').getByText(workbook[0].instruction);
       await expect(practice).toBeInViewport();
-      await expect(field).toBeEnabled();
+      await expect(field).toBeEditable();
+      await expect(viewport.width === 390 ? back : field).toBeFocused();
       await expect(page.getByText('2 / 16')).toBeVisible();
       await expect(page.getByText('はい', { exact: true })).toHaveCount(1);
       await expect(page.getByText('Got it.')).toHaveCount(0);

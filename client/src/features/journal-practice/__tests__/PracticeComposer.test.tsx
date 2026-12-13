@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import PracticeComposer from '../PracticeComposer';
 import { saveKeyboardMode } from '../../journal/journalKeyboardPreference';
@@ -103,4 +103,35 @@ it('retains exact text after failed submission and restores it after leaving the
   message.unmount();
   mount();
   expect(screen.getByRole('textbox')).toHaveValue(original);
+});
+
+it('preserves a new question’s draft and focus across a late acknowledgement', async () => {
+  let finish!: (accepted: boolean) => void;
+  const onSend = () =>
+    new Promise<boolean>((resolve) => {
+      finish = resolve;
+    });
+  const composer = (step: string) => (
+    <PracticeComposer
+      ownerId="owner"
+      sessionId="session"
+      step={step}
+      busy={false}
+      message={false}
+      onSend={onSend}
+    />
+  );
+  const view = render(composer('first'));
+  const field = screen.getByRole('textbox');
+  field.focus();
+  fireEvent.change(field, { target: { value: 'はい' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  view.rerender(composer('second'));
+  expect(field).toHaveValue('');
+  fireEvent.change(field, { target: { value: 'はい' } });
+  await act(async () => finish(true));
+  expect(field).toHaveFocus();
+  expect(field).toHaveValue('はい');
+  view.rerender(composer('first'));
+  expect(field).toHaveValue('');
 });
