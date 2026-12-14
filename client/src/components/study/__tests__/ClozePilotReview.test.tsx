@@ -196,6 +196,25 @@ describe('Rotating cloze review', () => {
     }
   );
 
+  it('reveals a rotating listening card with Space while its prompt player has focus', async () => {
+    const started = response();
+    const revealed = audioResponse();
+    const card = { ...baseCard, prompt: { cueAudio: revealed.attempt!.card.answer.answerAudio } };
+    started.attempt!.card = card;
+    revealed.attempt!.card = card;
+    vi.mocked(beginClozePilot).mockResolvedValue(started);
+    vi.mocked(actOnClozePilot).mockResolvedValue(revealed);
+    render(<ClozePilotReview targetId="target-1" />);
+
+    const prompt = await screen.findByRole('button', { name: 'Replay prompt audio' });
+    prompt.focus();
+    await userEvent.keyboard('[Space]');
+    expect(await screen.findByRole('button', { name: 'Good' })).toBeEnabled();
+    expect(actOnClozePilot).toHaveBeenCalledExactlyOnceWith('target-1', 'attempt-1', 'reveal');
+    expect(recordClozePlayback).not.toHaveBeenCalled();
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+  });
+
   it('plays the frozen sentence on quiz reveal and offers replay in the toolbar', async () => {
     const taught = audioResponse();
     taught.attempt!.initialLearning = true;
