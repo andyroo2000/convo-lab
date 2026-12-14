@@ -247,6 +247,7 @@ const StudyAudioPlayer = forwardRef<AudioPlayerHandle, StudyAudioPlayerProps>(
                 event.stopPropagation();
               }}
               aria-label={label}
+              data-study-prompt-audio={promptKind}
               data-playing={playing}
               data-testid={testId ? `${testId}-button` : undefined}
               className={`study-speaker-button inline-flex items-center justify-center rounded-full border border-gray-400 bg-white text-navy shadow-sm transition hover:border-navy hover:shadow-md ${

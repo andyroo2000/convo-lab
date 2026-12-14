@@ -26,7 +26,12 @@ export function isReviewInputBlocked(event: KeyboardEvent) {
 
 export function isReviewSpace(event: KeyboardEvent) {
   if (event.code !== 'Space' && event.key !== ' ') return false;
-  return !hasBlockingShortcutState(event) && !isInteractiveShortcutTarget(event.target);
+  if (hasBlockingShortcutState(event)) return false;
+  // A prompt replay leaves the speaker focused. Space still reveals, Enter replays.
+  const { target } = event;
+  if (target instanceof HTMLElement && target.closest('button[data-study-prompt-audio]'))
+    return true;
+  return !isInteractiveShortcutTarget(target);
 }
 
 export function getKeyboardGrade(event: KeyboardEvent) {

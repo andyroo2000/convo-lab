@@ -168,6 +168,32 @@ describe('StudyPage audio and motion', () => {
     expect(screen.queryByText('Use Reveal answer.')).not.toBeInTheDocument();
   });
 
+  it('reveals with Space after replaying the prompt, then replays the answer', async () => {
+    configureAudioLedSession();
+    await startReviewSession();
+
+    const prompt = await screen.findByRole('button', { name: 'Replay prompt audio' });
+    await userEvent.click(prompt);
+    expect(prompt).toHaveFocus();
+    const play = vi.mocked(HTMLMediaElement.prototype.play);
+    play.mockClear();
+    await userEvent.keyboard('[Enter]');
+    expect(screen.getByRole('button', { name: 'Reveal answer' })).toBeEnabled();
+    expect(play).toHaveBeenCalledOnce();
+    expect(play.mock.contexts.at(-1)).toBe(findAudioElement('Replay prompt audio'));
+    play.mockClear();
+
+    await userEvent.keyboard('[Space]');
+    expect(screen.getByText('company')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Good' })).toBeEnabled();
+    const answer = findAudioElement('Play answer audio');
+    expect(play.mock.contexts).toEqual([answer]);
+
+    await userEvent.keyboard('[Space]');
+    expect(play.mock.contexts).toEqual([answer, answer]);
+    expect(mutateAsyncMock).not.toHaveBeenCalled();
+  });
+
   it('autoplays existing answer audio immediately when revealing a card', async () => {
     const originalPlayDescriptor = Object.getOwnPropertyDescriptor(
       HTMLMediaElement.prototype,
