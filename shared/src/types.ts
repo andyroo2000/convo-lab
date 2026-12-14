@@ -272,6 +272,8 @@ export interface StudyJlptMasteryMetric {
   knownFromWaniKani?: number | null;
   knownFromBoth?: number | null;
   matched?: number | null;
+  tested?: number | null;
+  contextOnly?: number | null;
   covered: number;
   total: number;
 }

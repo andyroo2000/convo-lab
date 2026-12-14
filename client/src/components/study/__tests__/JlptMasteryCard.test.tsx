@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { I18nextProvider } from 'react-i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import i18n from '../../../i18n';
 import JlptMasteryCard from '../JlptMasteryCard';
 
 const { overviewMock, refetchMock } = vi.hoisted(() => ({
@@ -68,6 +70,18 @@ const setOverview = (overrides = {}) =>
     ...overrides,
   });
 
+const setVocabularyMatches = (counts: { tested?: number; contextOnly?: number }) =>
+  setOverview({
+    data: {
+      jlptMastery: {
+        N5: {
+          vocabulary: { ...mastery.N5.vocabulary, ...counts },
+          grammar: { ...mastery.N5.grammar, tested: 77, contextOnly: 0 },
+        },
+      },
+    },
+  });
+
 describe('JlptMasteryCard', () => {
   beforeEach(() => {
     overviewMock.mockReset();
@@ -112,6 +126,54 @@ describe('JlptMasteryCard', () => {
     expect(screen.getByText('77 of 77')).toBeInTheDocument();
     expect(screen.getByText('262 of 640')).toBeInTheDocument();
     expect(screen.getByText('20 of 89')).toBeInTheDocument();
+  });
+
+  it('splits matched vocabulary without changing known or adding grammar rows', () => {
+    setVocabularyMatches({ tested: 524, contextOnly: 30 });
+    render(<JlptMasteryCard />);
+
+    const [vocabulary, grammar] = screen.getAllByRole('article');
+    expect(within(vocabulary).getByText('560 of 684')).toBeInTheDocument();
+    expect(within(vocabulary).getByText('554 of 684')).toBeInTheDocument();
+    expect(within(vocabulary).getByText('Directly tested')).toBeInTheDocument();
+    expect(within(vocabulary).getByText('524')).toBeInTheDocument();
+    expect(within(vocabulary).getByText('In sentences only')).toBeInTheDocument();
+    expect(within(vocabulary).getByText('30')).toBeInTheDocument();
+    expect(within(grammar).queryByText('Directly tested')).not.toBeInTheDocument();
+    expect(within(grammar).queryByText('In sentences only')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/a Guru\+ card tests it or you’ve passed it on WaniKani/)
+    ).toBeInTheDocument();
+  });
+
+  it('shows zero sentence-only matches in Japanese', () => {
+    setVocabularyMatches({ tested: 554, contextOnly: 0 });
+    render(
+      <I18nextProvider i18n={i18n.cloneInstance({ lng: 'ja' })}>
+        <JlptMasteryCard />
+      </I18nextProvider>
+    );
+
+    const vocabulary = within(screen.getAllByRole('article')[0]);
+    expect(vocabulary.getByText('出題される単語')).toBeInTheDocument();
+    expect(vocabulary.getByText('例文にのみ登場する単語')).toBeInTheDocument();
+    expect(vocabulary.getByText('0')).toBeInTheDocument();
+    expect(screen.getByText(/その単語を出題するカードが Guru 以上/)).toBeInTheDocument();
+  });
+
+  it.each([
+    {},
+    { tested: 524 },
+    { tested: 524, contextOnly: 31 },
+    { tested: 555, contextOnly: -1 },
+  ])('keeps the original match total for missing or inconsistent counts %j', (counts) => {
+    setVocabularyMatches(counts);
+    render(<JlptMasteryCard />);
+
+    expect(screen.getByText('554 of 684')).toBeInTheDocument();
+    expect(screen.queryByText('Directly tested')).not.toBeInTheDocument();
+    expect(screen.queryByText('In sentences only')).not.toBeInTheDocument();
+    expect(screen.getByText(/Known combines Guru\+ ConvoLab cards/)).toBeInTheDocument();
   });
 
   it('renders all five levels in order with independent vocabulary and grammar totals', () => {

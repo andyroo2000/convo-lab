@@ -20,7 +20,26 @@ const clamp = (value: number, minimum: number, maximum: number) =>
 const optionalCount = (value: number | null | undefined, total: number) =>
   value == null ? undefined : clamp(value, 0, total);
 
-const hasOverlap = (value: number | undefined) => value !== undefined && value > 0;
+const matchedCount = ({ matched, covered, total }: StudyJlptMasteryMetric) =>
+  clamp(matched ?? covered, 0, Math.max(0, total));
+
+const isMatchCount = (value: number | null | undefined): value is number =>
+  value != null && Number.isSafeInteger(value) && value >= 0;
+
+const vocabularyBreakdown = (metric: StudyJlptMasteryMetric) => {
+  const { tested, contextOnly } = metric;
+  if (!isMatchCount(tested) || !isMatchCount(contextOnly)) return null;
+  if (tested + contextOnly !== matchedCount(metric)) return null;
+  return { tested, contextOnly };
+};
+
+const DetailRow = ({ label, value }: { label: string; value?: number }) =>
+  value === undefined ? null : (
+    <div className="flex items-center justify-between gap-4 pl-3">
+      <dt className="font-semibold text-gray-500">{label}</dt>
+      <dd className="font-mono font-black text-navy">{value}</dd>
+    </div>
+  );
 
 const MasteryMetric = ({
   level,
@@ -31,7 +50,8 @@ const MasteryMetric = ({
 }: MasteryMetricProps) => {
   const { t } = useTranslation('study');
   const total = Math.max(0, metric.total);
-  const matched = clamp(metric.matched ?? metric.covered, 0, total);
+  const matched = matchedCount(metric);
+  const breakdown = showSourceBreakdown ? vocabularyBreakdown(metric) : null;
   const known = optionalCount(metric.known, total);
   const knownFromCards = optionalCount(metric.knownFromCards, total);
   const knownFromWaniKani = optionalCount(metric.knownFromWaniKani, total);
@@ -69,29 +89,18 @@ const MasteryMetric = ({
             </dd>
           </div>
         ) : null}
-        {showSourceBreakdown && knownFromCards !== undefined ? (
-          <div className="flex items-center justify-between gap-4 pl-3">
-            <dt className="font-semibold text-gray-500">
-              {t('time.jlptMastery.cardsSourceLabel')}
-            </dt>
-            <dd className="font-mono font-black text-navy">{knownFromCards}</dd>
-          </div>
-        ) : null}
-        {showSourceBreakdown && knownFromWaniKani !== undefined ? (
-          <div className="flex items-center justify-between gap-4 pl-3">
-            <dt className="font-semibold text-gray-500">
-              {t('time.jlptMastery.wanikaniSourceLabel')}
-            </dt>
-            <dd className="font-mono font-black text-navy">{knownFromWaniKani}</dd>
-          </div>
-        ) : null}
-        {showSourceBreakdown && hasOverlap(knownFromBoth) ? (
-          <div className="flex items-center justify-between gap-4 pl-3">
-            <dt className="font-semibold text-gray-500">
-              {t('time.jlptMastery.overlapSourceLabel')}
-            </dt>
-            <dd className="font-mono font-black text-navy">{knownFromBoth}</dd>
-          </div>
+        {showSourceBreakdown ? (
+          <>
+            <DetailRow label={t('time.jlptMastery.cardsSourceLabel')} value={knownFromCards} />
+            <DetailRow
+              label={t('time.jlptMastery.wanikaniSourceLabel')}
+              value={knownFromWaniKani}
+            />
+            <DetailRow
+              label={t('time.jlptMastery.overlapSourceLabel')}
+              value={knownFromBoth || undefined}
+            />
+          </>
         ) : null}
         <div className="flex items-center justify-between gap-4">
           <dt className="font-semibold text-gray-600">{t('time.jlptMastery.matchedLabel')}</dt>
@@ -99,6 +108,15 @@ const MasteryMetric = ({
             {t('time.jlptMastery.count', { value: matched, total })}
           </dd>
         </div>
+        {breakdown ? (
+          <>
+            <DetailRow label={t('time.jlptMastery.testedLabel')} value={breakdown.tested} />
+            <DetailRow
+              label={t('time.jlptMastery.contextOnlyLabel')}
+              value={breakdown.contextOnly}
+            />
+          </>
+        ) : null}
       </dl>
     </article>
   );
@@ -154,6 +172,26 @@ const LevelBand = ({ level, mastery }: LevelBandProps) => {
   );
 };
 
+const MasteryLevels = ({ levels }: { levels: LevelBandProps[] }) => {
+  const { t } = useTranslation('study');
+  const hasBreakdown = levels.some((entry) => vocabularyBreakdown(entry.mastery.vocabulary));
+  return (
+    <div className="px-3 py-6 lg:px-6">
+      <div className="space-y-5">
+        {levels.map((entry) => (
+          <LevelBand key={entry.level} {...entry} />
+        ))}
+      </div>
+      <p className="mt-4 text-xs font-semibold leading-relaxed text-gray-500">
+        {t(
+          hasBreakdown ? 'time.jlptMastery.vocabularyExplanation' : 'time.jlptMastery.explanation'
+        )}{' '}
+        {t('time.jlptMastery.grammarExplanation')}
+      </p>
+    </div>
+  );
+};
+
 const JlptMasteryCard = () => {
   const { t } = useTranslation('study');
   const overviewQuery = useStudyOverview({ enabled: true, refetchOnMount: 'always' });
@@ -184,18 +222,7 @@ const JlptMasteryCard = () => {
       </div>
     );
   } else if (levels.length > 0) {
-    body = (
-      <div className="p-6">
-        <div className="space-y-5">
-          {levels.map((entry) => (
-            <LevelBand key={entry.level} {...entry} />
-          ))}
-        </div>
-        <p className="mt-4 text-xs font-semibold leading-relaxed text-gray-500">
-          {t('time.jlptMastery.explanation')}
-        </p>
-      </div>
-    );
+    body = <MasteryLevels levels={levels} />;
   } else {
     body = (
       <p className="p-8 text-center font-bold text-gray-600">{t('time.jlptMastery.unavailable')}</p>
