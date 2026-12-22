@@ -32,7 +32,6 @@
   "admin": "管理者",
   "settings": "設定",
   "tagline": "あなた専用のAI語学ラボ",
-  "footer": "Conversational Dynamics Consulting Group",
   "error": {
     "generic": "エラーが発生しました",
     "network": "ネットワークエラーです。もう一度お試しください。"

@@ -224,16 +224,13 @@ describe('ForgotPasswordPage', () => {
   });
 
   describe('UI Elements', () => {
-    it('should render logo', () => {
+    it('should link the ConvoLab Journal logo to the homepage', () => {
       renderWithRouter();
 
-      expect(screen.getByRole('link', { name: /ConvoLab Journal home/i })).toBeInTheDocument();
-    });
-
-    it('should render company footer', () => {
-      renderWithRouter();
-
-      expect(screen.getByText(/Conversational Dynamics Consulting Group/)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /ConvoLab Journal home/i })).toHaveAttribute(
+        'href',
+        '/'
+      );
     });
 
     it('should render help text', () => {

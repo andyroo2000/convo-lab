@@ -240,6 +240,7 @@ describe('vendored Learning OS compatibility fixtures', () => {
       review: 3_600_001,
       listen: 900_001,
       create: 1_000,
+      writing: 0,
     });
   });
 
@@ -361,6 +362,7 @@ describe('vendored Learning OS compatibility fixtures', () => {
       totalMs: 5_400_000,
       bestDay: { date: '2026-08-03', totalMs: 3_600_000 },
     });
+    expect(recaps.map((recap) => recap.week.categories.writing)).toEqual([0, 0]);
     expect(recaps[1].previousWeek.recallRate).toBe(1);
   });
 

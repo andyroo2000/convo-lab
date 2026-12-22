@@ -1,149 +1,35 @@
-# Testing Guide
+# Testing ConvoLab
 
-## Running Tests
+Run commands from the repository root after `npm ci`. The frontend uses Vitest, Testing Library, and jsdom. Unit tests use local fixtures and mocked API responses.
 
-This project uses Vitest as the test framework for React component testing.
+## Pick a check
 
-### Prerequisites
+| Goal                                               | Command                                                   |
+| -------------------------------------------------- | --------------------------------------------------------- |
+| Check types and lint both workspaces               | `npm run precheck`                                        |
+| Run one component suite                            | `npm test --workspace=client -- --run ForgotPasswordPage` |
+| Watch client tests while editing                   | `npm test --workspace=client`                             |
+| Run all workspace, icon, and deployment tests once | `npm run test:run`                                        |
+| Enforce client coverage thresholds                 | `npm run test:coverage --workspace=client`                |
+| Check formatting                                   | `npm run format:check`                                    |
+| Build the client and shared workspace              | `npm run build`                                           |
 
-First, install the test dependencies:
+## Where to start
 
-```bash
-npm install
+- [Journal](client/src/features/journal/__tests__) covers the writing and review experience.
+- [Study activity](client/src/hooks/__tests__/useStudyActivity.test.tsx) and [weekly recap](client/src/hooks/__tests__/useWeeklyStudyRecap.test.tsx) exercise the API boundary.
+- [Compatibility tests](client/src/lib/__tests__/learningOsCompatibilityContracts.test.ts) check shared responses against their declared types and checksums.
+- [Playwright scenarios](e2e) cover browser behavior. Check [the browser configuration](playwright.config.ts) for server requirements before running `npm run test:e2e`. Use a local test environment.
+
+## When a shared response changes
+
+Learning OS publishes the [canonical fixtures](https://github.com/andyroo2000/learning-os/blob/main/docs/compatibility-wire-fixtures.md). Update the provider revision in the [sync script](scripts/sync-learning-os-contract-fixtures.mjs) and [provenance note](client/src/test/fixtures/learning-os/README.md), then run the following commands.
+
+```sh
+npm run contracts:sync-provider
+npm run contracts:verify
+npm run contracts:check-provider
+npm test --workspace=client -- --run learningOsCompatibilityContracts useStudyActivity useWeeklyStudyRecap
 ```
 
-This will install:
-
-- `vitest` - Modern test runner built for Vite
-- `@testing-library/react` - React component testing utilities
-- `@testing-library/jest-dom` - Custom matchers for DOM assertions
-- `@testing-library/user-event` - User interaction simulation
-- `jsdom` - DOM implementation for Node.js
-- `@vitest/ui` - Visual test UI (optional)
-
-### Running Tests
-
-```bash
-# Run tests in watch mode
-npm test
-
-# Run tests once (CI mode)
-npm run test:run
-
-# Run tests with UI
-npm run test:ui
-```
-
-### Test Structure
-
-Tests are located next to the components they test:
-
-- `client/src/components/common/__tests__/Layout.test.tsx`
-- `client/src/pages/__tests__/LibraryPage.test.tsx`
-- `client/src/pages/__tests__/CreatePage.test.tsx`
-
-### Test Coverage
-
-The current test suite covers:
-
-#### Layout Component
-
-- Full-width mobile layout for library and create pages
-- Standard padding for other pages
-- Navigation rendering and active states
-- Layout structure (nav, main, user menu, logo)
-
-#### LibraryPage Component
-
-- Mobile padding on filter buttons
-- Mobile padding on empty states
-- Full-width cards (no padding on card container)
-- Filter button rendering and styling
-- Empty state rendering
-- Responsive design classes
-
-#### CreatePage Component
-
-- Mobile padding on title section
-- Mobile padding on footer text
-- Full-width cards (no padding on card container)
-- All content type cards rendering
-- Navigation to each content creation route
-- Card structure and internal padding
-- Responsive design classes
-
-## Enabling Claude Code to Run npm install
-
-If you want to allow Claude Code to automatically run `npm install` commands in future sessions, you need to update the allowed tools configuration.
-
-### For Claude Code GitHub Action
-
-Update the action configuration in `.github/workflows/claude-code.yml` to include Bash npm commands:
-
-```yaml
-- uses: anthropics/claude-code-action@v1
-  with:
-    allowedTools: |
-      Bash(npm install:*)
-      Bash(npm run:*)
-      Bash(git add:*)
-      Bash(git commit:*)
-      Bash(git push:*)
-      # ... other allowed tools
-```
-
-### For Local Claude Code CLI
-
-When running Claude Code locally, you can grant permission when prompted, or update your configuration to allow npm commands by default.
-
-### Security Note
-
-Be cautious when enabling automated package installation:
-
-- Review package.json changes before allowing installation
-- Consider using `npm ci` instead of `npm install` for more reproducible builds
-- Monitor for unexpected dependency additions
-
-## Writing New Tests
-
-When adding new components or features, follow this pattern:
-
-1. Create a test file next to your component (e.g., `ComponentName.test.tsx`)
-2. Mock external dependencies (hooks, contexts, child components)
-3. Test behavior, not implementation details
-4. Focus on user-facing functionality
-5. Test responsive design by checking CSS classes
-
-Example test structure:
-
-```typescript
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import YourComponent from '../YourComponent';
-
-// Mock dependencies
-vi.mock('../../hooks/useYourHook', () => ({
-  useYourHook: () => ({ data: 'mock data' }),
-}));
-
-describe('YourComponent', () => {
-  it('should render correctly', () => {
-    render(<YourComponent />);
-    expect(screen.getByText('Expected Text')).toBeTruthy();
-  });
-});
-```
-
-## Troubleshooting
-
-### Test fails with "ReferenceError: window is not defined"
-
-Make sure `vitest.config.ts` has `environment: 'jsdom'` set.
-
-### Jest-DOM matchers not working
-
-Ensure `src/test/setup.ts` is properly configured and listed in `vitest.config.ts` setupFiles.
-
-### Module resolution errors
-
-Check that the `resolve.alias` configuration in `vitest.config.ts` matches your project structure.
+The sync and provider checks require network access. Keep the generated JSON and checksums byte-for-byte identical to Learning OS. Coordinate the corresponding iOS update. The [daily comparison and pinned release checks](docs/release-compatibility-integration-train.md) serve different purposes.

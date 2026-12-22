@@ -1,8 +1,8 @@
 # ConvoLab Identity Integration Guide
 
 ConvoLab delegates browser identity, account management, email verification,
-password reset, and Google OAuth to Learning OS. The ConvoLab Express server
-does not own login or credential persistence.
+password reset, and Google OAuth to Learning OS. Vite proxies these requests in development.
+In production, the static frontend routes them to the Laravel API.
 
 ## Public Routes
 

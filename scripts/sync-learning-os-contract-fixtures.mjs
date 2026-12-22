@@ -5,7 +5,7 @@ import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PROVIDER_REPOSITORY = 'andyroo2000/learning-os';
-const PROVIDER_COMMIT = '59bfdbed8bfc1a4125b34cd0f0f0c36d4acfedff';
+const PROVIDER_COMMIT = '74235fecbdf11923f43d3ea6045584f122badbe7';
 const PROVIDER_DIRECTORY = 'tests/Fixtures/Compatibility';
 const destination = fileURLToPath(
   new URL('../client/src/test/fixtures/learning-os/Compatibility/', import.meta.url)

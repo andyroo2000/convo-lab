@@ -32,7 +32,6 @@
   "admin": "Admin",
   "settings": "Settings",
   "tagline": "Your personal AI language lab",
-  "footer": "By Conversational Dynamics Consulting Group",
   "error": {
     "generic": "Something went wrong",
     "network": "Network error. Please try again."

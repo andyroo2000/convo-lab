@@ -112,8 +112,6 @@ const ForgotPasswordPage = () => {
           </div>
         )}
       </div>
-
-      <p className="text-center text-sm text-gray-500 mt-6">{t('common:footer')}</p>
     </JournalAuthShell>
   );
 };

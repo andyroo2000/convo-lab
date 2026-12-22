@@ -2,8 +2,9 @@
   "name": "convo-lab",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
-  "description": "ConvoLab - A creative language learning and dialogue generation tool",
+  "description": "ConvoLab web client for Japanese writing, listening, and study",
   "workspaces": [
     "client",
     "shared"
