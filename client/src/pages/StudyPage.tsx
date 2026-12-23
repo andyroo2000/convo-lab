@@ -12,6 +12,7 @@ import StudyFocusSessionStatus, {
 import MasteryReviewAnimation from '../components/study/MasteryReviewAnimation';
 import { masteryReviewAnnouncementKind } from '../components/study/studyMastery';
 import StudyOverviewDashboard from '../components/study/StudyOverviewDashboard';
+import { StudyActionProvider, StudyActionSlot } from '../components/study/StudyActionSlot';
 import { StudyReplayHost, StudyReplayMount } from '../components/study/studyReplayContext';
 import StudySessionReplay from '../components/study/StudySessionReplay';
 import StudyReviewActions from '../components/study/StudyReviewActions';
@@ -199,7 +200,9 @@ const StudyFocusHeader = ({
               reviewSession={reviewSession}
               runBackgroundTask={runBackgroundTask}
             />
-          ) : null}
+          ) : (
+            <StudyActionSlot />
+          )}
           {reviewSession.currentCard &&
             (preview || isQuizSurfaceVisible(reviewSession)) &&
             !reviewSession.editing &&
@@ -432,7 +435,7 @@ const StudyFocusExperience = ({
   const showQuizSurface = isQuizSurfaceVisible(reviewSession);
   const sessionFinished = hideFocusHeader(reviewSession);
   return (
-    <>
+    <StudyActionProvider>
       {/* Keep horizontal overflow hidden: clip breaks Chromium hit-testing on tall cards. */}
       <div
         className={`study-washi-backdrop ${sessionFinished ? 'study-washi-complete' : 'fixed inset-0 z-[60] overflow-hidden'}`}
@@ -490,7 +493,7 @@ const StudyFocusExperience = ({
         reviewSession={reviewSession}
         runBackgroundTask={runBackgroundTask}
       />
-    </>
+    </StudyActionProvider>
   );
 };
 
