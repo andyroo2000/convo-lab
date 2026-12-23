@@ -81,12 +81,12 @@ const ClozeQuizActions = ({
   );
 };
 
-const ReviewStatus = ({ saved, practice }: { saved: boolean; practice: boolean }) => {
+const ReviewStatus = ({ saved, attempt }: { saved: boolean; attempt: ClozePilotAttempt }) => {
   const { t } = useTranslation('study');
   return (
     <>
       {saved && <p role="status">{t('clozePilot.editSaved')}</p>}
-      {practice && <p role="status">{t('clozePilot.practiceMode')}</p>}
+      {(attempt.practice || attempt.primed) && <p role="status">{t('clozePilot.practiceMode')}</p>}
     </>
   );
 };
@@ -100,21 +100,21 @@ const ClozeQuizCard = ({
 }: ClozeCardProps & { target: string }) => {
   const { t } = useTranslation('study');
   const [editing, setEditing] = useState(false);
-  const [previewed, setPreviewed] = useState(false);
   const [saved, setSaved] = useState(false);
   const { layout, revealed, answerAudioRef, answer } = useQuizReveal({
     attempt,
     disabled: disabled || editing,
     act,
   });
-  if (editing && attempt.contextId) {
+  const editableContext = revealed ? attempt.contextId : null;
+  if (editing && editableContext) {
     return (
       <div className="mx-auto w-full max-w-[680px] text-left">
         <LinkedClozeContextEditor
-          key={attempt.contextId}
+          key={editableContext}
           targetId={target}
-          contextId={attempt.contextId}
-          onPreviewed={() => setPreviewed(true)}
+          contextId={editableContext}
+          mode="review"
           onClose={() => setEditing(false)}
           onSaved={() => {
             setSaved(true);
@@ -126,12 +126,12 @@ const ClozeQuizCard = ({
   }
   return (
     <>
-      <ReviewStatus saved={saved} practice={Boolean(attempt.practice) || previewed} />
+      <ReviewStatus saved={saved} attempt={attempt} />
       <div className="relative z-10 mx-auto flex w-full max-w-[680px] justify-end">
         <StudyReviewActions
           card={attempt.card}
           disabled={disabled}
-          onEditExample={attempt.contextId ? () => setEditing(true) : undefined}
+          onEdit={editableContext ? () => setEditing(true) : undefined}
           onBury={() => act('bury')}
           buryLabel={t('clozePilot.bury')}
           onReportContext={attempt.contextId ? () => act('report') : undefined}

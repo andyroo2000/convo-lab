@@ -110,6 +110,32 @@ const generate = () =>
 const actions = () => vi.mocked(changeClozeContext).mock.calls.map(([, , change]) => change.action);
 
 describe('Linked rotating example audio', () => {
+  it('requests a random voice at generation time and plays it on the revealed review', async () => {
+    mockGeneration('ready');
+    const playback = vi.fn();
+    render(
+      <StudyAudioExposureContext.Provider value={playback}>
+        <LinkedClozeContextEditor targetId="target" contextId="example" mode="review" />
+      </StudyAudioExposureContext.Provider>
+    );
+    const random = await screen.findByRole('checkbox', {
+      name: 'Choose a random Japanese voice when generating audio',
+    });
+    await userEvent.click(random);
+    expect(random).toBeChecked();
+    expect(screen.queryByRole('combobox', { name: /Answer audio voice/ })).not.toBeInTheDocument();
+    expect(startClozeGeneration).not.toHaveBeenCalled();
+    await generate();
+    await userEvent.click(await screen.findByRole('button', { name: 'Play sentence' }));
+    expect(changeClozeContext).toHaveBeenCalledExactlyOnceWith('target', 'example', {
+      action: 'save',
+      expectedVersion: 7,
+      content: expect.objectContaining({ voice_id: null, audio_asset_id: null }),
+    });
+    expect(playback).toHaveBeenCalledExactlyOnceWith('answer');
+    expect(ClozeAuthoringActivity.send).not.toHaveBeenCalled();
+  });
+
   it('plays the new recording and publishes the generated draft with one Save card click', async () => {
     mockGeneration('ready');
     const reviewPlayback = vi.fn();

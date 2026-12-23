@@ -1,11 +1,9 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import useClozePlayback from '../../hooks/useClozePlayback';
 import type { ClozeContext, ClozeContextContent } from '../../lib/clozeContextApi';
 import ClozeContextGenerationStatus from './ClozeContextGenerationStatus';
 import ClozeContextSpeechSettings from './ClozeContextSpeechSettings';
 import StudyAudioPlayer from './StudyAudioPlayer';
-import StudyAudioExposureContext from './studyAudioExposureContext';
 import { StudyReplayHost, StudyReplayMount } from './studyReplayContext';
 import useClozeExampleEditor, { useExampleForm } from './useClozeExampleEditor';
 
@@ -15,25 +13,18 @@ interface Props {
   onSaved?: () => void;
 }
 
-const ExampleAudio = ({ asset, target }: { asset: string; target: string }) => {
+const ExampleAudio = ({ asset }: { asset: string }) => {
   const { t } = useTranslation('study');
-  const { enqueueActivity, flush } = useClozePlayback();
-  const recordAudio = useCallback(() => {
-    enqueueActivity({ targetId: target, kind: 'audio' });
-    flush().catch(() => {});
-  }, [enqueueActivity, flush, target]);
   return (
     <div className="flex items-center gap-3">
       <StudyReplayMount.Provider value={null}>
         <StudyReplayHost.Provider value={null}>
-          <StudyAudioExposureContext.Provider value={recordAudio}>
-            <StudyAudioPlayer
-              key={asset}
-              url={`/api/media-assets/${encodeURIComponent(asset)}/content`}
-              label={t('clozeContexts.playAudio')}
-              size="compact"
-            />
-          </StudyAudioExposureContext.Provider>
+          <StudyAudioPlayer
+            key={asset}
+            url={`/api/media-assets/${encodeURIComponent(asset)}/content`}
+            label={t('clozeContexts.playAudio')}
+            size="compact"
+          />
         </StudyReplayHost.Provider>
       </StudyReplayMount.Provider>
       <span aria-hidden="true">{t('clozeContexts.playAudio')}</span>
@@ -83,17 +74,15 @@ const GenerationFeedback = ({ generation }: Pick<Editor, 'generation'>) => {
 
 const ExampleRecording = ({
   content,
-  target,
   locked,
 }: {
   content: ClozeContextContent | null;
-  target: string;
   locked: boolean;
 }) => {
   const { t } = useTranslation('study');
   if (!content || locked) return null;
   if (!content.audio_asset_id) return <p className="text-sm">{t('clozePilot.needAudio')}</p>;
-  return <ExampleAudio asset={content.audio_asset_id} target={target} />;
+  return <ExampleAudio asset={content.audio_asset_id} />;
 };
 
 const ExampleActions = ({
@@ -129,7 +118,7 @@ const ExampleActions = ({
 
 const ExampleForm = ({ editor, onClose }: { editor: Editor; onClose?: () => void }) => {
   const { t } = useTranslation('study');
-  const { context, generation, submit } = editor;
+  const { generation, submit } = editor;
   const { fields, update, text, setText, content, locked, dirty, canSave } = useExampleForm(editor);
   return (
     <form
@@ -162,7 +151,7 @@ const ExampleForm = ({ editor, onClose }: { editor: Editor; onClose?: () => void
           onGenerate={(_, kind) => content && submit(content, kind)}
           generationBusy={!content || locked}
         />
-        <ExampleRecording content={content} target={context.targetId} locked={locked} />
+        <ExampleRecording content={content} locked={locked} />
       </fieldset>
       <GenerationFeedback generation={generation} />
       <ExampleActions editor={editor} dirty={dirty} disabled={!canSave} cancel={onClose} />
