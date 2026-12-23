@@ -923,7 +923,7 @@
     "generating": "生成中…",
     "opening": "編集画面を開いています…",
     "exampleUnavailable": "この例文は編集できなくなりました。",
-    "randomVoice": "音声の生成時に日本語の声をランダムに選ぶ",
+    "randomVoice": "復習のたびに声を変える",
     "audioChanged": "例文が変更されたか、ほかの下書きがあります。例文エディターで音声を更新してください。",
     "useAudio": "この音声を使う",
     "title": "穴埋めの試験機能",

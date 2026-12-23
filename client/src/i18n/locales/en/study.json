@@ -947,7 +947,7 @@
     "generating": "Generating…",
     "opening": "Opening editor…",
     "exampleUnavailable": "This example is no longer available to edit.",
-    "randomVoice": "Choose a random Japanese voice when generating audio",
+    "randomVoice": "Vary the voice on each review",
     "audioChanged": "This example changed or has other draft edits. Open its example editor to update the audio.",
     "useAudio": "Use this audio",
     "title": "Rotating cloze pilot",
