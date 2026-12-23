@@ -246,6 +246,7 @@ describe('Rotating cloze review', () => {
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
     const replay = within(toolbar).getByRole('button', { name: 'Play answer audio' });
     expect(replay).toHaveAccessibleName('Play answer audio');
+    expect(replay).toHaveTextContent(/^$/);
     fireEvent.click(replay);
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
   });

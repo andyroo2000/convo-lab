@@ -234,7 +234,6 @@ const StudyAudioPlayer = forwardRef<AudioPlayerHandle, StudyAudioPlayerProps>(
               <span className="study-replay-tile">
                 <StudySpeakerIcon playing={playing} />
               </span>
-              <span>{t('reviewHeader.replay')}</span>
             </button>,
             replayHost
           )}
