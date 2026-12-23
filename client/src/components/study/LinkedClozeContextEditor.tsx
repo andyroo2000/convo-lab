@@ -1,15 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ulid } from 'ulid';
 import { changeClozeContext, getClozeContexts, type ClozeContext } from '../../lib/clozeContextApi';
+import useClozePlayback from '../../hooks/useClozePlayback';
 import ClozeExampleEditor from './ClozeExampleEditor';
+import StudyAudioExposureContext from './studyAudioExposureContext';
 
-async function findEditableExample(targetId: string, contextId: string) {
+type EditorMode = 'authoring' | 'review';
+
+async function findEditableExample(targetId: string, contextId: string, unavailable: string) {
   const { contexts } = await getClozeContexts(targetId);
-  return contexts.find((item) => item.id === contextId && !item.removedAt && !item.disabledAt);
+  const example = contexts.find(
+    (item) => item.id === contextId && !item.removedAt && !item.disabledAt
+  );
+  if (!example) throw new Error(unavailable);
+  return example;
 }
 
-function useExamplePreview(targetId: string, contextId: string) {
+function useEditableExample(targetId: string, contextId: string, mode: EditorMode) {
   const { t } = useTranslation('study');
   const [context, setContext] = useState<ClozeContext | null>(null);
   const [error, setError] = useState('');
@@ -19,9 +27,18 @@ function useExamplePreview(targetId: string, contextId: string) {
   useEffect(() => {
     let active = true;
     const open = async () => {
-      const example = await findEditableExample(targetId, contextId);
+      const example = await findEditableExample(
+        targetId,
+        contextId,
+        t('clozePilot.exampleUnavailable')
+      );
       if (!active) return;
-      if (!example) throw new Error(t('clozePilot.exampleUnavailable'));
+      // A revealed review already recorded this exposure. A separate preview
+      // would prime the attempt and prevent its grade from scheduling the card.
+      if (mode === 'review') {
+        setContext(example);
+        return;
+      }
       if (preview.current.version !== example.editorVersion) {
         preview.current = { version: example.editorVersion, id: ulid().toLowerCase() };
       }
@@ -39,16 +56,29 @@ function useExamplePreview(targetId: string, contextId: string) {
     return () => {
       active = false;
     };
-  }, [targetId, contextId, retry, t]);
+  }, [targetId, contextId, mode, retry, t]);
 
   return { context, error, retry: () => setRetry((count) => count + 1) };
 }
+
+const AuthoringAudio = ({ targetId, children }: { targetId: string; children: ReactNode }) => {
+  const { enqueueActivity, flush } = useClozePlayback();
+  const recordAudio = useCallback(() => {
+    enqueueActivity({ targetId, kind: 'audio' });
+    flush().catch(() => {});
+  }, [enqueueActivity, flush, targetId]);
+  return (
+    <StudyAudioExposureContext.Provider value={recordAudio}>
+      {children}
+    </StudyAudioExposureContext.Provider>
+  );
+};
 
 interface Props {
   targetId: string;
   contextId: string;
   onClose?: () => void;
-  onPreviewed?: () => void;
+  mode?: EditorMode;
   onSaved?: () => void;
 }
 
@@ -56,16 +86,13 @@ const LinkedClozeContextEditor = ({
   targetId,
   contextId,
   onClose,
-  onPreviewed,
+  mode = 'authoring',
   onSaved,
 }: Props) => {
   const { t } = useTranslation('study');
-  const { context, error, retry } = useExamplePreview(targetId, contextId);
-  useEffect(() => {
-    if (context) onPreviewed?.();
-  }, [context, onPreviewed]);
+  const { context, error, retry } = useEditableExample(targetId, contextId, mode);
   if (context) {
-    return (
+    const editor = (
       <ClozeExampleEditor
         key={context.id}
         initialContext={context}
@@ -73,6 +100,9 @@ const LinkedClozeContextEditor = ({
         onSaved={onSaved}
       />
     );
+    // During review the parent records playback against the original attempt.
+    if (mode === 'review') return editor;
+    return <AuthoringAudio targetId={targetId}>{editor}</AuthoringAudio>;
   }
   return (
     <div className="space-y-3">

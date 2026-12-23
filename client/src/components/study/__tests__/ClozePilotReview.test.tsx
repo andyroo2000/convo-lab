@@ -2,6 +2,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginClozeActivity } from '../../../lib/clozeActivityApi';
+import {
+  changeClozeContext,
+  getClozeContexts,
+  type ClozeContext,
+} from '../../../lib/clozeContextApi';
 import { useStudyGradeConfirmation } from '../../../hooks/useStudyGradeConfirmation';
 import ClozePilotReview from '../ClozePilotReview';
 import { StudyReplayHost, StudyReplayMount } from '../studyReplayContext';
@@ -29,29 +34,29 @@ vi.mock('../../../lib/clozePilotApi', () => ({
   actOnClozePilot: vi.fn(),
 }));
 
-interface EditorProps {
-  targetId: string;
-  contextId: string;
-  onPreviewed: () => void;
-  onClose: () => void;
-  onSaved: () => void;
-}
-
-vi.mock('../LinkedClozeContextEditor', () => ({
-  default: ({ targetId, contextId, onPreviewed, onClose, onSaved }: EditorProps) => (
-    <section aria-label={`Edit ${targetId} ${contextId}`}>
-      <button type="button" onClick={onPreviewed}>
-        Preview example
-      </button>
-      <button type="button" onClick={onClose}>
-        Cancel example
-      </button>
-      <button type="button" onClick={onSaved}>
-        Save example
-      </button>
-    </section>
-  ),
+vi.mock('../../../lib/clozeContextApi', () => ({
+  getClozeContexts: vi.fn(),
+  changeClozeContext: vi.fn(),
 }));
+
+const example: ClozeContext = {
+  id: 'context-1',
+  targetId: 'target-1',
+  editorVersion: 1,
+  revision: 1,
+  disabledAt: null,
+  removedAt: null,
+  draft: null,
+  published: {
+    sentence: '試合を延期しました。',
+    blank_start: 3,
+    blank_length: 6,
+    reading: '試合[しあい]を 延期[えんき]しました。',
+    translation: 'postpone',
+    audio_asset_id: 'sentence-audio',
+    audio_text: '試合を延期しました。',
+  },
+};
 
 const response = (status: 'started' | 'revealed' = 'started'): ClozePilotResponse => ({
   target: { id: 'target-1', sense: 'postpone', timeZone: 'America/New_York', cards: [] },
@@ -84,14 +89,20 @@ function audioResponse() {
 }
 
 async function openExample() {
-  await userEvent.click(await screen.findByRole('button', { name: 'More card options' }));
+  vi.mocked(getClozeContexts).mockResolvedValue({
+    target: { id: 'target-1', label: '延期する', sense: 'postpone' },
+    contexts: [example],
+  });
+  const menu = await screen.findByRole('button', { name: 'More card options' });
+  expect(screen.getByRole('button', { name: 'Edit card' })).toBeEnabled();
+  await userEvent.click(menu);
   expect(screen.queryByRole('button', { name: 'Regenerate audio' })).not.toBeInTheDocument();
-  expect(screen.getByText(/Opening the editor makes this review practice only/i)).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Edit card' }));
-  const editor = screen.getByRole('region', { name: 'Edit target-1 context-1' });
+  expect(screen.queryByText(/Practice only/i)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByText('Edit card'));
+  await screen.findByDisplayValue('試合を[延期しました]。');
+  expect(changeClozeContext).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: 'Reveal answer' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Good' })).not.toBeInTheDocument();
-  await userEvent.click(within(editor).getByRole('button', { name: 'Preview example' }));
   expect(fireEvent.keyDown(document.body, { code: 'Space' })).toBe(true);
   expect(fireEvent.keyDown(document.body, { key: '3' })).toBe(true);
   expect(actOnClozePilot).not.toHaveBeenCalled();
@@ -267,16 +278,24 @@ describe('Rotating cloze review', () => {
     ]);
   });
 
-  it('returns to the same hidden question after cancelling an inline edit', async () => {
+  it('keeps replay and grading on the original attempt after cancelling an edit', async () => {
+    vi.mocked(beginClozePilot).mockResolvedValue(audioResponse());
     render(<ClozePilotReview targetId="target-1" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Reveal answer' }));
     await openExample();
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel example' }));
-    expect(screen.getByRole('button', { name: 'Reveal answer' })).toBeEnabled();
-    expect(screen.queryByText('postpone')).not.toBeInTheDocument();
-    expect(screen.getByText(/Practice only/i)).toBeVisible();
-    await userEvent.keyboard('[Space]');
-    await screen.findByRole('button', { name: 'Good' });
-    expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'reveal');
+    await userEvent.click(screen.getByRole('button', { name: 'Play sentence' }));
+    await waitFor(() =>
+      expect(recordClozePlayback).toHaveBeenCalledWith(
+        expect.objectContaining({ targetId: 'target-1', attemptId: 'attempt-1', surface: 'answer' })
+      )
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/Practice only/i)).not.toBeInTheDocument();
+    expect(changeClozeContext).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Good' }));
+    await waitFor(() =>
+      expect(actOnClozePilot).toHaveBeenCalledExactlyOnceWith('target-1', 'attempt-1', 'good')
+    );
     expect(beginClozePilot).toHaveBeenCalledOnce();
   });
 
@@ -290,8 +309,21 @@ describe('Rotating cloze review', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Reveal answer' }));
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
     await openExample();
-    await userEvent.click(screen.getByRole('button', { name: 'Save example' }));
-    expect(screen.getByText(/Saved for future reviews/i)).toBeVisible();
+    vi.mocked(changeClozeContext)
+      .mockResolvedValueOnce({
+        context: { ...example, editorVersion: 2, draft: example.published },
+      })
+      .mockResolvedValueOnce({ context: { ...example, editorVersion: 3, revision: 2 } });
+    fireEvent.change(screen.getByLabelText(/Full English meaning/i), {
+      target: { value: 'postponed' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect(await screen.findByText(/Saved for future reviews/i)).toBeVisible();
+    expect(vi.mocked(changeClozeContext).mock.calls.map(([, , body]) => body.action)).toEqual([
+      'save',
+      'publish',
+    ]);
+    expect(screen.queryByText(/Practice only/i)).not.toBeInTheDocument();
     expect(screen.getByText('postpone')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Good' })).toBeEnabled();
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
@@ -344,6 +376,7 @@ describe('Rotating cloze review', () => {
     await screen.findByRole('button', { name: 'More card options' });
     expect(screen.queryByText('延期しました。')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'More card options' }));
+    expect(screen.queryByRole('button', { name: 'Edit card' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Problem with this example' }));
     expect(actOnClozePilot).toHaveBeenCalledWith('target-1', 'attempt-1', 'report');
     expect(actOnClozePilot).toHaveBeenCalledOnce();

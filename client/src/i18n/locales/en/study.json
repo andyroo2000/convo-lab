@@ -942,13 +942,12 @@
     "unavailableChapter": "Current chapter (unavailable)"
   },
   "clozePilot": {
-    "editPractice": "Opening the editor makes this review practice only.",
     "editSaved": "Saved for future reviews.",
     "needAudio": "Generate audio for this sentence before saving.",
     "generating": "Generating…",
     "opening": "Opening editor…",
     "exampleUnavailable": "This example is no longer available to edit.",
-    "randomVoice": "Choose a random Japanese voice",
+    "randomVoice": "Choose a random Japanese voice when generating audio",
     "audioChanged": "This example changed or has other draft edits. Open its example editor to update the audio.",
     "useAudio": "Use this audio",
     "title": "Rotating cloze pilot",

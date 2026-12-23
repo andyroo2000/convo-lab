@@ -8,7 +8,6 @@ interface StudyReviewActionsProps {
   card: StudyCardSummary;
   disabled?: boolean;
   buryLabel?: string;
-  onEditExample?: () => void;
   onEdit?: () => void;
   onBury: () => void;
   onReportContext?: () => void;
@@ -23,7 +22,6 @@ const StudyReviewActions = ({
   disabled = false,
   buryLabel,
   onEdit,
-  onEditExample,
   onBury,
   onReportContext,
   onToggleSuspend,
@@ -68,13 +66,8 @@ const StudyReviewActions = ({
           </button>
           {menu.open ? (
             <div id={menuId} className="study-session-menu-items">
-              {onEditExample && (
-                <p id={`${menuId}-notice`} className="max-w-56 px-2.5 py-1 text-left text-sm">
-                  {t('clozePilot.editPractice')}
-                </p>
-              )}
               {[
-                { action: onEditExample ?? onEdit, label: t('reviewActions.edit') },
+                { action: onEdit, label: t('reviewActions.edit') },
                 { action: onBury, label: buryLabel ?? t('reviewActions.bury') },
                 { action: onReportContext, label: t('reviewActions.reportContext') },
                 {
@@ -93,7 +86,6 @@ const StudyReviewActions = ({
                     <button
                       type="button"
                       key={label}
-                      aria-describedby={action === onEditExample ? `${menuId}-notice` : undefined}
                       onClick={() => runMenuAction(action)}
                       disabled={disabled}
                       className="app-button-secondary min-h-8 shrink-0 px-2.5 py-1 text-xs"
