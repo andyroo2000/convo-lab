@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Layers2, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Layers2, RotateCcw, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface StudyReviewHeaderProps {
@@ -15,6 +15,41 @@ interface StudyReviewHeaderProps {
   exitLabel?: string;
   exitDisabled?: boolean;
 }
+
+const SessionExitButton = ({
+  exitLabel,
+  preview,
+  exitDisabled,
+  onExit,
+}: Pick<StudyReviewHeaderProps, 'exitLabel' | 'preview' | 'exitDisabled' | 'onExit'>) => {
+  const { t, i18n } = useTranslation('study');
+  const exit = exitLabel ?? t('reviewHeader.exit');
+  const ExitIcon = exitLabel ? ArrowLeft : X;
+  const longLabel = Boolean(exitLabel) || i18n.language === 'ja';
+  return (
+    <button
+      type="button"
+      onClick={onExit}
+      disabled={exitDisabled}
+      className="study-session-exit min-w-11 justify-center"
+      aria-label={exit}
+      title={exit}
+    >
+      {preview ? (
+        <span>{exit}</span>
+      ) : (
+        <>
+          <span className={longLabel ? 'max-[460px]:hidden' : 'max-[365px]:hidden'}>{exit}</span>
+          <ExitIcon
+            className={longLabel ? 'hidden max-[460px]:block' : 'hidden max-[365px]:block'}
+            size={22}
+            aria-hidden="true"
+          />
+        </>
+      )}
+    </button>
+  );
+};
 
 const StudyReviewHeader = ({
   progress,
@@ -38,9 +73,12 @@ const StudyReviewHeader = ({
       }
       data-testid="study-review-header"
     >
-      <button type="button" onClick={onExit} disabled={exitDisabled} className="study-session-exit">
-        <span>{exitLabel ?? t('reviewHeader.exit')}</span>
-      </button>
+      <SessionExitButton
+        exitLabel={exitLabel}
+        preview={preview}
+        exitDisabled={exitDisabled}
+        onExit={onExit}
+      />
       {!preview && (
         <div
           className="study-queue-counts"

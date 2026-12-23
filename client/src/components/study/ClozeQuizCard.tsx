@@ -7,6 +7,7 @@ import useClozeQuizLayout from './useClozeQuizLayout';
 import { StudyCardFace, type AudioPlayerHandle } from './StudyCardPreview';
 import StudyGradeButtons from './StudyGradeButtons';
 import LinkedClozeContextEditor from './LinkedClozeContextEditor';
+import { StudyCardActions } from './StudyActionSlot';
 import StudyReviewActions from './StudyReviewActions';
 
 type PilotSession = ReturnType<typeof useClozePilot>;
@@ -127,7 +128,7 @@ const ClozeQuizCard = ({
   return (
     <>
       <ReviewStatus saved={saved} attempt={attempt} />
-      <div className="relative z-10 mx-auto flex w-full max-w-[680px] justify-end">
+      <StudyCardActions>
         <StudyReviewActions
           card={attempt.card}
           disabled={disabled}
@@ -136,7 +137,7 @@ const ClozeQuizCard = ({
           buryLabel={t('clozePilot.bury')}
           onReportContext={attempt.contextId ? () => act('report') : undefined}
         />
-      </div>
+      </StudyCardActions>
       <div className={revealed ? 'study-washi-sheet' : 'study-washi-sheet study-washi-prompt'}>
         <StudyCardFace
           key={`${attempt.id}:${revealed}`}

@@ -1,4 +1,4 @@
-import { fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
+import { fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { beginClozeActivity } from '../../lib/clozeActivityApi';
@@ -37,6 +37,7 @@ const card = {
   prompt: { clozeText: '試合を{{c1::延期しました}}。' },
   answer: { restoredText: '試合を延期しました。', meaning: 'postpone' },
 };
+const dueCard = { ...card, state: baseCard.state };
 
 const response = (id: string, status: ClozePilotAttempt['status']): ClozePilotResponse => ({
   target: { id: 'target', sense: 'postpone', timeZone: 'UTC', cards: [] },
@@ -44,9 +45,9 @@ const response = (id: string, status: ClozePilotAttempt['status']): ClozePilotRe
     id,
     contextId: 'example',
     status,
-    card,
+    card: id === 'review' ? dueCard : card,
     initialLearning: id === 'initial',
-    practice: id !== 'initial',
+    practice: id !== 'initial' && id !== 'review',
   },
 });
 
@@ -81,6 +82,27 @@ async function startQuiz() {
   await waitFor(() => expect(start).toBeEnabled());
   await userEvent.click(start);
 }
+
+it('keeps rotating review actions in the session header before and after reveal', async () => {
+  startStudySessionMock.mockResolvedValue({
+    overview: { ...overview, dueCount: 1, reviewCount: 1, newCount: 0 },
+    cards: [dueCard],
+  });
+  vi.mocked(beginClozePilot).mockResolvedValue(response('review', 'started'));
+  renderStudyPage();
+  await userEvent.click(screen.getByRole('button', { name: 'Start review' }));
+  const menu = await screen.findByRole('button', { name: 'More card options' });
+  const header = within(screen.getByTestId('study-review-header'));
+  expect(header.getByRole('button', { name: 'More card options' })).toBe(menu);
+  expect(header.queryByRole('button', { name: 'Edit card' })).not.toBeInTheDocument();
+  await userEvent.click(menu);
+  expect(header.getByRole('button', { name: 'Problem with this example' })).toBeEnabled();
+  await userEvent.keyboard('{Escape}');
+  expect(menu).toHaveFocus();
+  await userEvent.click(screen.getByRole('button', { name: 'Reveal answer' }));
+  expect(await header.findByRole('button', { name: 'Edit card' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'More card options' })).toBe(menu);
+});
 
 it('re-quizzes the last rotating card until it passes, grading the initial attempt only once', async () => {
   await startQuiz();
