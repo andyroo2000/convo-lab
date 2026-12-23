@@ -69,7 +69,7 @@ const StudyReviewHeader = ({
       className={
         preview
           ? 'study-session-toolbar mx-auto w-full !max-w-[54.5rem] !px-3 !py-3 sm:!px-6 sm:!py-4'
-          : 'study-session-toolbar'
+          : 'study-session-toolbar max-[420px]:!gap-x-1'
       }
       data-testid="study-review-header"
     >
