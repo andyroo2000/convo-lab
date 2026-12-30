@@ -1,26 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { JsonRequestError } from '../../lib/apiClient';
+import deleteDraft from './deleteDraft';
 import { useJournalSync } from './JournalSyncContext';
 import type JournalDraftOutbox from './journalDraftOutbox';
-import { deleteJournalEntry } from './journalApi';
-import { removeJournalDeviceData } from './journalDeviceCleanup';
 import type useJournalEditor from './useJournalEditor';
 
 type Editor = ReturnType<typeof useJournalEditor>;
 
-async function deleteDraft(ownerId: string, draft: NonNullable<Editor['draft']>) {
-  if (draft.expectedVersion > 0) {
-    try {
-      await deleteJournalEntry({ id: draft.id, version: draft.expectedVersion });
-    } catch (error) {
-      // A retry may follow a successful server deletion but failed device cleanup.
-      if (!(error instanceof JsonRequestError && error.status === 404)) throw error;
-    }
-  }
-  removeJournalDeviceData(ownerId, draft.id);
-}
-
+type Draft = NonNullable<Editor['draft']>;
 async function keepDraft(editor: Editor, outbox: JournalDraftOutbox | null) {
   if (await editor.save()) return true;
   if (outbox?.blocked.has(editor.draft?.id ?? '')) return false;
@@ -37,10 +24,7 @@ async function closeDraft(
   if (kind === 'keep') return keepDraft(editor, outbox);
   if (!editor.draft) return false;
   const { draft } = editor;
-  if (outbox)
-    await outbox.mutate(draft.id, (version) =>
-      deleteDraft(ownerId, { ...draft, expectedVersion: Math.max(version, draft.expectedVersion) })
-    );
+  if (outbox) await outbox.mutate(draft.id, (version) => deleteDraft(ownerId, draft, version));
   else await deleteDraft(ownerId, draft);
   client.invalidateQueries({ queryKey: ['journal-archive', ownerId] }).catch(() => undefined);
   client.invalidateQueries({ queryKey: ['journal-conversation', ownerId] }).catch(() => undefined);
@@ -49,6 +33,15 @@ async function closeDraft(
 
 function closeError(reason: unknown) {
   return reason instanceof Error ? reason.message : 'Could not close this draft. Please try again.';
+}
+
+function verifyDraft(editor: Editor, preview?: Draft) {
+  if (!preview) return;
+  if (
+    preview.editId !== editor.draft?.editId ||
+    preview.expectedVersion !== editor.draft.expectedVersion
+  )
+    throw new Error('Writing changed. Review your draft again before deleting.');
 }
 
 export default function useJournalDraftClose(ownerId: string, editor: Editor, onClose: () => void) {
@@ -65,18 +58,21 @@ export default function useJournalDraftClose(ownerId: string, editor: Editor, on
     };
   }, []);
 
-  async function finish(kind: 'keep' | 'delete') {
-    if (pending.current) return;
+  async function finish(kind: 'keep' | 'delete', preview?: Draft) {
+    if (pending.current) return false;
     pending.current = true;
     setAction(kind);
     setError('');
     try {
+      verifyDraft(editor, preview);
       const success = await closeDraft(ownerId, editor, kind, client, outbox);
       if (!success)
         throw new Error('Could not save online. Your draft is still open. Please try again.');
       if (active.current) onClose();
+      return true;
     } catch (reason) {
       if (active.current) setError(closeError(reason));
+      return false;
     } finally {
       pending.current = false;
       if (active.current) setAction(null);
