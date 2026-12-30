@@ -299,6 +299,18 @@ it('keeps an edit made while the server processes deletion', async () => {
   await screen.findByRole('alert');
   expect(store.get(draft.id)?.body).toBe('変更');
   expect(close).not.toHaveBeenCalled();
+  vi.mocked(saveJournalDraft).mockRejectedValue(new JsonRequestError('Gone', 404, {}));
+  const { result } = renderHook(() =>
+    useJournalEditor({ ownerId: 'owner', entryId: draft.id, onSaved: vi.fn() })
+  );
+  await act(async () => {
+    await result.current.save();
+  });
+  expect(result.current.conflict).toBe(true);
+  const copy = result.current.copyAsNew();
+  expect(copy?.id).not.toEqual(draft.id);
+  expect(copy?.expectedVersion).toBe(0);
+  expect(copy && store.get(copy.id)?.body).toBe('変更');
 });
 
 it('ignores the second click of a double click on Delete draft', () => {
