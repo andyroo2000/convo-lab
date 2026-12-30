@@ -43,6 +43,8 @@ export default function useJournalEditor({
   const [busy, setBusy] = useState(false);
   const [requestingFeedback, setRequestingFeedback] = useState(false);
   const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [notFound, setNotFound] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [locallySaved, setLocallySaved] = useState(false);
@@ -60,6 +62,7 @@ export default function useJournalEditor({
       setNotFound(true);
       return;
     }
+    setLoadFailed(true);
     setError('Could not load this entry. Please try again.');
   }
 
@@ -74,6 +77,7 @@ export default function useJournalEditor({
     setDraft(null);
     setError('');
     setNotFound(false);
+    setLoadFailed(false);
     setConflict(false);
     setLocallySaved(false);
     setBusy(false);
@@ -109,7 +113,7 @@ export default function useJournalEditor({
       scope.current += 1;
       controller.abort();
     };
-  }, [entryId, store]);
+  }, [entryId, store, attempt]);
 
   function change(patch: Partial<Pick<JournalDraft, 'title' | 'body' | 'entryDate'>>) {
     if (!draft || busy) return;
@@ -194,6 +198,7 @@ export default function useJournalEditor({
     editedLocally.current = false;
     unavailable.current = false;
     setNotFound(false);
+    setLoadFailed(false);
     setDraft(draftFromEntry(entry));
     setLocallySaved(false);
     setConflict(false);
@@ -288,6 +293,8 @@ export default function useJournalEditor({
 
   return {
     clarification,
+    loadFailed,
+    retryLoad: () => setAttempt((value) => value + 1),
     requestingFeedback,
     draft,
     busy,
