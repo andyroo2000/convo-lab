@@ -29,13 +29,13 @@ const JournalHelp = () => (
       </p>
       <p>
         For help retrieving all your entries, email{' '}
-        <a className="underline" href="mailto:support@convolab.app">
-          support@convolab.app
+        <a className="underline" href="mailto:support@convo-lab.com">
+          support@convo-lab.com
         </a>{' '}
         from your account address.
       </p>
     </details>
-    <a className="underline" href={`mailto:support@convolab.app?${report}`}>
+    <a className="underline" href={`mailto:support@convo-lab.com?${report}`}>
       Report a problem
     </a>
   </div>
