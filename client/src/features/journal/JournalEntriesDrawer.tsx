@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { List, X } from 'lucide-react';
+import JournalDeskContext from './JournalDeskContext';
 import useDialogDismissal from '../../hooks/useDialogDismissal';
 
 function useCloseOnEntryClick(dialog: RefObject<HTMLDialogElement>) {
@@ -25,6 +26,7 @@ const JournalEntriesDrawer = ({
   disabled?: boolean;
   onOpen?: () => void;
 }) => {
+  const { contentsButton } = useContext(JournalDeskContext);
   const dialog = useRef<HTMLDialogElement>(null);
   const openDialog = useDialogDismissal(dialog);
   useEffect(() => {
@@ -34,6 +36,7 @@ const JournalEntriesDrawer = ({
   return (
     <>
       <button
+        ref={contentsButton}
         className="journal-entries-trigger"
         type="button"
         disabled={disabled}

@@ -97,8 +97,9 @@ const JournalWorkspace = ({ ownerId }: { ownerId: string }) => {
     ),
     [typography, appearanceSaved]
   );
+  const contentsButton = useRef<HTMLButtonElement>(null);
   const deskValue = useMemo(
-    () => ({ target: null, editingChanged, textSize: typography.size }),
+    () => ({ target: null, contentsButton, editingChanged, textSize: typography.size }),
     [editingChanged, typography.size]
   );
   const contents = (
