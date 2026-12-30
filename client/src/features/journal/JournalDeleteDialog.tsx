@@ -31,7 +31,7 @@ function useDeletion({ entry, remove, onCancel, onDeleted }: Props) {
         );
       }
     } catch {
-      setError('Could not delete this entry. Please try again.');
+      setError('Could not delete this entry. Cancel and open Delete again to retry.');
     } finally {
       pending.current = false;
       setBusy(false);
