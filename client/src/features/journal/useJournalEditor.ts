@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ulid } from 'ulid';
-import resolveJournalConflict from './resolveJournalConflict';
+import { copyWriting, switchVersion } from './journalEditorRecovery';
 import useJournalSyncReceipt, { journalSyncStatus } from './useJournalSyncReceipt';
 import { useJournalSync } from './JournalSyncContext';
 import isUnwrittenJournalDraft from './journalDraftPersistence';
@@ -38,64 +38,29 @@ function saveFailure(reason: unknown) {
   };
 }
 
+function applyDraftEdit(
+  draft: JournalDraft,
+  patch: Partial<Pick<JournalDraft, 'title' | 'body' | 'entryDate'>>,
+  saved: boolean,
+  acknowledged = 0
+) {
+  const entryDate = isUnwrittenJournalDraft(draft, saved)
+    ? newJournalDraft().entryDate
+    : draft.entryDate;
+  return {
+    ...draft,
+    entryDate,
+    ...patch,
+    expectedVersion: Math.max(draft.expectedVersion, acknowledged),
+    editId: ulid().toLowerCase(),
+  };
+}
 function canReview(draft: JournalDraft | null, dirty: boolean, conflict: boolean) {
   return Boolean(draft?.expectedVersion) && !dirty && !conflict;
 }
 
 function loadEntry(initial: JournalEntry | undefined, id: string, signal: AbortSignal) {
   return initial?.id === id ? Promise.resolve(initial) : getJournalEntry({ id, signal });
-}
-
-function switchVersion({
-  entry,
-  copy,
-  draft,
-  conflict,
-  busy,
-  store,
-  outbox,
-  acceptSave,
-  setError,
-}: {
-  entry: JournalEntry;
-  copy: JournalDraft | null;
-  draft: JournalDraft | null;
-  conflict: boolean;
-  busy: boolean;
-  store: JournalDraftStore;
-  outbox: ReturnType<typeof useJournalSync>['outbox'];
-  acceptSave: (entry: JournalEntry) => void;
-  setError: (error: string) => void;
-}) {
-  if (!conflict || busy) return;
-  if (!draft || entry.id !== draft.id) return;
-  try {
-    resolveJournalConflict(draft, copy, store, outbox);
-    acceptSave(entry);
-  } catch {
-    setError('Could not safely switch versions. Check your saved copy in Contents.');
-  }
-}
-
-function copyWriting(
-  draft: JournalDraft | null,
-  store: JournalDraftStore,
-  setError: (message: string) => void
-): JournalDraft | null {
-  if (!draft) return null;
-  const copy = {
-    ...newJournalDraft(),
-    title: draft.title,
-    body: draft.body,
-    entryDate: draft.entryDate,
-  };
-  try {
-    store.put(copy);
-    return copy;
-  } catch {
-    setError('Could not save a new draft on this device.');
-    return null;
-  }
 }
 
 export default function useJournalEditor({
@@ -189,17 +154,12 @@ export default function useJournalEditor({
 
   function change(patch: Partial<Pick<JournalDraft, 'title' | 'body' | 'entryDate'>>) {
     if (!draft || busy) return;
-    const entryDate = isUnwrittenJournalDraft(draft, locallySaved)
-      ? newJournalDraft().entryDate
-      : draft.entryDate;
-    const acknowledged = outbox?.receipts.get(entryId)?.entry.version ?? 0;
-    const next = {
-      ...draft,
-      entryDate,
-      ...patch,
-      expectedVersion: Math.max(draft.expectedVersion, acknowledged),
-      editId: ulid().toLowerCase(),
-    };
+    const next = applyDraftEdit(
+      draft,
+      patch,
+      locallySaved,
+      outbox?.receipts.get(entryId)?.entry.version
+    );
     editedLocally.current = true;
     setDraft(next);
     if (isUnwrittenJournalDraft(next, locallySaved)) return;
