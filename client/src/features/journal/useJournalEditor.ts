@@ -58,6 +58,27 @@ function switchVersion({
   }
 }
 
+function copyWriting(
+  draft: JournalDraft | null,
+  store: JournalDraftStore,
+  setError: (message: string) => void
+): JournalDraft | null {
+  if (!draft) return null;
+  const copy = {
+    ...newJournalDraft(),
+    title: draft.title,
+    body: draft.body,
+    entryDate: draft.entryDate,
+  };
+  try {
+    store.put(copy);
+    return copy;
+  } catch {
+    setError('Could not save a new draft on this device.');
+    return null;
+  }
+}
+
 export default function useJournalEditor({
   ownerId,
   entryId,
@@ -279,23 +300,6 @@ export default function useJournalEditor({
     return persistDraft(draft, submit);
   }
 
-  function copyAsNew(): JournalDraft | null {
-    if (!draft) return null;
-    const copy = {
-      ...newJournalDraft(),
-      title: draft.title,
-      body: draft.body,
-      entryDate: draft.entryDate,
-    };
-    try {
-      store.put(copy);
-      return copy;
-    } catch {
-      setError('Could not save a new draft on this device.');
-      return null;
-    }
-  }
-
   const openLatest = (entry: JournalEntry, copy: JournalDraft | null) =>
     switchVersion({ entry, copy, draft, conflict, busy, store, outbox, acceptSave, setError });
 
@@ -349,7 +353,7 @@ export default function useJournalEditor({
     submission,
     change,
     save,
-    copyAsNew,
+    copyAsNew: () => copyWriting(draft, store, setError),
     openLatest,
     acceptGeneratedEntry,
   };
