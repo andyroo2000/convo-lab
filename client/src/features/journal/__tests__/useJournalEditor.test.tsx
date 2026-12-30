@@ -280,3 +280,16 @@ it('keeps local writing editable if saving returns a missing-entry response', as
   expect(result.current.draft?.body).toBe(draft.body);
   expect(store.get(draft.id)?.body).toBe(draft.body);
 });
+it('checks for local writing again before retrying an unavailable entry', async () => {
+  const draft = { ...newJournalDraft(), body: '今朝' };
+  vi.mocked(getJournalEntry).mockRejectedValue(new Error('offline'));
+  const { result } = renderHook(() =>
+    useJournalEditor({ ownerId: 'a', entryId: draft.id, onSaved: vi.fn() })
+  );
+  await waitFor(() => expect(result.current.error).toContain('Could not load'));
+  new JournalDraftStore('a').put(draft);
+  act(() => result.current.retryLoad());
+  expect(result.current.draft).toEqual(draft);
+  expect(getJournalEntry).toHaveBeenCalledOnce();
+  expect(result.current.error).toBe('');
+});
