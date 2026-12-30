@@ -63,6 +63,26 @@ function loadEntry(initial: JournalEntry | undefined, id: string, signal: AbortS
   return initial?.id === id ? Promise.resolve(initial) : getJournalEntry({ id, signal });
 }
 
+async function loadOnlineDraft(options: {
+  entry?: JournalEntry;
+  entryId: string;
+  signal: AbortSignal;
+  acceptedVersion: { current: number };
+  active: () => boolean;
+  setDraft: (draft: JournalDraft) => void;
+  reportLoadError: (reason: unknown) => void;
+}) {
+  const { entryId, signal, acceptedVersion } = options;
+  try {
+    const entry = await loadEntry(options.entry, entryId, signal);
+    if (!options.active() || entry.version <= acceptedVersion.current) return;
+    acceptedVersion.current = entry.version;
+    options.setDraft(draftFromEntry(entry));
+  } catch (reason) {
+    if (!signal.aborted) options.reportLoadError(reason);
+  }
+}
+
 export default function useJournalEditor({
   ownerId,
   entryId,
@@ -134,17 +154,15 @@ export default function useJournalEditor({
     if (!local && blankRef.current?.id === entryId) {
       setDraft(blankRef.current);
     } else if (!local) {
-      loadEntry(initialRef.current, entryId, controller.signal)
-        .then((entry) => {
-          if (scope.current !== epoch || editedLocally.current) return;
-          if (entry.version <= acceptedVersion.current) return;
-          acceptedVersion.current = entry.version;
-          setDraft(draftFromEntry(entry));
-        })
-        .catch((reason) => {
-          if (controller.signal.aborted) return;
-          reportLoadError(reason);
-        });
+      loadOnlineDraft({
+        entry: initialRef.current,
+        entryId,
+        signal: controller.signal,
+        acceptedVersion,
+        active: () => scope.current === epoch && !editedLocally.current,
+        setDraft,
+        reportLoadError,
+      });
     }
     return () => {
       scope.current += 1;
