@@ -300,13 +300,13 @@ const VoiceSelect = ({
                   <span className="flex max-w-full items-center gap-2">
                     <span className="truncate text-base font-semibold text-navy">
                       {formatted.name}
-                    </span>
+                    </span>{' '}
                     {voice.hiddenFromPicker ? (
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800">
                         Legacy
                       </span>
                     ) : null}
-                  </span>
+                  </span>{' '}
                   <span className="mt-1 block text-wrap text-xs leading-snug text-gray-500">
                     {formatted.meta}
                   </span>
