@@ -296,3 +296,30 @@ it('opens the online version only after validating the independent copy', async 
   expect(store.get(copy.id)?.body).toBe(draft.body);
   expect(saveJournalDraft).toHaveBeenCalledOnce();
 });
+it('checks for local writing again before retrying an unavailable entry', async () => {
+  const draft = { ...newJournalDraft(), body: '今朝' };
+  vi.mocked(getJournalEntry).mockRejectedValue(new Error('offline'));
+  const { result } = renderHook(() =>
+    useJournalEditor({ ownerId: 'a', entryId: draft.id, onSaved: vi.fn() })
+  );
+  await waitFor(() => expect(result.current.error).toContain('Could not load'));
+  new JournalDraftStore('a').put(draft);
+  act(() => result.current.retryLoad());
+  expect(result.current.draft).toEqual(draft);
+  expect(getJournalEntry).toHaveBeenCalledOnce();
+  expect(result.current.error).toBe('');
+});
+
+it('refetches on retry and retires the action for a missing entry', async () => {
+  vi.mocked(getJournalEntry)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new JsonRequestError('Gone', 404, {}));
+  const { result } = renderHook(() =>
+    useJournalEditor({ ownerId: 'a', entryId: 'entry', onSaved: vi.fn() })
+  );
+  await waitFor(() => expect(result.current.loadFailed).toBe(true));
+  act(() => result.current.retryLoad());
+  await waitFor(() => expect(result.current.notFound).toBe(true));
+  expect(result.current.loadFailed).toBe(false);
+  expect(getJournalEntry).toHaveBeenCalledTimes(2);
+});

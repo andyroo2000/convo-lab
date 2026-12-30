@@ -13,17 +13,22 @@ const LandingPage = () => {
           Journal <span>by ConvoLab</span>
         </Link>
         <nav aria-label="Journal">
-          <Link to={user ? '/app/journal' : '/login'} className="landing-login">
+          <Link
+            to={user ? '/app/journal' : '/login'}
+            className={user ? 'landing-cta' : 'landing-login'}
+          >
             {user ? 'Open Journal' : 'Log in'}
           </Link>
-          <a href="#request-access" className="landing-cta">
-            Request access
-          </a>
+          {!user && (
+            <a href="#request-access" className="landing-cta">
+              Request access
+            </a>
+          )}
         </nav>
       </header>
       <main>
-        <JournalLandingStory />
-        <BetaAccessForm />
+        <JournalLandingStory member={Boolean(user)} />
+        {!user && <BetaAccessForm />}
       </main>
     </div>
   );

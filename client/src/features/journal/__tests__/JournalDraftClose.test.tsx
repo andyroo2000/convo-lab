@@ -147,6 +147,7 @@ it('deletes a device-only draft without requiring an online request', async () =
   const { close, store, draft } = setup();
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(store.get(draft.id)).toBeNull();
   expect(deleteJournalEntry).not.toHaveBeenCalled();
@@ -159,10 +160,12 @@ it('preserves a saved draft when deletion conflicts, then retries with the same 
     .mockResolvedValueOnce(undefined);
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await screen.findByRole('alert');
   expect(close).not.toHaveBeenCalled();
   expect(store.get(draft.id)).not.toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(deleteJournalEntry).toHaveBeenLastCalledWith({ id: draft.id, version: 3 });
   expect(store.get(draft.id)).toBeNull();
@@ -173,6 +176,7 @@ it('can finish device cleanup when the online draft is already deleted', async (
   vi.mocked(deleteJournalEntry).mockRejectedValue(new JsonRequestError('Not found', 404, {}));
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(store.get(draft.id)).toBeNull();
 });
@@ -188,6 +192,7 @@ it('does not navigate away from a different entry when a deletion finishes late'
   );
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   unmount();
   await act(async () => finish());
   expect(close).not.toHaveBeenCalled();
@@ -261,4 +266,81 @@ it('never replaces memory-only typing with an older queued draft after storage f
     'owner'
   );
   expect(result.current.draft?.body).toBe('Latest memory-only writing');
+});
+
+it('requires a second decision and lets a learner cancel without losing the synced draft', () => {
+  const { draft, store } = setup(2);
+  openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  expect(screen.getByText(/from all devices/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(store.get(draft.id)).toEqual(draft);
+  expect(deleteJournalEntry).not.toHaveBeenCalled();
+});
+
+it('protects an unsent reply during confirmation', async () => {
+  const { store, draft } = setup(2);
+  openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  store.put({ ...newJournalDraft(), rootEntryId: draft.id, body: '返信' });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('unsent reply');
+  expect(deleteJournalEntry).not.toHaveBeenCalled();
+});
+it('keeps an edit made while the server processes deletion', async () => {
+  const { store, draft, close } = setup(2);
+  vi.mocked(deleteJournalEntry).mockImplementation(async () => {
+    store.put({ ...draft, editId: 'new', body: '変更' });
+  });
+  openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
+  await screen.findByRole('alert');
+  expect(store.get(draft.id)?.body).toBe('変更');
+  expect(close).not.toHaveBeenCalled();
+  vi.mocked(saveJournalDraft).mockRejectedValue(new JsonRequestError('Gone', 404, {}));
+  const { result } = renderHook(() =>
+    useJournalEditor({ ownerId: 'owner', entryId: draft.id, onSaved: vi.fn() })
+  );
+  await act(async () => {
+    await result.current.save();
+  });
+  expect(result.current.conflict).toBe(true);
+  const copy = result.current.copyAsNew();
+  expect(copy?.id).not.toEqual(draft.id);
+  expect(copy?.expectedVersion).toBe(0);
+  expect(copy && store.get(copy.id)?.body).toBe('変更');
+});
+
+it('ignores the second click of a double click on Delete draft', () => {
+  const { store, draft, close } = setup();
+  openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }), { detail: 1 });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }), { detail: 2 });
+  expect(store.get(draft.id)).toEqual(draft);
+  expect(close).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+});
+it('dismisses a suggestion without entering prompt text or saving', () => {
+  const draft = newJournalDraft();
+  const Blank = () => {
+    const editor = useJournalEditor({
+      ownerId: 'owner',
+      entryId: draft.id,
+      initialDraft: draft,
+      onSaved: vi.fn(),
+    });
+    return <JournalEditorForm ownerId="owner" editor={editor} processing={false} />;
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Blank />
+    </QueryClientProvider>
+  );
+  expect(screen.getByText('What did you do this morning?')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByText('What did you do this morning?')).not.toBeInTheDocument();
+  expect(screen.getByPlaceholderText('今日は…')).toHaveValue('');
+  expect(saveJournalDraft).not.toHaveBeenCalled();
 });

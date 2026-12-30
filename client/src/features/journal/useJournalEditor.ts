@@ -71,9 +71,12 @@ export default function useJournalEditor({
   const blankRef = useRef(initialDraft);
   const store = useMemo(() => new JournalDraftStore(ownerId), [ownerId]);
   const [draft, setDraft] = useState<JournalDraft | null>(null);
+  const lastSaved = useRef<JournalEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const [requestingFeedback, setRequestingFeedback] = useState(false);
   const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [notFound, setNotFound] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [locallySaved, setLocallySaved] = useState(false);
@@ -91,12 +94,14 @@ export default function useJournalEditor({
       setNotFound(true);
       return;
     }
+    setLoadFailed(true);
     setError('Could not load this entry. Please try again.');
   }
 
   useEffect(() => {
     scope.current += 1;
     const epoch = scope.current;
+    lastSaved.current = null;
     acceptedVersion.current = 0;
     editedLocally.current = false;
     unavailable.current = false;
@@ -104,6 +109,7 @@ export default function useJournalEditor({
     setDraft(null);
     setError('');
     setNotFound(false);
+    setLoadFailed(false);
     setConflict(false);
     setLocallySaved(false);
     setBusy(false);
@@ -139,7 +145,7 @@ export default function useJournalEditor({
       scope.current += 1;
       controller.abort();
     };
-  }, [entryId, store]);
+  }, [entryId, store, attempt]);
 
   function change(patch: Partial<Pick<JournalDraft, 'title' | 'body' | 'entryDate'>>) {
     if (!draft || busy) return;
@@ -218,11 +224,13 @@ export default function useJournalEditor({
   }
 
   function acceptSave(entry: JournalEntry) {
+    lastSaved.current = entry;
     setError('');
     acceptedVersion.current = entry.version;
     editedLocally.current = false;
     unavailable.current = false;
     setNotFound(false);
+    setLoadFailed(false);
     setDraft(draftFromEntry(entry));
     setLocallySaved(false);
     setConflict(false);
@@ -320,6 +328,8 @@ export default function useJournalEditor({
 
   return {
     clarification,
+    loadFailed,
+    retryLoad: () => setAttempt((value) => value + 1),
     requestingFeedback,
     draft,
     busy,
@@ -331,7 +341,8 @@ export default function useJournalEditor({
     syncStatus: journalSyncStatus(
       locallySaved,
       Boolean(outbox?.isSyncing(entryId)),
-      editedLocally.current
+      editedLocally.current,
+      { draft, conflict, receipt: lastSaved.current }
     ),
     pristine: isUnwrittenJournalDraft(draft, locallySaved),
     submitted,
