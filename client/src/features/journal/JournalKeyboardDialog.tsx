@@ -58,7 +58,7 @@ export default function JournalKeyboardDialog({
               <small>
                 {value === 'built-in'
                   ? 'Type romaji with your English keyboard.'
-                  : 'Use your computer’s Japanese keyboard.'}
+                  : 'Use your device’s Japanese keyboard.'}
               </small>
             </span>
             <Check size={18} className={choice === value ? '' : 'invisible'} aria-hidden="true" />
