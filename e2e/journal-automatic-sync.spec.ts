@@ -115,8 +115,10 @@ const editor = (page: Page) => page.getByRole('textbox', { name: 'Journal entry 
 
 async function expectSyncedWriting(page: Page, server: SyncServer, body: string) {
   await expect.poll(() => [...server.entries.values()].map((entry) => entry.body)).toContain(body);
-  await expect(page.getByText('Saved on this device', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Synced', { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText('Saved on this device · waiting to sync', { exact: true })
+  ).toHaveCount(0);
+  await expect(page.getByText('Synced', { exact: true })).toBeVisible();
 }
 
 test('offline writing survives reload and automatically syncs without Submit', async ({
@@ -129,7 +131,9 @@ test('offline writing survives reload and automatically syncs without Submit', a
   await expect(editor(page)).toBeVisible();
   server.online = false;
   await editor(page).fill('AUTO SYNC TEST - offline create');
-  await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Saved on this device · waiting to sync', { exact: true })
+  ).toBeVisible();
   await page.reload();
   await expect(editor(page)).toHaveValue('AUTO SYNC TEST - offline create');
   server.online = true;
@@ -186,7 +190,7 @@ test('remote deletion pauses offline writing and offers a separate copy', async 
   await page.getByRole('button', { name: 'Contents' }).click();
   await page
     .getByRole('dialog', { name: 'Contents' })
-    .getByRole('link', { name: /Untitled entry/ })
+    .getByRole('link', { name: /preserve this offline edit/ })
     .click();
   await expect(editor(page)).toHaveValue('AUTO SYNC TEST - preserve this offline edit');
   await expect(page.getByRole('alert')).toHaveCount(1);
@@ -194,6 +198,7 @@ test('remote deletion pauses offline writing and offers a separate copy', async 
   expect(feedbackRequests).toEqual([]);
   await page.screenshot({ path: info.outputPath('deleted-entry-recovery.png'), fullPage: true });
   await page.getByRole('button', { name: 'Save my writing as a new entry' }).click();
+  await page.getByRole('button', { name: 'Open saved copy' }).click();
   await expectSyncedWriting(page, server, 'AUTO SYNC TEST - preserve this offline edit');
   expect(server.entries.has(id)).toBe(false);
   expect([...server.entries.values()][0].body).toBe('AUTO SYNC TEST - preserve this offline edit');
@@ -262,4 +267,28 @@ test('Keep and Close leaves a remotely deleted draft open for recovery', async (
   await expect(page.getByRole('dialog', { name: 'Keep this draft?' })).toBeVisible();
   await expect(editor(page)).toHaveValue('AUTO SYNC TEST - preserved rejected writing');
   expect(server.entries.size).toBe(0);
+});
+
+test('a second tab waits and takes over the offline draft after the writer closes', async ({
+  page,
+  context,
+}) => {
+  const server = new SyncServer();
+  await server.install(context);
+  await page.goto('/app/journal');
+  await expect(editor(page)).toBeVisible();
+  server.online = false;
+  const body = '開いているタブの文章。';
+  await editor(page).fill(body);
+  await expect(page.getByText('Saved on this device · waiting to sync')).toBeVisible();
+  const second = await context.newPage();
+  await second.goto(page.url());
+  await expect(second.getByText(/Waiting for Journal/)).toBeVisible();
+  await expect(editor(second)).toHaveCount(0);
+  await page.close();
+  await expect(editor(second)).toHaveValue(body);
+  server.online = true;
+  await second.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expectSyncedWriting(second, server, body);
+  expect(server.writes).toBe(1);
 });
