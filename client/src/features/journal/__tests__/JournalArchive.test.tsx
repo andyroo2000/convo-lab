@@ -51,7 +51,7 @@ it('lists and deletes an offline draft without sending a server delete', async (
   expect(deleteJournalEntry).not.toHaveBeenCalled();
 });
 
-it('merges local titles over server entries without losing the server delete version', async () => {
+it('binds the delete preview to the offline version even after a newer server refresh', async () => {
   const draft = { ...newJournalDraft(), title: 'Local title', expectedVersion: 1 };
   new JournalDraftStore('a').put(draft);
   new JournalDraftStore('b').put(newJournalDraft());
@@ -60,11 +60,13 @@ it('merges local titles over server entries without losing the server delete ver
     nextCursor: null,
   });
   const { result } = setup();
-  await waitFor(() => expect(result.current.entries[0]?.version).toBe(3));
+  await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+  expect(result.current.entries[0].version).toBe(1);
   expect(result.current.entries).toHaveLength(1);
   expect(result.current.entries[0].title).toBe('Local title');
   vi.mocked(deleteJournalEntry).mockRejectedValue(new Error('Changed elsewhere'));
   await act(() => result.current.remove(result.current.entries[0]));
+  expect(deleteJournalEntry).toHaveBeenCalledWith(expect.objectContaining({ version: 1 }));
   expect(result.current.error).toContain('Could not delete');
   expect(new JournalDraftStore('a').get(draft.id)).not.toBeNull();
 });
@@ -163,4 +165,18 @@ it('blocks duplicate deletion and dismissal until the request finishes', async (
   expect(remove).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(entry));
   expect(onDeleted).toHaveBeenCalledWith('draft');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('keeps edits made after opening the confirmation', async () => {
+  const store = new JournalDraftStore('a');
+  const draft = { ...newJournalDraft(), body: '昨日', expectedVersion: 1 };
+  store.put(draft);
+  vi.mocked(listJournalEntries).mockResolvedValue({ data: [], nextCursor: null });
+  const { result } = setup();
+  await waitFor(() => expect(result.current.entries).toHaveLength(1));
+  const preview = result.current.snapshot(result.current.entries[0]);
+  store.put({ ...draft, body: '昨日の話' });
+  await act(() => result.current.remove(preview));
+  expect(deleteJournalEntry).not.toHaveBeenCalled();
+  expect(store.get(draft.id)?.body).toBe('昨日の話');
 });

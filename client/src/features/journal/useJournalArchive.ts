@@ -7,6 +7,18 @@ import renameJournalEntry from './journalRename';
 import { removeJournalDeviceData } from './journalDeviceCleanup';
 import type { JournalDraft, JournalEntry } from './types';
 
+type Preview = Pick<JournalEntry, 'id' | 'title' | 'entryDate' | 'version' | 'body'>;
+
+function matchesPreview(entry: Preview, draft: JournalDraft | null) {
+  return (
+    !draft ||
+    (draft.expectedVersion === entry.version &&
+      draft.body === entry.body &&
+      draft.title === entry.title &&
+      draft.entryDate === entry.entryDate)
+  );
+}
+
 export default function useJournalArchive(ownerId: string) {
   const client = useQueryClient();
   const { outbox, revision } = useJournalSync();
@@ -56,7 +68,7 @@ export default function useJournalArchive(ownerId: string) {
     drafts.forEach((draft) =>
       items.set(draft.id, {
         ...draft,
-        version: items.get(draft.id)?.version ?? draft.expectedVersion,
+        version: draft.expectedVersion,
       })
     );
     return [...items.values()].sort(
@@ -75,7 +87,11 @@ export default function useJournalArchive(ownerId: string) {
     refetch({ cancelRefetch: false }).catch(() => undefined);
   }, [refresh, refetch]);
 
-  async function removeEntry(entry: Pick<JournalEntry, 'id' | 'version'>) {
+  async function removeEntry(entry: Preview, settledVersion = 0) {
+    if (settledVersion > entry.version || !matchesPreview(entry, store.get(entry.id))) {
+      setError('This draft changed. Reopen Contents and check the latest writing before deleting.');
+      return false;
+    }
     try {
       if (entry.version > 0) await deleteJournalEntry(entry);
     } catch {
@@ -84,7 +100,11 @@ export default function useJournalArchive(ownerId: string) {
     }
     try {
       const local = store.get(entry.id);
-      if (local) store.discard(local);
+      if (!matchesPreview(entry, local)) {
+        setError('New writing was kept on this device. Reopen Contents to review it.');
+        refresh();
+        return false;
+      }
       removeJournalDeviceData(ownerId, entry.id);
       saved();
       setError('');
@@ -97,12 +117,10 @@ export default function useJournalArchive(ownerId: string) {
     }
   }
 
-  async function remove(entry: Pick<JournalEntry, 'id' | 'version'>) {
-    if (!outbox) return removeEntry(entry);
+  async function remove(entry: Preview) {
     try {
-      return await outbox.mutate(entry.id, (version) =>
-        removeEntry({ ...entry, version: Math.max(entry.version, version) })
-      );
+      if (!outbox) return await removeEntry(entry);
+      return await outbox.mutate(entry.id, (version) => removeEntry(entry, version));
     } catch {
       setError('Could not delete this entry online. Your writing is kept.');
       return false;
@@ -123,7 +141,7 @@ export default function useJournalArchive(ownerId: string) {
 
   function snapshot(entry: (typeof entries)[number]) {
     const local = store.get(entry.id);
-    return local ? { ...entry, title: local.title, body: local.body } : entry;
+    return local ? { ...local, version: local.expectedVersion } : entry;
   }
 
   return {
