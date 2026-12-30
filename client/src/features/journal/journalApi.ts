@@ -35,11 +35,28 @@ export async function saveJournalDraft(
   return response.data;
 }
 
-export function deleteJournalEntry({ id, version }: Pick<JournalEntry, 'id' | 'version'>) {
+type ConversationPreview = {
+  version: number;
+  revision: string;
+  replyCount: number;
+  practiceCount: number;
+};
+export async function getDeletionPreview({ id, signal }: EntryRequest) {
+  const result = await requestJson<{ data: ConversationPreview }>(
+    `${entryPath(id)}/deletion-preview`,
+    { signal }
+  );
+  return result.data;
+}
+export function deleteJournalEntry({
+  id,
+  version,
+  revision,
+}: Pick<JournalEntry, 'id' | 'version'> & { revision: string }) {
   const expectedVersion = version;
   return requestJson<void>(entryPath(id), {
     method: 'DELETE',
-    body: JSON.stringify({ expectedVersion }),
+    body: JSON.stringify({ expectedVersion, expectedConversationRevision: revision }),
   });
 }
 

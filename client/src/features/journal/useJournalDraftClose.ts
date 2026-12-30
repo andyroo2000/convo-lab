@@ -19,13 +19,15 @@ async function closeDraft(
   editor: Editor,
   kind: 'keep' | 'delete',
   client: QueryClient,
-  outbox: JournalDraftOutbox | null
+  outbox: JournalDraftOutbox | null,
+  revision?: string
 ) {
   if (kind === 'keep') return keepDraft(editor, outbox);
   if (!editor.draft) return false;
   const { draft } = editor;
-  if (outbox) await outbox.mutate(draft.id, (version) => deleteDraft(ownerId, draft, version));
-  else await deleteDraft(ownerId, draft);
+  if (outbox)
+    await outbox.mutate(draft.id, (version) => deleteDraft(ownerId, draft, version, revision));
+  else await deleteDraft(ownerId, draft, 0, revision);
   client.invalidateQueries({ queryKey: ['journal-archive', ownerId] }).catch(() => undefined);
   client.invalidateQueries({ queryKey: ['journal-conversation', ownerId] }).catch(() => undefined);
   return true;
@@ -58,14 +60,14 @@ export default function useJournalDraftClose(ownerId: string, editor: Editor, on
     };
   }, []);
 
-  async function finish(kind: 'keep' | 'delete', preview?: Draft) {
+  async function finish(kind: 'keep' | 'delete', preview?: Draft, revision?: string) {
     if (pending.current) return false;
     pending.current = true;
     setAction(kind);
     setError('');
     try {
       verifyDraft(editor, preview);
-      const success = await closeDraft(ownerId, editor, kind, client, outbox);
+      const success = await closeDraft(ownerId, editor, kind, client, outbox, revision);
       if (!success)
         throw new Error('Could not save online. Your draft is still open. Please try again.');
       if (active.current) onClose();

@@ -7,7 +7,9 @@ import renameJournalEntry from './journalRename';
 import { removeJournalDeviceData } from './journalDeviceCleanup';
 import type { JournalDraft, JournalEntry } from './types';
 
-type Preview = Pick<JournalEntry, 'id' | 'title' | 'entryDate' | 'version' | 'body'>;
+type Preview = Pick<JournalEntry, 'id' | 'title' | 'entryDate' | 'version' | 'body'> & {
+  revision?: string;
+};
 
 function matchesPreview(entry: Preview, draft: JournalDraft | null) {
   return (
@@ -100,7 +102,10 @@ export default function useJournalArchive(ownerId: string) {
       return false;
     }
     try {
-      if (entry.version > 0) await deleteJournalEntry(entry);
+      if (entry.version > 0) {
+        if (!entry.revision) throw new Error();
+        await deleteJournalEntry({ ...entry, revision: entry.revision });
+      }
     } catch {
       setError('Could not delete this entry online. Refresh and try again.');
       return false;

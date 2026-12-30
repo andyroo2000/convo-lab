@@ -156,11 +156,11 @@ it('retains a failed offline deletion and clears it only after the retry succeed
   const { result } = archive();
   await waitFor(() => expect(result.current.entries).toHaveLength(1));
   await act(async () => {
-    expect(await result.current.remove(original)).toBe(false);
+    expect(await result.current.remove({ ...original, revision: 'a'.repeat(64) })).toBe(false);
   });
   expect(result.current.entries[0].id).toBe(original.id);
   await act(async () => {
-    expect(await result.current.remove(original)).toBe(true);
+    expect(await result.current.remove({ ...original, revision: 'a'.repeat(64) })).toBe(true);
   });
   await waitFor(() => expect(result.current.entries).toHaveLength(0));
 });
