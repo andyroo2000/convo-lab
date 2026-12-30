@@ -18,6 +18,10 @@ interface EditorOptions {
   initialDraft?: JournalDraft;
 }
 
+function canReview(draft: JournalDraft | null, dirty: boolean, conflict: boolean) {
+  return Boolean(draft?.expectedVersion) && !dirty && !conflict;
+}
+
 function loadEntry(initial: JournalEntry | undefined, id: string, signal: AbortSignal) {
   return initial?.id === id ? Promise.resolve(initial) : getJournalEntry({ id, signal });
 }
@@ -38,6 +42,7 @@ export default function useJournalEditor({
   const [busy, setBusy] = useState(false);
   const [requestingFeedback, setRequestingFeedback] = useState(false);
   const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [notFound, setNotFound] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -56,6 +61,7 @@ export default function useJournalEditor({
       setNotFound(true);
       return;
     }
+    setLoadFailed(true);
     setError('Could not load this entry. Please try again.');
   }
 
@@ -69,6 +75,7 @@ export default function useJournalEditor({
     setDraft(null);
     setError('');
     setNotFound(false);
+    setLoadFailed(false);
     setConflict(false);
     setLocallySaved(false);
     setBusy(false);
@@ -188,6 +195,7 @@ export default function useJournalEditor({
     editedLocally.current = false;
     unavailable.current = false;
     setNotFound(false);
+    setLoadFailed(false);
     setDraft(draftFromEntry(entry));
     setLocallySaved(false);
     setConflict(false);
@@ -282,6 +290,7 @@ export default function useJournalEditor({
 
   return {
     clarification,
+    loadFailed,
     retryLoad: () => setAttempt((value) => value + 1),
     requestingFeedback,
     draft,
@@ -290,7 +299,7 @@ export default function useJournalEditor({
     notFound,
     conflict,
     locallySaved,
-    canLoadFeedback: Boolean(draft?.expectedVersion) && !editedLocally.current && !conflict,
+    canLoadFeedback: canReview(draft, editedLocally.current, conflict),
     syncStatus: journalSyncStatus(
       locallySaved,
       Boolean(outbox?.isSyncing(entryId)),

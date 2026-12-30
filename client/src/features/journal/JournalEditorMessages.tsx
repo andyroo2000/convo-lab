@@ -4,23 +4,19 @@ import type { JournalAnalysis } from './types';
 
 type Editor = ReturnType<typeof useJournalEditor>;
 
-const LoadActions = ({ editor, onClose }: { editor: Editor; onClose?: () => void }) => (
-  <>
-    {' '}
-    {!editor.draft && editor.error && (
-      <div className="flex flex-wrap gap-3">
-        <button type="button" className="btn-secondary" onClick={editor.retryLoad}>
-          Retry
+const LoadActions = ({ editor, onClose }: { editor: Editor; onClose?: () => void }) =>
+  !editor.draft && editor.loadFailed ? (
+    <div className="flex flex-wrap gap-3">
+      <button type="button" className="btn-secondary" onClick={editor.retryLoad}>
+        Retry
+      </button>
+      {onClose && (
+        <button type="button" className="btn-secondary" onClick={onClose}>
+          Back to Contents
         </button>
-        {onClose && (
-          <button type="button" className="btn-secondary" onClick={onClose}>
-            Back to Contents
-          </button>
-        )}
-      </div>
-    )}
-  </>
-);
+      )}
+    </div>
+  ) : null;
 export const EditorMessages = ({
   editor,
   onOpen,

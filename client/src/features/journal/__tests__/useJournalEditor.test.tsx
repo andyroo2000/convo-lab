@@ -293,3 +293,17 @@ it('checks for local writing again before retrying an unavailable entry', async 
   expect(getJournalEntry).toHaveBeenCalledOnce();
   expect(result.current.error).toBe('');
 });
+
+it('refetches on retry and retires the action for a missing entry', async () => {
+  vi.mocked(getJournalEntry)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new JsonRequestError('Gone', 404, {}));
+  const { result } = renderHook(() =>
+    useJournalEditor({ ownerId: 'a', entryId: 'entry', onSaved: vi.fn() })
+  );
+  await waitFor(() => expect(result.current.loadFailed).toBe(true));
+  act(() => result.current.retryLoad());
+  await waitFor(() => expect(result.current.notFound).toBe(true));
+  expect(result.current.loadFailed).toBe(false);
+  expect(getJournalEntry).toHaveBeenCalledTimes(2);
+});
