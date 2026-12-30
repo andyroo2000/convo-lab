@@ -10,7 +10,7 @@ interface RowProps {
 }
 
 const JournalArchiveRow = ({ entry, selected, actions }: RowProps) => {
-  const title = entry.title || 'Untitled entry';
+  const title = entry.title || entry.body.trim().split('\n')[0].slice(0, 60) || 'Untitled entry';
   return (
     <li
       className={`group rounded-xl border ${selected ? 'border-indigo/30 bg-indigo/5' : 'border-gray-100 bg-white'}`}
@@ -23,6 +23,7 @@ const JournalArchiveRow = ({ entry, selected, actions }: RowProps) => {
         >
           <span className="block truncate font-medium text-navy">{title}</span>
           <span className="mt-1 block text-xs text-gray-500">{entry.entryDate}</span>
+          {entry.needsAttention && <span className="text-xs text-rose-700">Needs attention</span>}
         </Link>
         {actions}
       </div>

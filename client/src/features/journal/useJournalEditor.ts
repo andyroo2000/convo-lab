@@ -18,6 +18,10 @@ interface EditorOptions {
   initialDraft?: JournalDraft;
 }
 
+function canReview(draft: JournalDraft | null, dirty: boolean, conflict: boolean) {
+  return Boolean(draft?.expectedVersion) && !dirty && !conflict;
+}
+
 function loadEntry(initial: JournalEntry | undefined, id: string, signal: AbortSignal) {
   return initial?.id === id ? Promise.resolve(initial) : getJournalEntry({ id, signal });
 }
@@ -35,6 +39,7 @@ export default function useJournalEditor({
   const blankRef = useRef(initialDraft);
   const store = useMemo(() => new JournalDraftStore(ownerId), [ownerId]);
   const [draft, setDraft] = useState<JournalDraft | null>(null);
+  const lastSaved = useRef<JournalEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const [requestingFeedback, setRequestingFeedback] = useState(false);
   const [error, setError] = useState('');
@@ -61,6 +66,7 @@ export default function useJournalEditor({
   useEffect(() => {
     scope.current += 1;
     const epoch = scope.current;
+    lastSaved.current = null;
     acceptedVersion.current = 0;
     editedLocally.current = false;
     unavailable.current = false;
@@ -182,6 +188,7 @@ export default function useJournalEditor({
   }
 
   function acceptSave(entry: JournalEntry) {
+    lastSaved.current = entry;
     setError('');
     acceptedVersion.current = entry.version;
     editedLocally.current = false;
@@ -288,11 +295,12 @@ export default function useJournalEditor({
     notFound,
     conflict,
     locallySaved,
-    canLoadFeedback: Boolean(draft?.expectedVersion) && !editedLocally.current && !conflict,
+    canLoadFeedback: canReview(draft, editedLocally.current, conflict),
     syncStatus: journalSyncStatus(
       locallySaved,
       Boolean(outbox?.isSyncing(entryId)),
-      editedLocally.current
+      editedLocally.current,
+      { draft, conflict, receipt: lastSaved.current }
     ),
     pristine: isUnwrittenJournalDraft(draft, locallySaved),
     submitted,

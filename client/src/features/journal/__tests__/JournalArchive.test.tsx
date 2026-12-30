@@ -15,6 +15,8 @@ import { deleteJournalEntry, listJournalEntries } from '../journalApi';
 import { JournalDraftStore, newJournalDraft } from '../journalDrafts';
 import JournalDraftOutbox from '../journalDraftOutbox';
 import JournalSyncContext from '../JournalSyncContext';
+import JournalArchiveRow from '../JournalArchiveRow';
+import { journalSyncStatus } from '../useJournalSyncReceipt';
 import JournalRowActions from '../JournalRowActions';
 import useJournalArchive from '../useJournalArchive';
 
@@ -67,6 +69,7 @@ it('binds the delete preview to the offline version even after a newer server re
   const { result } = setup();
   await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
   expect(result.current.entries[0].version).toBe(1);
+  expect(result.current.entries[0].needsAttention).toBe(true);
   expect(result.current.entries).toHaveLength(1);
   expect(result.current.entries[0].title).toBe('Local title');
   vi.mocked(deleteJournalEntry).mockRejectedValue(new Error('Changed elsewhere'));
@@ -218,4 +221,37 @@ it('does not upgrade a confirmation when a save finishes after preview', async (
   await act(() => result.current.remove(preview));
   expect(result.current.error).toContain('draft changed');
   expect(deleteJournalEntry).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['  今朝です。\n次の行', '今朝です。'],
+  ['   ', 'Untitled entry'],
+  ['夏'.repeat(65), '夏'.repeat(60)],
+])('labels untitled entries and shows conflicts for %s', (body, title) => {
+  const entry = {
+    id: 'entry',
+    entryDate: '2026-12-30',
+    title: null,
+    version: 2,
+    body,
+    needsAttention: true,
+  };
+  render(
+    <MemoryRouter>
+      <JournalArchiveRow entry={entry} selected={false} actions={null} />
+    </MemoryRouter>
+  );
+  expect(screen.getByText(title)).toBeVisible();
+  expect(screen.getByText('Needs attention')).toBeVisible();
+});
+
+it('does not label a conflict synced even with a matching receipt', () => {
+  const draft = newJournalDraft();
+  const options = {
+    draft,
+    receipt: { ...draft, version: draft.expectedVersion, createdAt: '', updatedAt: '' },
+    conflict: true,
+  };
+  expect(journalSyncStatus(false, false, false, options)).toBeNull();
+  expect(journalSyncStatus(true, false, false, options)).toContain('needs attention');
 });
