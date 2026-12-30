@@ -119,3 +119,45 @@ The retired `/api/auth/csrf` and `/api/learning-os/study/*` Express routes are
 no longer available as rollback paths. To roll back application code, redeploy
 the previous immutable ConvoLab and Learning OS images. To recover data, restore
 a Learning OS database backup.
+
+## Journal beta incident response
+
+Before opening a cohort, assign a support and release owner and a backup.
+Record the deployed image digest, client builds, current switches and time.
+Watch support delivery, crashes by build, failed or missing saves, age of the
+oldest waiting Journal job, provider attempts and actual spend. Do not paste
+writing, raw queue payloads, invitation links or credentials into reports.
+
+- For missing writing, cross-account exposure or a failed install path, pause
+  new approvals and direct invitations with `JOURNAL_INVITATIONS_PAUSED=true`.
+  Existing codes remain valid. Request intake and existing accounts stay open.
+- For escalating cost, stuck feedback or provider errors, use
+  `JOURNAL_GENERATION_PAUSED=true`. New generation requests return 503.
+  Already queued or running work may still incur charges. Monitor it separately.
+  Do not clear the shared queue. The worker also serves Study.
+- Both settings default to false. Change only the intended settings in the
+  protected production Compose environment. Recreate the Learning OS services
+  through the normal deployment procedure with the verified image and digest.
+  Check effective Laravel configuration in the new API container. Restarting
+  an existing container alone leaves its environment unchanged.
+- With a disposable account check Contents, a draft save and a reload. Verify
+  503 on a paused generation route with Retry-After 300. Use fake mail for
+  invitation tests. Confirm the other switch has its intended value. Resolve
+  the incident and repeat the checks after restoring the previous values.
+
+### Restore boundary
+
+Restore snapshots only into isolated infrastructure with mail, provider
+access, workers, scheduled tasks and client traffic disabled. A pre-deletion
+snapshot contains deleted writing. Reconcile against a trusted source of
+deletions through the recovery cutoff before enabling access. Account deletion
+can remove entry tombstones, so include account removals separately. If that
+history is incomplete, stop the restore and keep the snapshot isolated.
+
+Match surviving users and deleted roots by owner and canonical ID. Replay
+confirmed root removals with the Learning OS DeleteJournalEntry action using
+the restored version. Include restored audio storage. Verify the body is
+empty, related feedback and audio are gone, reads return 404 and an unrelated
+retained draft still opens. Repeat the removals to check idempotence. Confirm
+account removals, clear stale queued work in isolation, and verify current
+permissions before releasing a recovered environment.
