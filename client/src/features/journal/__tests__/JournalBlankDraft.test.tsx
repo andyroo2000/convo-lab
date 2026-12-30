@@ -87,16 +87,16 @@ it('dates a new draft when writing begins, even if the blank notebook was opened
   }
 });
 
-it('leaves a successfully synced notebook quiet and still identifies unsynced edits', async () => {
+it('shows a synced receipt and still identifies unsynced edits', async () => {
   const draft = { ...newJournalDraft(), body: '今日の練習' };
   const entry = { ...draft, version: 1, createdAt: 'now', updatedAt: 'now' };
   const { result } = renderHook(() =>
     useJournalEditor({ ownerId: 'owner', entryId: entry.id, initialEntry: entry, onSaved: vi.fn() })
   );
   await waitFor(() => expect(result.current.draft?.body).toBe(draft.body));
-  expect(result.current.syncStatus).toBeNull();
+  expect(result.current.syncStatus).toBe('Synced');
   expect(result.current.canLoadFeedback).toBe(true);
   act(() => result.current.change({ body: '今日の練習です。' }));
-  expect(result.current.syncStatus).toBe('Saved on this device');
+  expect(result.current.syncStatus).toBe('Saved on this device · waiting to sync');
   expect(result.current.canLoadFeedback).toBe(false);
 });

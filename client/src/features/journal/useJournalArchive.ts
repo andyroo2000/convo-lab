@@ -60,21 +60,21 @@ export default function useJournalArchive(ownerId: string) {
   }, [revision, refresh]);
 
   const entries = useMemo(() => {
-    const items = new Map<
-      string,
-      Pick<JournalEntry, 'id' | 'title' | 'entryDate' | 'version' | 'body'>
-    >();
+    const items = new Map<string, Preview & { needsAttention?: boolean }>();
     query.data?.pages.forEach((page) => page.data.forEach((entry) => items.set(entry.id, entry)));
-    drafts.forEach((draft) =>
+    drafts.forEach((draft) => {
+      const online = items.get(draft.id);
       items.set(draft.id, {
         ...draft,
         version: draft.expectedVersion,
-      })
-    );
+        needsAttention:
+          Boolean(outbox?.blocked.has(draft.id)) || (online?.version ?? 0) > draft.expectedVersion,
+      });
+    });
     return [...items.values()].sort(
       (a, b) => b.entryDate.localeCompare(a.entryDate) || b.id.localeCompare(a.id)
     );
-  }, [drafts, query.data]);
+  }, [drafts, query.data, outbox]);
 
   const saved = useCallback(() => {
     refresh();
