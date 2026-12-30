@@ -6,6 +6,13 @@ import JournalSyncContext from './JournalSyncContext';
 const JournalSyncProvider = ({ ownerId, children }: { ownerId: string; children: ReactNode }) => {
   const client = useQueryClient();
   const outbox = useMemo(() => new JournalDraftOutbox(ownerId), [ownerId]);
+  const originals = useMemo(() => {
+    try {
+      return outbox.drafts.unreadable();
+    } catch {
+      return null;
+    }
+  }, [outbox]);
   useEffect(() => {
     outbox.resume();
     const sync = () => {
@@ -35,7 +42,24 @@ const JournalSyncProvider = ({ ownerId, children }: { ownerId: string; children:
       outbox.stop();
     };
   }, [client, outbox, ownerId]);
-  return <JournalSyncContext.Provider value={outbox}>{children}</JournalSyncContext.Provider>;
+  return (
+    <JournalSyncContext.Provider value={outbox}>
+      {originals === null && (
+        <p role="alert">
+          Device storage is unavailable. Keep this tab open and copy any unsaved writing before
+          leaving.
+        </p>
+      )}
+      {originals?.length ? (
+        <details>
+          <summary>Some drafts couldn’t be opened. Copy the original data for recovery.</summary>
+          <p>These copies can contain private writing. Save them somewhere private.</p>
+          <textarea readOnly aria-label="Unreadable drafts" value={originals.join('\n\n')} />
+        </details>
+      ) : null}
+      {children}
+    </JournalSyncContext.Provider>
+  );
 };
 
 export default JournalSyncProvider;

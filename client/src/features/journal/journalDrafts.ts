@@ -53,8 +53,27 @@ export class JournalDraftStore {
     return draft?.id === id ? draft : null;
   }
 
+  unreadable(): string[] {
+    const storage = this.deviceStorage;
+    const originals: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key?.startsWith(this.prefix)) {
+        const draft = readDraft(storage, key);
+        if (!draft || this.key(draft.id) !== key) originals.push(storage.getItem(key) ?? '');
+      }
+    }
+    return originals;
+  }
+
   put(draft: JournalDraft): void {
     const validated = draftSchema.parse(draft);
+    const storage = this.deviceStorage;
+    if (storage.getItem(this.key(draft.id)) !== null && !this.get(draft.id)) {
+      throw new Error(
+        'An unreadable draft is still on this device. Copy the original before writing.'
+      );
+    }
     // Let storage failures reach the editor instead of claiming the draft is safe.
     this.deviceStorage.setItem(this.key(draft.id), JSON.stringify(validated));
   }
