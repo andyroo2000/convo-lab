@@ -276,7 +276,7 @@ const SearchResults = ({ search }: { search: SearchState }) => {
           >
             <span className="block break-words text-sm font-semibold text-navy">
               {cardDisplayText(result)}
-            </span>
+            </span>{' '}
             {cardMeaning(result) ? (
               <span className="block break-words text-xs text-gray-600">{cardMeaning(result)}</span>
             ) : null}

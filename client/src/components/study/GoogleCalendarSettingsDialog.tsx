@@ -99,9 +99,7 @@ const GoogleCalendarSettingsDialog = ({
       if (event.key === 'Escape') close();
       if (event.key !== 'Tab') return;
       const targets = Array.from(
-        dialogRef.current?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled),input:not(:disabled)'
-        ) ?? []
+        dialogRef.current?.querySelectorAll<HTMLElement>(':is(button,input):not(:disabled)') ?? []
       );
       const [first] = targets;
       const last = targets.at(-1);
@@ -308,7 +306,7 @@ const GoogleCalendarSettingsDialog = ({
                     />
                     <span className="min-w-0 flex-1 font-bold text-[#294b3a]">
                       {calendar.name || tc('untitledCalendar')}
-                    </span>
+                    </span>{' '}
                     {calendar.primary ? (
                       <span className="rounded-full bg-[#386548] px-2.5 py-1 text-xs font-bold text-white">
                         {tc('primaryCalendar')}
