@@ -67,8 +67,8 @@ const BetaAccessForm = () => {
       ) : (
         <form onSubmit={submit} className="landing-form" aria-label="Request beta access">
           <p className="landing-hint">
-            We use your request to manage invitations. Drafts sync automatically. Submit sends
-            writing for AI feedback.
+            We use your request to manage invitations. Once you join Journal, drafts sync
+            automatically. Submitting a journal entry sends writing for AI feedback.
           </p>
           <JournalHelp />
           <fieldset disabled={status === 'sending'}>
