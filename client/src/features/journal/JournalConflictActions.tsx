@@ -10,12 +10,18 @@ function useOnlinePreview(id?: string) {
   const [notice, setNotice] = useState('');
   const [checking, setChecking] = useState(false);
 
-  async function check() {
+  async function check(open?: (entry: JournalEntry) => void) {
     if (!id || checking) return;
     setChecking(true);
     setNotice('');
     try {
-      setLatest(await getJournalEntry({ id }));
+      const remote = await getJournalEntry({ id });
+      setLatest(remote);
+      if (open && remote.version !== latest?.version) {
+        setNotice('The online entry changed. Review it again.');
+        return;
+      }
+      open?.(remote);
     } catch {
       setNotice('Online entry unavailable. Keep your writing as a new entry or try again later.');
     } finally {
@@ -24,6 +30,50 @@ function useOnlinePreview(id?: string) {
   }
   return { latest, notice, checking, check };
 }
+
+const SwitchActions = ({
+  editor,
+  copy,
+  checking,
+  check,
+}: {
+  editor: Editor;
+  copy: JournalDraft | null;
+  checking: boolean;
+  check: ReturnType<typeof useOnlinePreview>['check'];
+}) => {
+  const [discarding, setDiscarding] = useState(false);
+  return copy || discarding ? (
+    <>
+      {!copy && <p role="alert">Discarding your unsynced writing cannot be undone.</p>}
+      <button
+        type="button"
+        className="btn-secondary"
+        disabled={editor.busy || checking}
+        onClick={() => {
+          setDiscarding(false);
+          return check((remote) => editor.openLatest(remote, copy));
+        }}
+      >
+        {copy ? 'Open latest version' : 'Confirm discard and open online version'}
+      </button>
+      {!copy && (
+        <button type="button" className="btn-secondary" onClick={() => setDiscarding(false)}>
+          Cancel
+        </button>
+      )}
+    </>
+  ) : (
+    <button
+      type="button"
+      className="btn-secondary"
+      disabled={editor.busy || checking}
+      onClick={() => setDiscarding(true)}
+    >
+      Discard this device’s copy…
+    </button>
+  );
+};
 
 const JournalConflictActions = ({
   editor,
@@ -54,21 +104,14 @@ const JournalConflictActions = ({
             {'\n'}
             {latest.body}
           </p>
-          <button
-            type="button"
-            className="btn-secondary"
-            disabled={editor.busy}
-            onClick={() => editor.openLatest(latest, copy)}
-          >
-            {copy ? 'Open latest version' : 'Discard this device’s copy and open online version'}
-          </button>
+          <SwitchActions editor={editor} copy={copy} checking={checking} check={check} />
         </div>
       ) : (
         <button
           type="button"
           disabled={checking || editor.busy}
           className="btn-secondary"
-          onClick={check}
+          onClick={() => check()}
         >
           {checking ? 'Checking…' : 'Review latest version'}
         </button>

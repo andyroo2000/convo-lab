@@ -19,8 +19,43 @@ interface EditorOptions {
   initialDraft?: JournalDraft;
 }
 
+function canReview(draft: JournalDraft | null, dirty: boolean, conflict: boolean) {
+  return Boolean(draft?.expectedVersion) && !dirty && !conflict;
+}
+
 function loadEntry(initial: JournalEntry | undefined, id: string, signal: AbortSignal) {
   return initial?.id === id ? Promise.resolve(initial) : getJournalEntry({ id, signal });
+}
+
+function switchVersion({
+  entry,
+  copy,
+  draft,
+  conflict,
+  busy,
+  store,
+  outbox,
+  acceptSave,
+  setError,
+}: {
+  entry: JournalEntry;
+  copy: JournalDraft | null;
+  draft: JournalDraft | null;
+  conflict: boolean;
+  busy: boolean;
+  store: JournalDraftStore;
+  outbox: ReturnType<typeof useJournalSync>['outbox'];
+  acceptSave: (entry: JournalEntry) => void;
+  setError: (error: string) => void;
+}) {
+  if (!conflict || busy) return;
+  if (!draft || entry.id !== draft.id) return;
+  try {
+    resolveJournalConflict(draft, copy, store, outbox);
+    acceptSave(entry);
+  } catch {
+    setError('Could not safely switch versions. Check your saved copy in Contents.');
+  }
 }
 
 export default function useJournalEditor({
@@ -253,16 +288,8 @@ export default function useJournalEditor({
     }
   }
 
-  function openLatest(entry: JournalEntry, copy: JournalDraft | null) {
-    if (!conflict || busy) return;
-    if (!draft || entry.id !== draft.id) return;
-    try {
-      resolveJournalConflict(draft, copy, store, outbox);
-      acceptSave(entry);
-    } catch {
-      setError('Could not safely switch versions. Check your saved copy in Contents.');
-    }
-  }
+  const openLatest = (entry: JournalEntry, copy: JournalDraft | null) =>
+    switchVersion({ entry, copy, draft, conflict, busy, store, outbox, acceptSave, setError });
 
   function acceptGeneratedEntry(entry: JournalEntry) {
     if (unavailable.current || editedLocally.current) return;
@@ -300,7 +327,7 @@ export default function useJournalEditor({
     notFound,
     conflict,
     locallySaved,
-    canLoadFeedback: Boolean(draft?.expectedVersion) && !editedLocally.current && !conflict,
+    canLoadFeedback: canReview(draft, editedLocally.current, conflict),
     syncStatus: journalSyncStatus(
       locallySaved,
       Boolean(outbox?.isSyncing(entryId)),
