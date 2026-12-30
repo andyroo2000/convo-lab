@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { clarificationKey, clearAnswered } from './clarificationDraft';
 import pollClarification from './journalClarificationPolling';
 import {
   answerClarification,
@@ -55,6 +56,7 @@ export default function useJournalClarification(scope: string) {
     try {
       const result = await operation(current);
       if (!current.controller.signal.aborted) {
+        clearAnswered(scope, pendingAnswer.current);
         pendingAnswer.current = null;
         await receive(current, result);
       }
@@ -100,5 +102,16 @@ export default function useJournalClarification(scope: string) {
       );
     return request((current) => startClarification(current.entry, current.controller.signal));
   }
-  return { active, state, busy, error, lastAnswer, begin, answer, retry, cancel };
+  return {
+    draftKey: clarificationKey(scope, state),
+    active,
+    state,
+    busy,
+    error,
+    lastAnswer,
+    begin,
+    answer,
+    retry,
+    cancel,
+  };
 }
