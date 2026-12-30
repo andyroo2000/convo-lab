@@ -20,11 +20,16 @@ function write(key: string, data: string | null) {
   }
 }
 export default function useFinalDraft(key: string, base: string, text: string) {
-  const [initial] = useState(() => read(key));
+  const [initial] = useState(() => {
+    const { draft, failed } = read(key);
+    if (!draft || draft.value === text) return { base, value: text, failed, recovered: false };
+    return { ...draft, failed, recovered: true };
+  });
   const [failed, setFailed] = useState(initial.failed);
-  const [value, setValue] = useState(initial.draft?.value ?? text);
-  const stale = initial.draft != null && initial.draft.base !== base;
+  const [value, setValue] = useState(initial.value);
+  const stale = initial.base !== base;
   function edit(next: string) {
+    if (stale) return;
     setValue(next);
     setFailed(!write(key, next === text ? null : JSON.stringify({ base, value: next })));
   }
@@ -33,5 +38,5 @@ export default function useFinalDraft(key: string, base: string, text: string) {
     setFailed(!ok);
     return ok;
   }
-  return { value, edit, stale, failed, discard, recovered: initial.draft != null };
+  return { value, edit, stale, failed, discard, recovered: initial.recovered };
 }
