@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
@@ -29,7 +29,7 @@ const DraftTutor = ({ ownerId }: { ownerId: string }) => {
 };
 
 function deletionScope(version: number) {
-  return version
+  return version > 0
     ? 'Delete this entry, replies and practice from all devices? You can’t undo this.'
     : 'Remove this draft from this device? You can’t undo this.';
 }
@@ -56,32 +56,46 @@ function handleDeleteClick(
       if (ok === false) setPreview(null);
     });
 }
-const CloseActions = ({ preview, setPreview, busy, action, editor, finish }: CloseActionsProps) => (
-  <div className="journal-draft-close-actions">
-    <button
-      type="button"
-      className="journal-draft-button journal-draft-button--delete"
-      disabled={busy}
-      onClick={(event) => handleDeleteClick(event.detail, { preview, setPreview, editor, finish })}
-    >
-      {action === 'delete' ? 'Deleting…' : deleteLabel(preview)}
-    </button>
-    <button
-      type="button"
-      className="journal-draft-button journal-draft-button--sage"
-      ref={(button) => {
-        if (preview && !busy) button?.focus();
-      }}
-      disabled={busy}
-      onClick={() => {
-        if (preview) setPreview(null);
-        else finish('keep').catch(() => undefined);
-      }}
-    >
-      {preview ? 'Cancel' : keepLabel(action)}
-    </button>
-  </div>
-);
+function useCancelFocus(preview: CloseActionsProps['preview'], busy: boolean) {
+  return useCallback(
+    (button: HTMLButtonElement | null) => {
+      if (preview && !busy) button?.focus();
+    },
+    [preview, busy]
+  );
+}
+function closeHeading(preview: CloseActionsProps['preview']) {
+  return preview ? 'Delete this draft?' : 'Keep this draft?';
+}
+const CloseActions = ({ preview, setPreview, busy, action, editor, finish }: CloseActionsProps) => {
+  const cancelFocus = useCancelFocus(preview, busy);
+  return (
+    <div className="journal-draft-close-actions">
+      <button
+        type="button"
+        className="journal-draft-button journal-draft-button--delete"
+        disabled={busy}
+        onClick={(event) =>
+          handleDeleteClick(event.detail, { preview, setPreview, editor, finish })
+        }
+      >
+        {action === 'delete' ? 'Deleting…' : deleteLabel(preview)}
+      </button>
+      <button
+        type="button"
+        className="journal-draft-button journal-draft-button--sage"
+        ref={cancelFocus}
+        disabled={busy}
+        onClick={() => {
+          if (preview) setPreview(null);
+          else finish('keep').catch(() => undefined);
+        }}
+      >
+        {preview ? 'Cancel' : keepLabel(action)}
+      </button>
+    </div>
+  );
+};
 
 const JournalDraftCloseDialog = ({ ownerId, editor, onDismiss, onClose }: Props) => {
   const [preview, setPreview] = useState<typeof editor.draft>(null);
@@ -115,7 +129,7 @@ const JournalDraftCloseDialog = ({ ownerId, editor, onDismiss, onClose }: Props)
       <div className="journal-draft-close-heading">
         <DraftTutor ownerId={ownerId} />
         <h2 id={labelId} className="journal-entry-dialog-heading">
-          {preview ? 'Delete this draft?' : 'Keep this draft?'}
+          {closeHeading(preview)}
         </h2>
       </div>
       <p id={descriptionId} className="journal-draft-close-copy">
