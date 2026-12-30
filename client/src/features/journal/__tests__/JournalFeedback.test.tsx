@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import JournalFirstResult from '../JournalFirstResult';
 import { KnownKanjiContextProvider } from '../../../contexts/KnownKanjiContext';
 import JournalHighlight from '../JournalHighlight';
 import JournalRuby from '../JournalRuby';
@@ -173,4 +174,17 @@ it('highlights only the exact phrase inside surrounding unchanged text', () => {
   expect(
     screen.getByText(/先々日の夜は/, { selector: 'p' }).textContent?.match(/映画を見た。/g)
   ).toHaveLength(1);
+});
+
+it('gives one account-scoped introduction and skips later entries', () => {
+  const { unmount } = render(<JournalFirstResult ownerId="one" segments={[segment]} />);
+  expect(screen.getByText(/映画を見ますた/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+  expect(screen.queryByRole('complementary')).toBeNull();
+  unmount();
+  render(<JournalFirstResult ownerId="one" segments={[]} />);
+  expect(screen.queryByRole('complementary')).toBeNull();
+  render(<JournalFirstResult ownerId="two" segments={[]} />);
+  expect(screen.getByRole('complementary')).toBeVisible();
+  expect(screen.queryByText(/first highlight/)).toBeNull();
 });

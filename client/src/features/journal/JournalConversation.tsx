@@ -1,5 +1,6 @@
 import { useCallback, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import JournalFirstResult from './JournalFirstResult';
 import dialogueOutline from './dialogueOutline';
 import JournalEditor from './JournalEditor';
 import JournalFeedback from './JournalFeedback';
@@ -104,6 +105,13 @@ const JournalConversation = ({
         heading={heading}
         followUp={false}
       />
+      {analysis.result && (
+        <JournalFirstResult
+          key={JSON.stringify([ownerId, entryId])}
+          ownerId={ownerId}
+          segments={analysis.result.segments}
+        />
+      )}
       {thread.isPending && (
         <p role="status" className="text-sm text-gray-500">
           Loading conversation…
