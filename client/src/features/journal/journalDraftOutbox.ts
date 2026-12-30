@@ -36,7 +36,7 @@ export default class JournalDraftOutbox {
 
   constructor(
     readonly ownerId: string,
-    storage: Storage = localStorage,
+    storage?: Storage,
     private readonly send: Send = saveJournalDraft
   ) {
     this.drafts = new JournalDraftStore(ownerId, storage);
@@ -90,7 +90,7 @@ export default class JournalDraftOutbox {
     this.controller.abort();
   }
 
-  synchronize(now = Date.now()): Promise<void> {
+  async synchronize(now = Date.now()): Promise<void> {
     return this.drafts
       .list()
       .reduce(

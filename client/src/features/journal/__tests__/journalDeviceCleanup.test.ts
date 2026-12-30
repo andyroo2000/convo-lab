@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { JournalDraftStore, newJournalDraft } from '../journalDrafts';
+import { observeAccountDeletion } from '../practiceCleanup';
 import {
   removeDeletedAccountJournal,
   removeJournalDeviceData,
@@ -56,4 +57,23 @@ it('still removes private writing when quota prevents adding a cleanup marker', 
   removeDeletedAccountJournal('1');
   quota.mockRestore();
   expect(localStorage.length).toBe(0);
+});
+
+it('removes practice messages and pending work in both the deleting tab and sibling tabs', () => {
+  const prefix = 'convolab:journal-practice:1:session:';
+  const other = 'convolab:journal-practice:11:session:pending';
+  sessionStorage.setItem(other, 'other');
+  sessionStorage.setItem(`${prefix}pending`, 'answer');
+  removeDeletedAccountJournal('1');
+  expect(sessionStorage.getItem(`${prefix}pending`)).toBeNull();
+  const logout = vi.fn().mockResolvedValue(undefined);
+  const stop = observeAccountDeletion('1', logout);
+  sessionStorage.setItem(`${prefix}0:q:false`, 'draft');
+  window.dispatchEvent(
+    new StorageEvent('storage', { key: 'convolab:journal-account-deletion:1', newValue: 'pending' })
+  );
+  stop();
+  expect(logout).toHaveBeenCalledOnce();
+  expect(sessionStorage.getItem(`${prefix}0:q:false`)).toBeNull();
+  expect(sessionStorage.getItem(other)).toBe('other');
 });

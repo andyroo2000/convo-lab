@@ -1,3 +1,4 @@
+import { clearPractice } from './practiceCleanup';
 import { journalSyncPrefix } from './journalSyncStorage';
 import { journalVersionPrefix } from './useJournalVersion';
 
@@ -56,6 +57,7 @@ export function removeDeletedAccountJournal(ownerId: string, storage = localStor
     console.warn('Could not persist the journal cleanup marker; attempting cleanup now.');
   }
   removeJournalDeviceData(ownerId, undefined, storage);
+  clearPractice(ownerId);
   storage.removeItem(marker);
 }
 

@@ -51,6 +51,7 @@ describe('offline journal drafts', () => {
 
   it('does not silently swallow full or unavailable storage', () => {
     const storage = {
+      getItem: () => null,
       setItem: vi.fn(() => {
         throw new Error('Quota exceeded');
       }),
@@ -70,4 +71,15 @@ describe('offline journal drafts', () => {
       earlier.id,
     ]);
   });
+});
+
+it('protects a damaged draft and exposes only the signed-in owner’s original for recovery', () => {
+  const draft = newJournalDraft();
+  const key = `convolab:journal:v1:a:${draft.id}`;
+  localStorage.setItem(key, '{"body":"書いた');
+  localStorage.setItem(`convolab:journal:v1:b:${draft.id}`, 'private');
+  const store = new JournalDraftStore('a');
+  expect(store.unreadable()).toEqual(['{"body":"書いた']);
+  expect(() => store.put(draft)).toThrow('unreadable');
+  expect(localStorage.getItem(key)).toBe('{"body":"書いた');
 });

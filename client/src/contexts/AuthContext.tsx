@@ -9,6 +9,7 @@ import { AUTH_SESSION_EXPIRED_EVENT } from '../lib/authSession';
 import { accountApi } from '../lib/accountApi';
 import { authApi } from '../lib/authApi';
 import { clearRetiredBrowserStudyStorage } from '../lib/retiredStudyStorage';
+import { observeAccountDeletion } from '../features/journal/practiceCleanup';
 import {
   removeDeletedAccountJournal,
   retryJournalDeviceCleanup,
@@ -53,10 +54,13 @@ interface AuthCredentialRequest {
   getErrorMessage: AuthErrorMessage;
 }
 
+function authError(error: AuthErrorPayload, fallback: string) {
+  return error.error?.message || error.message || fallback;
+}
+
 const getLoginErrorMessage: AuthErrorMessage = (error) => error.message || 'Login failed';
 
-const getSignupErrorMessage: AuthErrorMessage = (error) =>
-  error.error?.message || error.message || 'Signup failed';
+const getSignupErrorMessage: AuthErrorMessage = (error) => authError(error, 'Signup failed');
 
 const submitAuthCredentials = async ({
   endpoint,
@@ -110,6 +114,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [queryClient]);
 
   const { pending, logout, finishLogout } = usePendingLogout(clearLocalSession);
+  const activeUserId = user?.id;
+  useEffect(
+    () => observeAccountDeletion(activeUserId, clearLocalSession),
+    [activeUserId, clearLocalSession]
+  );
 
   const checkAuth = useCallback(async () => {
     try {
@@ -201,7 +210,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.error?.message || error.message || 'Delete failed');
+      throw new Error(authError(error, 'Delete failed'));
     }
 
     try {
@@ -223,7 +232,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.error?.message || error.message || 'Password change failed');
+      throw new Error(authError(error, 'Password change failed'));
     }
   };
 
