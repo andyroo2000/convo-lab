@@ -22,6 +22,22 @@ function mount(onSend = vi.fn().mockResolvedValue(true), step = 'answer') {
     ),
   };
 }
+it('explains the tab boundary and warns if storage stops working', () => {
+  mount();
+  const box = screen.getByRole('textbox');
+  fireEvent.change(box, { target: { value: '練習' } });
+  expect(screen.getByText(/this tab only/)).toBeVisible();
+  const denied = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('quota');
+  });
+  try {
+    fireEvent.change(box, { target: { value: '練習中' } });
+    expect(box).toHaveValue('練習中');
+    expect(screen.getByRole('alert')).toHaveTextContent('Copy your text');
+  } finally {
+    denied.mockRestore();
+  }
+});
 it('starts with a one-line field, showing the plane only for nonempty input', async () => {
   mount();
   expect(screen.getByRole('textbox')).toHaveAttribute('placeholder', '返事を書く…');
