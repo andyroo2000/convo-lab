@@ -19,6 +19,25 @@ interface EditorOptions {
   initialDraft?: JournalDraft;
 }
 
+function saveFailure(reason: unknown) {
+  if (reason instanceof JsonRequestError && [404, 409].includes(reason.status)) {
+    return {
+      conflict: true,
+      message:
+        reason.status === 404
+          ? 'This entry is unavailable online. Your writing is still here.'
+          : 'This entry changed online. Your writing is still here.',
+    };
+  }
+  return {
+    conflict: false,
+    message:
+      reason instanceof Error
+        ? reason.message
+        : 'Could not save. Your draft is still on this device.',
+  };
+}
+
 function canReview(draft: JournalDraft | null, dirty: boolean, conflict: boolean) {
   return Boolean(draft?.expectedVersion) && !dirty && !conflict;
 }
@@ -198,21 +217,9 @@ export default function useJournalEditor({
   }
 
   function reportSaveError(reason: unknown) {
-    const recoverable = reason instanceof JsonRequestError && [404, 409].includes(reason.status);
-    setConflict(recoverable || outbox?.blocked.get(entryId) === 503);
-    if (recoverable) {
-      setError(
-        reason.status === 404
-          ? 'This entry is unavailable online. Your writing is still here.'
-          : 'This entry changed online. Your writing is still here.'
-      );
-      return;
-    }
-    setError(
-      reason instanceof Error
-        ? reason.message
-        : 'Could not save. Your draft is still on this device.'
-    );
+    const failure = saveFailure(reason);
+    setConflict(failure.conflict || outbox?.blocked.get(entryId) === 503);
+    setError(failure.message);
   }
 
   async function submitSaved(entry: JournalEntry, epoch: number) {
