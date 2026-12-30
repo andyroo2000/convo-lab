@@ -7,6 +7,7 @@ import { AUTH_SESSION_EXPIRED_EVENT } from '../lib/authSession';
 import { accountApi } from '../lib/accountApi';
 import { authApi } from '../lib/authApi';
 import { clearRetiredBrowserStudyStorage } from '../lib/retiredStudyStorage';
+import { observeAccountDeletion } from '../features/journal/practiceCleanup';
 import {
   removeDeletedAccountJournal,
   retryJournalDeviceCleanup,
@@ -88,6 +89,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       console.warn('Unable to clear audio cache after session ended:', error);
     });
   }, [queryClient]);
+
+  useEffect(
+    () => observeAccountDeletion(user?.id, clearLocalSession),
+    [user?.id, clearLocalSession]
+  );
 
   const checkAuth = useCallback(async () => {
     try {
