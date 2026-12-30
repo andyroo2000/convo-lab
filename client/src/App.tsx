@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import LocaleProvider from './contexts/LocaleContext';
@@ -13,12 +13,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import StudyFeatureBoundary from './components/study/StudyFeatureBoundary';
 import StudyImpersonationBoundary from './components/study/StudyImpersonationBoundary';
 import StudyRouteErrorBoundary from './components/study/StudyRouteErrorBoundary';
-import {
-  initializeGoogleAnalytics,
-  isGoogleAnalyticsEnabled,
-  sanitizeAnalyticsPagePath,
-  trackPageView,
-} from './lib/googleAnalytics';
+import publicAnalyticsFrame from './lib/googleAnalytics';
 import useSeoMeta from './hooks/useSeoMeta';
 import './i18n';
 
@@ -187,20 +182,17 @@ const RouteSeoController = () => {
 };
 
 const GoogleAnalyticsTracker = () => {
-  const location = useLocation();
-
-  useEffect(() => {
-    if (!isGoogleAnalyticsEnabled()) return;
-    initializeGoogleAnalytics();
-  }, []);
-
-  useEffect(() => {
-    if (!isGoogleAnalyticsEnabled()) return;
-    const pagePath = sanitizeAnalyticsPagePath(location.pathname, location.search, location.hash);
-    trackPageView(pagePath);
-  }, [location.hash, location.pathname, location.search]);
-
-  return null;
+  const { pathname } = useLocation();
+  const src = publicAnalyticsFrame(pathname, import.meta.env.VITE_GA_MEASUREMENT_ID);
+  return src ? (
+    <iframe
+      hidden
+      title="Public page analytics"
+      sandbox="allow-scripts"
+      referrerPolicy="no-referrer"
+      src={src}
+    />
+  ) : null;
 };
 
 const renderPublicRoutes = () => (

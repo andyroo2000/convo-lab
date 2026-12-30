@@ -1,76 +1,37 @@
-const GA_MEASUREMENT_ID = import.meta.env.VITE_GA_MEASUREMENT_ID?.trim() ?? '';
+const publicPages = new Set([
+  '/',
+  '/tools',
+  '/tools/japanese-date',
+  '/tools/japanese-time',
+  '/tools/japanese-counters',
+  '/tools/japanese-money',
+  '/tools/japanese-verbs',
+  '/tools/credits',
+]);
 
-declare global {
-  interface Window {
-    dataLayer?: unknown[];
-    gtag?: (...args: unknown[]) => void;
-  }
-}
-
-let isInitialized = false;
-
-const hasMeasurementId = (): boolean => GA_MEASUREMENT_ID.length > 0;
-
-export const isGoogleAnalyticsEnabled = (): boolean => hasMeasurementId();
-
-export const sanitizeAnalyticsPagePath = (
+// Keep third-party code out of the application document. An opaque frame cannot
+// observe router transitions, page titles, form contents or the parent's history.
+export default function publicAnalyticsFrame(
   pathname: string,
-  search: string,
-  hash: string
-): string => {
-  if (pathname === '/reset-password' || pathname.startsWith('/reset-password/')) {
-    return '/reset-password';
-  }
-
-  if (pathname === '/verify-email' || pathname.startsWith('/verify-email/')) {
-    return '/verify-email';
-  }
-
-  return `${pathname}${search}${hash}`;
-};
-
-export const buildAnalyticsPageLocation = (pagePath: string, origin: string): string => {
-  const normalizedOrigin = origin.replace(/\/+$/, '');
-  const normalizedPath = pagePath.startsWith('/') ? pagePath : `/${pagePath}`;
-
-  return `${normalizedOrigin}${normalizedPath}`;
-};
-
-export const initializeGoogleAnalytics = (): void => {
-  if (!hasMeasurementId() || isInitialized) return;
-
-  const existingScript = document.querySelector<HTMLScriptElement>(
-    `script[src="https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}"]`
-  );
-
-  if (!existingScript) {
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
-    document.head.appendChild(script);
-  }
-
-  window.dataLayer = window.dataLayer || [];
-  window.gtag =
-    window.gtag ||
-    function gtag() {
-      // Match Google's official gtag bootstrap shape.
-      // eslint-disable-next-line prefer-rest-params
-      window.dataLayer?.push(arguments);
-    };
-
-  window.gtag('js', new Date());
-  window.gtag('config', GA_MEASUREMENT_ID, { send_page_view: false });
-
-  isInitialized = true;
-};
-
-export const trackPageView = (pagePath: string): void => {
-  if (!hasMeasurementId() || !window.gtag) return;
-
-  window.gtag('event', 'page_view', {
-    page_path: pagePath,
-    page_location: buildAnalyticsPageLocation(pagePath, window.location.origin),
-    page_title: document.title,
-  });
-};
+  measurementId?: string
+): string | null {
+  const id = measurementId?.trim();
+  if (!publicPages.has(pathname)) return null;
+  if (!id || !/^G-[A-Z0-9]+$/.test(id)) return null;
+  const fields = {
+    page_location: window.location.origin + pathname,
+    page_path: pathname,
+    page_title: pathname === '/' ? 'ConvoLab' : 'Public tools',
+    page_referrer: '',
+  };
+  const html = `<!doctype html><meta name="referrer" content="no-referrer"><title>Public page</title>
+<script async src="https://www.googletagmanager.com/gtag/js?id=${id}"></script>
+<script>
+window.dataLayer = [];
+function gtag(){window.dataLayer.push(arguments)}
+gtag('js', new Date());
+gtag('config', '${id}', {send_page_view:false, allow_google_signals:false, ...${JSON.stringify(fields)}});
+gtag('event', 'page_view', ${JSON.stringify(fields)});
+</script>`;
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}

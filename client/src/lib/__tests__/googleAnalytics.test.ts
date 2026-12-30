@@ -1,26 +1,33 @@
 import { describe, expect, it } from 'vitest';
+import publicAnalyticsFrame from '../googleAnalytics';
 
-import { buildAnalyticsPageLocation, sanitizeAnalyticsPagePath } from '../googleAnalytics';
-
-describe('sanitizeAnalyticsPagePath', () => {
+describe('public page measurement', () => {
   it.each([
-    ['/reset-password/legacy-secret', '', '', '/reset-password'],
-    ['/reset-password', '?token=broker-secret&email=learner%40example.com', '', '/reset-password'],
-    ['/verify-email/verification-secret', '', '', '/verify-email'],
-    ['/verify-email', '?token=verification-secret', '', '/verify-email'],
-  ])('removes auth credentials from analytics URLs', (pathname, search, hash, result) => {
-    expect(sanitizeAnalyticsPagePath(pathname, search, hash)).toBe(result);
+    '/claim-invite',
+    '/verify-email/secret',
+    '/reset-password',
+    '/login',
+    '/app/journal/entry',
+    '/journal',
+    '/app/journal/practice/session',
+    '/tools/unknown',
+    '//other.test',
+  ])('omits %s', (path) => {
+    expect(publicAnalyticsFrame(path, 'G-TEST')).toBeNull();
   });
 
-  it('preserves ordinary route query and fragment dimensions', () => {
-    expect(sanitizeAnalyticsPagePath('/app/library', '?page=2', '#recent')).toBe(
-      '/app/library?page=2#recent'
-    );
+  it('excludes the previous page, user title, query and fragment even on the next public page', () => {
+    const next = new URL('https://example.test/tools?returnTo=/claim-invite?code=secret#secret');
+    const html = decodeURIComponent(publicAnalyticsFrame(next.pathname, 'G-TEST') ?? '');
+    expect(html).toContain('"page_title":"Public tools"');
+    expect(html).toContain('"page_referrer":""');
+    expect(html).toContain(`"page_location":"${window.location.origin}/tools"`);
+    expect(html).not.toMatch(/secret|returnTo|document.title|document.referrer|parent.location/);
+    expect(publicAnalyticsFrame('/app/journal', 'G-TEST')).toBeNull();
   });
 
-  it('keeps network-path references on the application origin', () => {
-    expect(buildAnalyticsPageLocation('//evil.example.com/x', 'https://convo-lab.com')).toBe(
-      'https://convo-lab.com//evil.example.com/x'
-    );
+  it('requires a configured measurement ID', () => {
+    expect(publicAnalyticsFrame('/')).toBeNull();
+    expect(publicAnalyticsFrame('/', 'G-TEST</script>')).toBeNull();
   });
 });
