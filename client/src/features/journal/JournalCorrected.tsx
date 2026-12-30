@@ -15,6 +15,7 @@ import type { JournalDocumentControls } from './useJournalDocument';
 interface Props {
   ownerId: string;
   entryId: string;
+  rootId?: string;
   analysis: JournalAnalysis;
   controls: JournalDocumentControls;
   toolbarTarget?: HTMLElement | null;
@@ -25,6 +26,7 @@ interface Props {
 const JournalCorrected = ({
   ownerId,
   entryId,
+  rootId = entryId,
   analysis,
   controls,
   toolbarTarget,
@@ -69,6 +71,8 @@ const JournalCorrected = ({
       {editing ? (
         <JournalFinalEditor
           {...editing}
+          draftKey={`convolab:journal-answer:${ownerId}:${rootId}:${entryId}:final`}
+          analysisId={analysis.id}
           controls={controls}
           onClose={closeEditor}
           heading={heading}

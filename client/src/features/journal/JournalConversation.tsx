@@ -56,6 +56,7 @@ const ConversationReply = ({
               <JournalFeedback
                 key={childAnalysis.id}
                 ownerId={ownerId}
+                rootId={entryId}
                 entryId={node.entry.id}
                 analysis={childAnalysis}
                 followUp={false}

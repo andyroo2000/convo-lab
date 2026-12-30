@@ -201,3 +201,32 @@ it('retries failed furigana using saved text without reopening the editor', asyn
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   expect(screen.getByTestId('audio')).toHaveAttribute('data-revision', '3');
 });
+it('restores unfinished Final edits only for the same account and fences stale revisions', () => {
+  const controls = { busy: false, error: '', reset: vi.fn(), change: vi.fn() };
+  const open = () => fireEvent.click(screen.getByRole('button', { name: 'Edit final text' }));
+  const { unmount: closeFirst } = render(<JournalCorrected {...props} controls={controls} />);
+  open();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '下書き' } });
+  closeFirst();
+  const { unmount: closeOther } = render(
+    <JournalCorrected {...props} ownerId="other" controls={controls} />
+  );
+  open();
+  expect(screen.getByRole('textbox')).not.toHaveValue('下書き');
+  closeOther();
+  const { unmount: closeRestored } = render(<JournalCorrected {...props} controls={controls} />);
+  open();
+  expect(screen.getByRole('textbox')).toHaveValue('下書き');
+  expect(screen.getByRole('textbox')).not.toHaveAttribute('readonly');
+  closeRestored();
+  render(
+    <JournalCorrected {...props} analysis={{ ...analysis, replyRevision: 4 }} controls={controls} />
+  );
+  open();
+  expect(screen.getByRole('textbox')).toHaveValue('下書き');
+  expect(screen.getByRole('textbox')).toHaveAttribute('readonly');
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  open();
+  expect(screen.getByRole('textbox')).toHaveValue('映画を見た。');
+});
