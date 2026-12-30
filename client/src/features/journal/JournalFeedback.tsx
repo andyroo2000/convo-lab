@@ -13,6 +13,7 @@ import type { JournalAnalysis } from './types';
 interface FeedbackProps {
   ownerId: string;
   entryId: string;
+  rootId?: string;
   analysis: JournalAnalysis;
   followUp?: boolean;
   heading?: ReactNode;
