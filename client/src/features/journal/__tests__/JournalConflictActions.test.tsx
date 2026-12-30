@@ -37,3 +37,13 @@ it('requires confirmation and shows a changed online version before switching', 
   await click(/Confirm discard/);
   expect(openLatest).toHaveBeenCalledWith(latest, null);
 });
+
+it('cancels pending review when newer writing replaces the panel', () => {
+  const editor = { draft: newJournalDraft() } as unknown as ReturnType<typeof useJournalEditor>;
+  vi.mocked(getJournalEntry).mockReturnValueOnce(new Promise(() => {}));
+  const view = render(<JournalConflictActions editor={editor} onOpen={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /Review latest/ }));
+  const signal = vi.mocked(getJournalEntry).mock.lastCall?.[0].signal;
+  view.unmount();
+  expect(signal?.aborted).toBe(true);
+});

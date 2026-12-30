@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getJournalEntry } from './journalApi';
 import type { JournalEntry, JournalDraft } from './types';
 import type useJournalEditor from './useJournalEditor';
@@ -6,16 +6,22 @@ import type useJournalEditor from './useJournalEditor';
 type Editor = ReturnType<typeof useJournalEditor>;
 
 function useOnlinePreview(id?: string) {
+  // Each edit remounts this preview. A previous copy cannot protect newer writing.
+  const request = useRef<AbortController>();
+  useEffect(() => () => request.current?.abort(), [id]);
   const [latest, setLatest] = useState<JournalEntry>();
   const [notice, setNotice] = useState('');
   const [checking, setChecking] = useState(false);
 
   async function check(open?: (entry: JournalEntry) => void) {
     if (!id || checking) return;
+    const controller = new AbortController();
+    request.current = controller;
     setChecking(true);
     setNotice('');
     try {
-      const remote = await getJournalEntry({ id });
+      const remote = await getJournalEntry({ id, signal: controller.signal });
+      if (controller.signal.aborted) return;
       setLatest(remote);
       if (open && remote.version !== latest?.version) {
         setNotice('The online entry changed. Review it again.');
