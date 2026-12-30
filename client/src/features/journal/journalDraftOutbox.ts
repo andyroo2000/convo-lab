@@ -78,6 +78,24 @@ export default class JournalDraftOutbox {
     this.changed();
   }
 
+  // A conflict is terminal. Never transmit a pending edit to resolve it.
+  discardConflict(draft: JournalDraft) {
+    const { id } = draft;
+    this.ensureIdle(id);
+    if (this.drafts.get(id)?.editId !== draft.editId) throw new Error('Draft changed');
+    const checkpoint = this.checkpoints.get(id);
+    if (checkpoint.pending && !checkpoint.rejection) throw new Error('Save still pending');
+    this.drafts.discard(draft);
+    this.checkpoints.remove(id);
+    this.receipts.delete(id);
+    this.blocked.delete(id);
+    this.changed();
+  }
+
+  private ensureIdle(id: string) {
+    if (this.running.has(id) || this.paused.has(id)) throw new Error('Save still pending');
+  }
+
   reconnect() {
     this.retryAt.clear();
   }

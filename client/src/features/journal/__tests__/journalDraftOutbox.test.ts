@@ -260,3 +260,27 @@ it('does not upload a queued draft deleted while another request is in flight', 
   expect(store.get(second.id)).toBeNull();
   expect(outbox.checkpoints.get(second.id).pending).toBeUndefined();
 });
+
+it('retires only the rejected edit without contacting the server', async () => {
+  const { draft, store, send, outbox } = setup();
+  send.mockRejectedValueOnce(new JsonRequestError('Conflict', 409, {}));
+  await outbox.synchronize();
+  const newer = { ...draft, editId: 'later' };
+  store.put(newer);
+  expect(() => outbox.discardConflict(draft)).toThrow();
+  expect(store.get(draft.id)).toEqual(newer);
+  outbox.discardConflict(newer);
+  expect(store.get(draft.id)).toBeNull();
+  expect(outbox.blocked.has(draft.id)).toBe(false);
+  expect(outbox.checkpoints.get(draft.id)).toEqual({});
+  expect(send).toHaveBeenCalledOnce();
+});
+
+it('keeps an unacknowledged edit after a lost response', async () => {
+  const { draft, store, send, outbox } = setup();
+  send.mockRejectedValueOnce(new Error('timeout'));
+  await outbox.synchronize();
+  expect(() => outbox.discardConflict(draft)).toThrow();
+  expect(store.get(draft.id)).toEqual(draft);
+  expect(outbox.checkpoints.get(draft.id).pending).toEqual(draft);
+});

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ulid } from 'ulid';
+import resolveJournalConflict from './resolveJournalConflict';
 import useJournalSyncReceipt, { journalSyncStatus } from './useJournalSyncReceipt';
 import { useJournalSync } from './JournalSyncContext';
 import isUnwrittenJournalDraft from './journalDraftPersistence';
@@ -252,6 +253,17 @@ export default function useJournalEditor({
     }
   }
 
+  function openLatest(entry: JournalEntry, copy: JournalDraft | null) {
+    if (!conflict || busy) return;
+    if (!draft || entry.id !== draft.id) return;
+    try {
+      resolveJournalConflict(draft, copy, store, outbox);
+      acceptSave(entry);
+    } catch {
+      setError('Could not safely switch versions. Check your saved copy in Contents.');
+    }
+  }
+
   function acceptGeneratedEntry(entry: JournalEntry) {
     if (unavailable.current || editedLocally.current) return;
     if (entry.version <= acceptedVersion.current) return;
@@ -300,6 +312,7 @@ export default function useJournalEditor({
     change,
     save,
     copyAsNew,
+    openLatest,
     acceptGeneratedEntry,
   };
 }
