@@ -54,11 +54,11 @@ export function journalSyncStatus(
   saved: boolean,
   syncing: boolean,
   dirty: boolean,
-  { version = 0, conflict = false }: { version?: number; conflict?: boolean } = {}
+  { draft, conflict = false }: { draft?: JournalDraft | null; conflict?: boolean } = {}
 ) {
   if (syncing) return 'Syncing…';
   if (saved && conflict) return 'Saved on this device · needs attention';
   if (saved) return 'Saved on this device · waiting to sync';
   if (dirty) return 'Not saved on this device';
-  return version > 0 ? 'Synced' : null;
+  return draft && draft.expectedVersion > 0 ? 'Synced' : null;
 }

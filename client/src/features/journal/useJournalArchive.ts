@@ -19,6 +19,14 @@ function matchesPreview(entry: Preview, draft: JournalDraft | null) {
   );
 }
 
+function needsAttention(
+  draft: JournalDraft,
+  online: Preview | undefined,
+  outbox: ReturnType<typeof useJournalSync>['outbox']
+) {
+  return Boolean(outbox?.blocked.has(draft.id)) || (online?.version ?? 0) > draft.expectedVersion;
+}
+
 export default function useJournalArchive(ownerId: string) {
   const client = useQueryClient();
   const { outbox, revision } = useJournalSync();
@@ -67,8 +75,7 @@ export default function useJournalArchive(ownerId: string) {
       items.set(draft.id, {
         ...draft,
         version: draft.expectedVersion,
-        needsAttention:
-          Boolean(outbox?.blocked.has(draft.id)) || (online?.version ?? 0) > draft.expectedVersion,
+        needsAttention: needsAttention(draft, online, outbox),
       });
     });
     return [...items.values()].sort(

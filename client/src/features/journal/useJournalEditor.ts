@@ -293,7 +293,7 @@ export default function useJournalEditor({
       locallySaved,
       Boolean(outbox?.isSyncing(entryId)),
       editedLocally.current,
-      { version: draft?.expectedVersion, conflict }
+      { draft, conflict }
     ),
     pristine: isUnwrittenJournalDraft(draft, locallySaved),
     submitted,
