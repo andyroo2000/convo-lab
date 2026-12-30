@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import {
+  logoutPending,
+  requireLogoutComplete,
+  sessionIsCurrent,
+  usePendingLogout,
+} from './pendingLogout';
 import { User } from '../types';
 import { fetchWithCsrf } from '../lib/csrf';
 import { clearAudioCache } from '../lib/audioCache';
@@ -61,6 +67,7 @@ const submitAuthCredentials = async ({
   credentials,
   getErrorMessage,
 }: AuthCredentialRequest): Promise<User> => {
+  await requireLogoutComplete();
   const response = await fetchWithCsrf(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -78,10 +85,12 @@ const submitAuthCredentials = async ({
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
+  const sessionEpoch = React.useRef(0);
   const [loading, setLoading] = useState(true);
   const queryClient = useQueryClient();
 
   const clearLocalSession = useCallback(async () => {
+    sessionEpoch.current += 1;
     setUser(null);
     queryClient.clear();
     await clearAudioCache().catch((error) => {
@@ -89,15 +98,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, [queryClient]);
 
+  const { pending, logout, finishLogout } = usePendingLogout(clearLocalSession);
+
   const checkAuth = useCallback(async () => {
+    const epoch = sessionEpoch.current;
     try {
+      if (logoutPending()) {
+        await finishLogout();
+        return;
+      }
       const response = await fetch(accountApi.currentUser, {
         credentials: 'include',
       });
 
       if (response.ok) {
         const userData = await response.json();
-        setUser(userData);
+        if (sessionIsCurrent(epoch, sessionEpoch.current)) setUser(userData);
       } else if (response.status === 401) {
         await clearLocalSession();
       }
@@ -106,7 +122,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } finally {
       setLoading(false);
     }
-  }, [clearLocalSession]);
+  }, [clearLocalSession, finishLogout]);
 
   useEffect(() => {
     clearRetiredBrowserStudyStorage();
@@ -140,25 +156,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         getErrorMessage: getLoginErrorMessage,
       })
     );
-  };
-
-  const logout = async () => {
-    try {
-      const response = await fetchWithCsrf(authApi.logout, {
-        method: 'POST',
-        credentials: 'include',
-      });
-      if (!response.ok) {
-        console.warn(
-          'Unable to revoke the server session during logout:',
-          new Error(`Logout failed with status ${response.status}`)
-        );
-      }
-    } catch (error) {
-      console.warn('Unable to revoke the server session during logout:', error);
-    } finally {
-      await clearLocalSession();
-    }
   };
 
   const signup = async (email: string, password: string, name: string, inviteCode: string) => {
@@ -256,7 +253,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     [user, loading]
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {pending && (
+        <div role="alert">
+          Your writing is hidden. Sign-out is incomplete. Reconnect before leaving this device.
+          <button type="button" onClick={finishLogout}>
+            Retry sign-out
+          </button>
+        </div>
+      )}
+      {children}
+    </AuthContext.Provider>
+  );
 };
 
 export function useAuth() {
