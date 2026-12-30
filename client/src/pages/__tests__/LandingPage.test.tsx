@@ -39,6 +39,8 @@ describe('Journal landing page', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'I tried journaling to improve my Japanese.'
     );
+    expect(screen.getByText(/Write a few sentences in Japanese/)).toBeInTheDocument();
+    expect(screen.getByText('公園で走りました。')).toHaveAttribute('lang', 'ja');
     expect(screen.getAllByRole('link', { name: 'Request access' })).toHaveLength(2);
     expect(screen.getByRole('heading', { name: 'Just checking!' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Love WaniKani? We do too.' })).toBeInTheDocument();
@@ -51,6 +53,7 @@ describe('Journal landing page', () => {
       'href',
       '/app/journal'
     );
+    expect(screen.queryByRole('link', { name: 'Request access' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
   });

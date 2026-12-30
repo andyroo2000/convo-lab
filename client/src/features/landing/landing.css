@@ -401,3 +401,19 @@
     box-shadow: 0 0 0 4px #28573915;
   }
 }
+
+.landing-example {
+  display: none;
+}
+@media (max-width: 850px) {
+  .landing-example {
+    display: block;
+    margin-top: 1rem;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .landing-example small {
+    display: block;
+    font-size: 0.95rem;
+  }
+}
