@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import landingChapters from './landingChapters';
 import { startLandingStory, goToLandingChapter } from './landingScroll';
 
-const JournalLandingStory = () => {
+const JournalLandingStory = ({ member }: { member: boolean }) => {
   const story = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (story.current) return startLandingStory(story.current);
@@ -25,6 +25,14 @@ const JournalLandingStory = () => {
               )}
               <p>{chapter.body}</p>
               {index === 0 && (
+                <aside className="landing-example" aria-label="Example correction">
+                  <del lang="ja">公園に走りました。</del> → <ins lang="ja">公園で走りました。</ins>
+                  <small>
+                    For “I ran in the park,” use <span lang="ja">で</span> to show where you ran.
+                  </small>
+                </aside>
+              )}
+              {index === 0 && !member && (
                 <a className="landing-cta" href="#request-access">
                   Request access
                 </a>

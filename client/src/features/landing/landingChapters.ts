@@ -1,7 +1,7 @@
 const landingChapters = [
   {
     title: 'I tried journaling to improve my Japanese.',
-    body: 'I started by writing into a chatbot. The feedback was useful, but the experience wasn’t something I looked forward to. So I made a place where I’d want to keep practicing.',
+    body: 'I wanted a place I’d look forward to visiting every day. Write a few sentences in Japanese. See what changed, hear the result, and practice with your tutor.',
     film: 'particle',
     description: 'A Japanese particle correction, with its explanation and corrected entry.',
   },
