@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import JournalHelp from '../journal/JournalHelp';
 
 const BetaAccessForm = () => {
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -65,6 +66,11 @@ const BetaAccessForm = () => {
         </p>
       ) : (
         <form onSubmit={submit} className="landing-form" aria-label="Request beta access">
+          <p className="landing-hint">
+            We use your request to manage invitations. Drafts sync automatically. Submit sends
+            writing for AI feedback.
+          </p>
+          <JournalHelp />
           <fieldset disabled={status === 'sending'}>
             <label htmlFor="beta-email">
               Email

@@ -1,3 +1,4 @@
+import JournalHelp from './JournalHelp';
 import JournalDraftActions from './JournalDraftActions';
 import JournalWritingField from './JournalWritingField';
 import JournalPaper from './JournalPaper';
@@ -22,6 +23,12 @@ const JournalEditorForm = ({
   if (!draft) return null;
   return (
     <>
+      {editor.pristine && (
+        <div className="text-sm">
+          Drafts sync automatically. Submit sends your writing for AI feedback.
+          <JournalHelp />
+        </div>
+      )}
       <JournalPaper
         heading={
           draft.title ? (
