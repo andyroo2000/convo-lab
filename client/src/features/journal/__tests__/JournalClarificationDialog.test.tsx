@@ -102,3 +102,23 @@ it('allows returning to the draft without authorizing feedback', async () => {
   await waitFor(() => expect(complete).toHaveBeenCalledWith(undefined));
   expect(screen.getByRole('button', { name: 'Submit draft' })).toBeInTheDocument();
 });
+it('keeps custom writing across Back and removes it after an accepted answer', async () => {
+  localStorage.clear();
+  vi.mocked(startClarification).mockResolvedValue(waiting);
+  vi.mocked(answerClarification).mockResolvedValue({
+    ...waiting,
+    status: 'resolved',
+    question: null,
+  });
+  show();
+  fireEvent.click(await screen.findByRole('radio', { name: 'Something else' }));
+  fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: '父です' } });
+  fireEvent.click(screen.getByText('Back to draft'));
+  fireEvent.click(await screen.findByText('Submit draft'));
+  expect(await screen.findByLabelText('Your answer')).toHaveValue('父です');
+  fireEvent.click(screen.getByText('Answer'));
+  await screen.findByText('Submit draft');
+  expect(
+    localStorage.getItem('convolab:journal-answer:owner:entry:meaning:meaning:2:drive')
+  ).toBeNull();
+});

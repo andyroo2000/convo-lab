@@ -3,6 +3,7 @@ import './journalDraftActions.css';
 import './journalClarification.css';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { readClarification, writeClarification } from './clarificationDraft';
 import dialogueOutline from './dialogueOutline';
 import JournalAvatar from './JournalAvatar';
 import JournalThinking from './JournalThinking';
@@ -19,8 +20,13 @@ const Question = ({
   workflow: Workflow;
 }) => {
   const group = useId();
-  const [choice, setChoice] = useState<number | 'other' | null>(null);
-  const [custom, setCustom] = useState('');
+  const [custom, setCustom] = useState(() => readClarification(workflow.draftKey));
+  const [choice, setChoice] = useState<number | 'other' | null>(custom ? 'other' : null);
+  const [failed, setFailed] = useState(false);
+  function updateCustom(text: string) {
+    setCustom(text);
+    setFailed(!writeClarification(workflow.draftKey, text));
+  }
   const heading = useRef<HTMLParagraphElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const answer = choice === 'other' ? custom : (question.choices[choice ?? -1] ?? '');
@@ -62,10 +68,15 @@ const Question = ({
         </label>
         {choice === 'other' && (
           <div className="journal-clarification-answer-field">
+            {failed ? (
+              <p role="alert">Copy your answer before leaving. Device storage is unavailable.</p>
+            ) : (
+              <p>Saved on this device for this question as you type.</p>
+            )}
             <textarea
               aria-label="Your answer"
               value={custom}
-              onChange={(event) => setCustom(event.target.value)}
+              onChange={(event) => updateCustom(event.target.value)}
               maxLength={2000}
               rows={3}
               className="journal-clarification-answer"
@@ -145,7 +156,7 @@ const JournalClarificationDialog = ({
         className="h-12 w-12 shrink-0 rounded-full object-cover"
       />
       <div className={`journal-clarification-panel space-y-4 ${dialogueOutline('clarification')}`}>
-        {question && <Question key={question.id} question={question} workflow={workflow} />}
+        {question && <Question key={workflow.draftKey} question={question} workflow={workflow} />}
         <ClarificationError workflow={workflow} />
         <button type="button" onClick={workflow.cancel} className="journal-clarification-back">
           Back to draft
