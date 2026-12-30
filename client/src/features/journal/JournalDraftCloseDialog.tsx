@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
@@ -28,7 +28,53 @@ const DraftTutor = ({ ownerId }: { ownerId: string }) => {
   return <JournalAvatar src={tutor && tutorAvatar(tutor)} className="journal-draft-tutor" />;
 };
 
+function deletionScope(version: number) {
+  return version
+    ? 'Delete this entry, replies and practice from all devices? You can’t undo this.'
+    : 'Remove this draft from this device? You can’t undo this.';
+}
+function deleteLabel(preview: Props['editor']['draft']) {
+  return preview ? 'Confirm deletion' : 'Delete draft';
+}
+function keepLabel(action: string | null) {
+  return action === 'keep' ? 'Saving…' : 'Keep draft & close';
+}
+type CloseActionsProps = Pick<ReturnType<typeof useJournalDraftClose>, 'action' | 'finish'> & {
+  preview: Props['editor']['draft'];
+  setPreview: (draft: Props['editor']['draft']) => void;
+  busy: boolean;
+  editor: Props['editor'];
+};
+const CloseActions = ({ preview, setPreview, busy, action, editor, finish }: CloseActionsProps) => (
+  <div className="journal-draft-close-actions">
+    <button
+      type="button"
+      key={deleteLabel(preview)}
+      className="journal-draft-button journal-draft-button--delete"
+      disabled={busy}
+      onClick={() => {
+        if (!preview) setPreview(editor.draft);
+        else finish('delete', preview).catch(() => undefined);
+      }}
+    >
+      {action === 'delete' ? 'Deleting…' : deleteLabel(preview)}
+    </button>
+    <button
+      type="button"
+      className="journal-draft-button journal-draft-button--sage"
+      disabled={busy}
+      onClick={() => {
+        if (preview) setPreview(null);
+        else finish('keep').catch(() => undefined);
+      }}
+    >
+      {preview ? 'Cancel' : keepLabel(action)}
+    </button>
+  </div>
+);
+
 const JournalDraftCloseDialog = ({ ownerId, editor, onDismiss, onClose }: Props) => {
+  const [preview, setPreview] = useState<typeof editor.draft>(null);
   const dialog = useJournalModal();
   const labelId = useId();
   const descriptionId = useId();
@@ -59,39 +105,28 @@ const JournalDraftCloseDialog = ({ ownerId, editor, onDismiss, onClose }: Props)
       <div className="journal-draft-close-heading">
         <DraftTutor ownerId={ownerId} />
         <h2 id={labelId} className="journal-entry-dialog-heading">
-          Keep this draft?
+          {preview ? 'Delete this draft?' : 'Keep this draft?'}
         </h2>
       </div>
       <p id={descriptionId} className="journal-draft-close-copy">
-        Your writing is saved automatically. You can come back and finish it later.
+        {preview
+          ? deletionScope(preview.expectedVersion)
+          : 'Your writing is saved automatically. You can come back and finish it later.'}
       </p>
+      {preview && <p className="journal-delete-body line-clamp-3">{preview.body}</p>}
       {message && (
         <p role="alert" className="journal-draft-close-error">
           {message}
         </p>
       )}
-      <div className="journal-draft-close-actions">
-        <button
-          type="button"
-          className="journal-draft-button journal-draft-button--delete"
-          disabled={busy}
-          onClick={() => {
-            finish('delete').catch(() => undefined);
-          }}
-        >
-          {action === 'delete' ? 'Deleting…' : 'Delete draft'}
-        </button>
-        <button
-          type="button"
-          className="journal-draft-button journal-draft-button--sage"
-          disabled={busy}
-          onClick={() => {
-            finish('keep').catch(() => undefined);
-          }}
-        >
-          {action === 'keep' ? 'Saving…' : 'Keep draft & close'}
-        </button>
-      </div>
+      <CloseActions
+        preview={preview}
+        setPreview={setPreview}
+        busy={busy}
+        action={action}
+        editor={editor}
+        finish={finish}
+      />
     </dialog>,
     document.body
   );

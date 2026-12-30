@@ -147,6 +147,7 @@ it('deletes a device-only draft without requiring an online request', async () =
   const { close, store, draft } = setup();
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(store.get(draft.id)).toBeNull();
   expect(deleteJournalEntry).not.toHaveBeenCalled();
@@ -159,10 +160,11 @@ it('preserves a saved draft when deletion conflicts, then retries with the same 
     .mockResolvedValueOnce(undefined);
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await screen.findByRole('alert');
   expect(close).not.toHaveBeenCalled();
   expect(store.get(draft.id)).not.toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(deleteJournalEntry).toHaveBeenLastCalledWith({ id: draft.id, version: 3 });
   expect(store.get(draft.id)).toBeNull();
@@ -173,6 +175,7 @@ it('can finish device cleanup when the online draft is already deleted', async (
   vi.mocked(deleteJournalEntry).mockRejectedValue(new JsonRequestError('Not found', 404, {}));
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(store.get(draft.id)).toBeNull();
 });
@@ -188,6 +191,7 @@ it('does not navigate away from a different entry when a deletion finishes late'
   );
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   unmount();
   await act(async () => finish());
   expect(close).not.toHaveBeenCalled();
@@ -261,4 +265,14 @@ it('never replaces memory-only typing with an older queued draft after storage f
     'owner'
   );
   expect(result.current.draft?.body).toBe('Latest memory-only writing');
+});
+
+it('requires a second decision and lets a learner cancel without losing the synced draft', () => {
+  const { draft, store } = setup(2);
+  openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  expect(screen.getByText(/from all devices/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(store.get(draft.id)).toEqual(draft);
+  expect(deleteJournalEntry).not.toHaveBeenCalled();
 });
