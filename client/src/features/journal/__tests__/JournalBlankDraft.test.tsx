@@ -1,12 +1,12 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { getJournalEntry } from '../journalApi';
+import { getJournalEntry, saveJournalDraft } from '../journalApi';
 import { JournalDraftStore, newJournalDraft } from '../journalDrafts';
 import useJournalEditor from '../useJournalEditor';
 import JournalDraftActions from '../JournalDraftActions';
 import todayJournalEntry from '../journalLandingSelection';
 
-vi.mock('../journalApi', () => ({ getJournalEntry: vi.fn() }));
+vi.mock('../journalApi', () => ({ getJournalEntry: vi.fn(), saveJournalDraft: vi.fn() }));
 beforeEach(() => {
   localStorage.clear();
   vi.resetAllMocks();
@@ -94,9 +94,12 @@ it('shows a synced receipt and still identifies unsynced edits', async () => {
     useJournalEditor({ ownerId: 'owner', entryId: entry.id, initialEntry: entry, onSaved: vi.fn() })
   );
   await waitFor(() => expect(result.current.draft?.body).toBe(draft.body));
-  expect(result.current.syncStatus).toBe('Synced');
+  expect(result.current.syncStatus).toBeNull();
   expect(result.current.canLoadFeedback).toBe(true);
   act(() => result.current.change({ body: '今日の練習です。' }));
   expect(result.current.syncStatus).toBe('Saved on this device · waiting to sync');
   expect(result.current.canLoadFeedback).toBe(false);
+  vi.mocked(saveJournalDraft).mockResolvedValue({ ...entry, version: 2, body: '今日の練習です。' });
+  await act(() => result.current.save());
+  expect(result.current.syncStatus).toBe('Synced');
 });

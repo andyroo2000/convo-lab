@@ -50,15 +50,30 @@ export default function useJournalSyncReceipt(options: ReceiptOptions) {
   }, [revision, outbox, entryId, editId]);
 }
 
+function confirmedSave(
+  draft: JournalDraft | null | undefined,
+  receipt: JournalEntry | null | undefined,
+  conflict: boolean
+) {
+  if (conflict) return null;
+  if (!draft || !receipt) return null;
+  if (draft.id !== receipt.id) return null;
+  return draft.expectedVersion === receipt.version ? 'Synced' : null;
+}
+
 export function journalSyncStatus(
   saved: boolean,
   syncing: boolean,
   dirty: boolean,
-  { draft, conflict = false }: { draft?: JournalDraft | null; conflict?: boolean } = {}
+  {
+    draft,
+    conflict = false,
+    receipt,
+  }: { draft?: JournalDraft | null; conflict?: boolean; receipt?: JournalEntry | null } = {}
 ) {
   if (syncing) return 'Syncing…';
   if (saved && conflict) return 'Saved on this device · needs attention';
   if (saved) return 'Saved on this device · waiting to sync';
   if (dirty) return 'Not saved on this device';
-  return draft && draft.expectedVersion > 0 ? 'Synced' : null;
+  return confirmedSave(draft, receipt, conflict);
 }
