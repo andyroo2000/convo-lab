@@ -84,7 +84,7 @@ const ClaimInvitePage = () => {
       <div className="mt-6 pt-6 border-t border-gray-200">
         <p className="journal-auth-contact">
           {t('claimInvite.noCode')}{' '}
-          <a href="mailto:support@convolab.app" className="journal-auth-link">
+          <a href="mailto:support@convo-lab.com" className="journal-auth-link">
             {t('claimInvite.contact')}
           </a>
         </p>

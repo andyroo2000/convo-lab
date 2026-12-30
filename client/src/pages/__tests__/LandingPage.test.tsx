@@ -112,3 +112,13 @@ describe('Journal landing page', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
+
+it('explains sync and offers help without including request details', () => {
+  mockUser.mockReturnValue(null);
+  renderPage();
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'private@example.com' } });
+  expect(screen.getByText(/We use your request/)).toBeVisible();
+  const link = screen.getByRole('link', { name: 'Report a problem' }).getAttribute('href')!;
+  expect(decodeURIComponent(link)).toContain('Journal beta · Web');
+  expect(link).not.toContain('private');
+});

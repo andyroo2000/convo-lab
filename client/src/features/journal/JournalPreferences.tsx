@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, UserRound } from 'lucide-react';
+import JournalHelp from './JournalHelp';
 import useDialogDismissal from '../../hooks/useDialogDismissal';
 import JournalTutorPicker from './JournalTutorPicker';
 import { feedbackForNewEntries, feedbackLabels, getTutorPreferences } from './journalTutor';
@@ -74,6 +75,7 @@ const JournalPreferences = ({
         </span>
         <ChevronRight size={16} aria-hidden="true" />
       </button>
+      <JournalHelp />
       {createPortal(
         <dialog
           ref={dialog}
