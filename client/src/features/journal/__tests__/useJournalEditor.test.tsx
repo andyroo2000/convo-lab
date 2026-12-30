@@ -280,6 +280,22 @@ it('keeps local writing editable if saving returns a missing-entry response', as
   expect(result.current.draft?.body).toBe(draft.body);
   expect(store.get(draft.id)?.body).toBe(draft.body);
 });
+
+it('opens the online version only after validating the independent copy', async () => {
+  const { result, store, draft, entry } = setup();
+  vi.mocked(saveJournalDraft).mockRejectedValue(new JsonRequestError('Conflict', 409, {}));
+  await act(() => result.current.save());
+  const copy = result.current.copyAsNew()!;
+  store.discard(copy);
+  act(() => result.current.openLatest(entry, copy));
+  expect(store.get(draft.id)).toEqual(draft);
+  store.put(copy);
+  act(() => result.current.openLatest({ ...entry, body: 'オンライン' }, copy));
+  expect(result.current.draft?.body).toBe('オンライン');
+  expect(store.get(draft.id)).toBeNull();
+  expect(store.get(copy.id)?.body).toBe(draft.body);
+  expect(saveJournalDraft).toHaveBeenCalledOnce();
+});
 it('checks for local writing again before retrying an unavailable entry', async () => {
   const draft = { ...newJournalDraft(), body: '今朝' };
   vi.mocked(getJournalEntry).mockRejectedValue(new Error('offline'));

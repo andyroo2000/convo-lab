@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ulid } from 'ulid';
+import { copyWriting, switchVersion } from './journalEditorRecovery';
 import useJournalSyncReceipt, { journalSyncStatus } from './useJournalSyncReceipt';
 import { useJournalSync } from './JournalSyncContext';
 import isUnwrittenJournalDraft from './journalDraftPersistence';
@@ -18,12 +19,68 @@ interface EditorOptions {
   initialDraft?: JournalDraft;
 }
 
+function saveFailure(reason: unknown) {
+  if (reason instanceof JsonRequestError && [404, 409].includes(reason.status)) {
+    return {
+      conflict: true,
+      message:
+        reason.status === 404
+          ? 'This entry is unavailable online. Your writing is still here.'
+          : 'This entry changed online. Your writing is still here.',
+    };
+  }
+  return {
+    conflict: false,
+    message:
+      reason instanceof Error
+        ? reason.message
+        : 'Could not save. Your draft is still on this device.',
+  };
+}
+
+function applyDraftEdit(
+  draft: JournalDraft,
+  patch: Partial<Pick<JournalDraft, 'title' | 'body' | 'entryDate'>>,
+  saved: boolean,
+  acknowledged = 0
+) {
+  const entryDate = isUnwrittenJournalDraft(draft, saved)
+    ? newJournalDraft().entryDate
+    : draft.entryDate;
+  return {
+    ...draft,
+    entryDate,
+    ...patch,
+    expectedVersion: Math.max(draft.expectedVersion, acknowledged),
+    editId: ulid().toLowerCase(),
+  };
+}
 function canReview(draft: JournalDraft | null, dirty: boolean, conflict: boolean) {
   return Boolean(draft?.expectedVersion) && !dirty && !conflict;
 }
 
 function loadEntry(initial: JournalEntry | undefined, id: string, signal: AbortSignal) {
   return initial?.id === id ? Promise.resolve(initial) : getJournalEntry({ id, signal });
+}
+
+async function loadOnlineDraft(options: {
+  entry?: JournalEntry;
+  entryId: string;
+  signal: AbortSignal;
+  acceptedVersion: { current: number };
+  active: () => boolean;
+  setDraft: (draft: JournalDraft) => void;
+  reportLoadError: (reason: unknown) => void;
+}) {
+  const { entryId, signal, acceptedVersion } = options;
+  try {
+    const entry = await loadEntry(options.entry, entryId, signal);
+    if (!options.active() || entry.version <= acceptedVersion.current) return;
+    acceptedVersion.current = entry.version;
+    options.setDraft(draftFromEntry(entry));
+  } catch (reason) {
+    if (!signal.aborted) options.reportLoadError(reason);
+  }
 }
 
 export default function useJournalEditor({
@@ -97,17 +154,15 @@ export default function useJournalEditor({
     if (!local && blankRef.current?.id === entryId) {
       setDraft(blankRef.current);
     } else if (!local) {
-      loadEntry(initialRef.current, entryId, controller.signal)
-        .then((entry) => {
-          if (scope.current !== epoch || editedLocally.current) return;
-          if (entry.version <= acceptedVersion.current) return;
-          acceptedVersion.current = entry.version;
-          setDraft(draftFromEntry(entry));
-        })
-        .catch((reason) => {
-          if (controller.signal.aborted) return;
-          reportLoadError(reason);
-        });
+      loadOnlineDraft({
+        entry: initialRef.current,
+        entryId,
+        signal: controller.signal,
+        acceptedVersion,
+        active: () => scope.current === epoch && !editedLocally.current,
+        setDraft,
+        reportLoadError,
+      });
     }
     return () => {
       scope.current += 1;
@@ -117,17 +172,12 @@ export default function useJournalEditor({
 
   function change(patch: Partial<Pick<JournalDraft, 'title' | 'body' | 'entryDate'>>) {
     if (!draft || busy) return;
-    const entryDate = isUnwrittenJournalDraft(draft, locallySaved)
-      ? newJournalDraft().entryDate
-      : draft.entryDate;
-    const acknowledged = outbox?.receipts.get(entryId)?.entry.version ?? 0;
-    const next = {
-      ...draft,
-      entryDate,
-      ...patch,
-      expectedVersion: Math.max(draft.expectedVersion, acknowledged),
-      editId: ulid().toLowerCase(),
-    };
+    const next = applyDraftEdit(
+      draft,
+      patch,
+      locallySaved,
+      outbox?.receipts.get(entryId)?.entry.version
+    );
     editedLocally.current = true;
     setDraft(next);
     if (isUnwrittenJournalDraft(next, locallySaved)) return;
@@ -145,21 +195,9 @@ export default function useJournalEditor({
   }
 
   function reportSaveError(reason: unknown) {
-    const recoverable = reason instanceof JsonRequestError && [404, 409].includes(reason.status);
-    setConflict(recoverable || outbox?.blocked.get(entryId) === 503);
-    if (recoverable) {
-      setError(
-        reason.status === 404
-          ? 'This entry is unavailable online. Your writing is still here.'
-          : 'This entry changed online. Your writing is still here.'
-      );
-      return;
-    }
-    setError(
-      reason instanceof Error
-        ? reason.message
-        : 'Could not save. Your draft is still on this device.'
-    );
+    const failure = saveFailure(reason);
+    setConflict(failure.conflict || outbox?.blocked.get(entryId) === 503);
+    setError(failure.message);
   }
 
   async function submitSaved(entry: JournalEntry, epoch: number) {
@@ -247,22 +285,8 @@ export default function useJournalEditor({
     return persistDraft(draft, submit);
   }
 
-  function copyAsNew(): JournalDraft | null {
-    if (!draft) return null;
-    const copy = {
-      ...newJournalDraft(),
-      title: draft.title,
-      body: draft.body,
-      entryDate: draft.entryDate,
-    };
-    try {
-      store.put(copy);
-      return copy;
-    } catch {
-      setError('Could not save a new draft on this device.');
-      return null;
-    }
-  }
+  const openLatest = (entry: JournalEntry, copy: JournalDraft | null) =>
+    switchVersion({ entry, copy, draft, conflict, busy, store, outbox, acceptSave, setError });
 
   function acceptGeneratedEntry(entry: JournalEntry) {
     if (unavailable.current || editedLocally.current) return;
@@ -314,7 +338,8 @@ export default function useJournalEditor({
     submission,
     change,
     save,
-    copyAsNew,
+    copyAsNew: () => copyWriting(draft, store, setError),
+    openLatest,
     acceptGeneratedEntry,
   };
 }

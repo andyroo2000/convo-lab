@@ -1,3 +1,4 @@
+import JournalConflictActions from './JournalConflictActions';
 import type useJournalEditor from './useJournalEditor';
 import type useJournalAnalysis from './useJournalAnalysis';
 import type { JournalAnalysis } from './types';
@@ -41,19 +42,7 @@ export const EditorMessages = ({
     )}
     <LoadActions editor={editor} onClose={onClose} />
     {editor.conflict && (
-      <div className="space-y-2 text-sm">
-        {!editor.error && <p>You can keep your writing as a new entry.</p>}
-        <button
-          type="button"
-          className="btn-secondary"
-          onClick={() => {
-            const copy = editor.copyAsNew();
-            if (copy) onOpen(copy.id);
-          }}
-        >
-          Save my writing as a new entry
-        </button>
-      </div>
+      <JournalConflictActions key={editor.draft?.editId} editor={editor} onOpen={onOpen} />
     )}
     {!editor.draft && !editor.error && <p role="status">Loading entry…</p>}
   </>
