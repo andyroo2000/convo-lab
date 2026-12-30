@@ -11,8 +11,9 @@ export function readPracticeDraft<T>(key: string, fallback: T): T {
 export function savePracticeDraft(key: string, value: unknown) {
   try {
     sessionStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    /* Keep the visible draft if session storage is unavailable. */
+    return false;
   }
 }
 export function draftStep(session: PracticeSession, message: boolean) {

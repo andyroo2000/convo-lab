@@ -4,17 +4,17 @@ import { useState } from 'react';
 export default function useChatDraft(
   key: string,
   read: (key: string) => string,
-  write: (key: string, text: string) => void,
+  write: (key: string, text: string) => boolean | void,
   revision?: string
 ) {
   // A successful retry can clear the stored answer without changing the question.
-  const load = () => ({ key, revision, text: read(key) });
+  const load = () => ({ key, revision, text: read(key), failed: false });
   const [draft, update] = useState(load);
   if (draft.key !== key || draft.revision !== revision) update(load());
 
   function setText(text: string) {
-    write(key, text);
-    update({ key, revision, text });
+    const failed = write(key, text) === false;
+    update({ key, revision, text, failed });
   }
 
   function clearSent(sent: string) {
@@ -25,5 +25,5 @@ export default function useChatDraft(
     );
   }
 
-  return { text: draft.text, setText, clearSent };
+  return { failed: draft.failed, text: draft.text, setText, clearSent };
 }
