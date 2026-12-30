@@ -1,5 +1,6 @@
 import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import JournalWriter from '../features/journal/JournalWriter';
 import PracticeWorkspace from '../features/journal-practice/PracticeWorkspace';
 import JournalEntriesDrawer from '../features/journal/JournalEntriesDrawer';
 import JournalNavigationSlots from '../features/journal/JournalNavigationSlots';
@@ -169,9 +170,11 @@ const JournalPage = () => {
   if (!user) return null;
   return (
     <KnownKanjiProvider>
-      <JournalSyncProvider key={user.id} ownerId={String(user.id)}>
-        <JournalWorkspace ownerId={String(user.id)} />
-      </JournalSyncProvider>
+      <JournalWriter key={user.id} ownerId={String(user.id)}>
+        <JournalSyncProvider ownerId={String(user.id)}>
+          <JournalWorkspace ownerId={String(user.id)} />
+        </JournalSyncProvider>
+      </JournalWriter>
     </KnownKanjiProvider>
   );
 };
