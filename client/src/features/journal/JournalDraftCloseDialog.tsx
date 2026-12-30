@@ -45,23 +45,33 @@ type CloseActionsProps = Pick<ReturnType<typeof useJournalDraftClose>, 'action' 
   busy: boolean;
   editor: Props['editor'];
 };
+function handleDeleteClick(
+  detail: number,
+  { preview, setPreview, editor, finish }: Omit<CloseActionsProps, 'busy' | 'action'>
+) {
+  if (detail > 1) return;
+  if (!preview) setPreview(editor.draft);
+  else
+    finish('delete', preview).then((ok) => {
+      if (ok === false) setPreview(null);
+    });
+}
 const CloseActions = ({ preview, setPreview, busy, action, editor, finish }: CloseActionsProps) => (
   <div className="journal-draft-close-actions">
     <button
       type="button"
-      key={deleteLabel(preview)}
       className="journal-draft-button journal-draft-button--delete"
       disabled={busy}
-      onClick={() => {
-        if (!preview) setPreview(editor.draft);
-        else finish('delete', preview).catch(() => undefined);
-      }}
+      onClick={(event) => handleDeleteClick(event.detail, { preview, setPreview, editor, finish })}
     >
       {action === 'delete' ? 'Deleting…' : deleteLabel(preview)}
     </button>
     <button
       type="button"
       className="journal-draft-button journal-draft-button--sage"
+      ref={(button) => {
+        if (preview && !busy) button?.focus();
+      }}
       disabled={busy}
       onClick={() => {
         if (preview) setPreview(null);

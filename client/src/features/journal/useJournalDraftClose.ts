@@ -1,39 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { JsonRequestError } from '../../lib/apiClient';
+import deleteDraft from './deleteDraft';
 import { useJournalSync } from './JournalSyncContext';
 import type JournalDraftOutbox from './journalDraftOutbox';
-import { JournalDraftStore } from './journalDrafts';
-import { deleteJournalEntry } from './journalApi';
-import { removeJournalDeviceData } from './journalDeviceCleanup';
 import type useJournalEditor from './useJournalEditor';
 
 type Editor = ReturnType<typeof useJournalEditor>;
 
 type Draft = NonNullable<Editor['draft']>;
-function guardPreview(ownerId: string, draft: Draft, version: number) {
-  const store = new JournalDraftStore(ownerId);
-  const current = store.get(draft.id);
-  const edited = current && current.editId !== draft.editId;
-  if (version > draft.expectedVersion || edited)
-    throw new Error('Writing changed. Reopen this draft before deleting it.');
-  if (store.list().some((item) => item.rootEntryId === draft.id && item.body.length > 0))
-    throw new Error('Copy or save your unsent reply before deleting.');
-}
-async function deleteDraft(ownerId: string, draft: Draft, version = 0) {
-  guardPreview(ownerId, draft, version);
-  if (draft.expectedVersion > 0) {
-    try {
-      await deleteJournalEntry({ id: draft.id, version: draft.expectedVersion });
-    } catch (error) {
-      // A retry may follow a successful server deletion but failed device cleanup.
-      if (!(error instanceof JsonRequestError && error.status === 404)) throw error;
-    }
-  }
-  guardPreview(ownerId, draft, version);
-  removeJournalDeviceData(ownerId, draft.id);
-}
-
 async function keepDraft(editor: Editor, outbox: JournalDraftOutbox | null) {
   if (await editor.save()) return true;
   if (outbox?.blocked.has(editor.draft?.id ?? '')) return false;
@@ -85,7 +59,7 @@ export default function useJournalDraftClose(ownerId: string, editor: Editor, on
   }, []);
 
   async function finish(kind: 'keep' | 'delete', preview?: Draft) {
-    if (pending.current) return;
+    if (pending.current) return false;
     pending.current = true;
     setAction(kind);
     setError('');
@@ -95,8 +69,10 @@ export default function useJournalDraftClose(ownerId: string, editor: Editor, on
       if (!success)
         throw new Error('Could not save online. Your draft is still open. Please try again.');
       if (active.current) onClose();
+      return true;
     } catch (reason) {
       if (active.current) setError(closeError(reason));
+      return false;
     } finally {
       pending.current = false;
       if (active.current) setAction(null);
