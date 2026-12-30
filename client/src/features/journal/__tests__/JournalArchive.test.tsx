@@ -11,7 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { deleteJournalEntry, listJournalEntries } from '../journalApi';
+import { getDeletionPreview, deleteJournalEntry, listJournalEntries } from '../journalApi';
 import { JournalDraftStore, newJournalDraft } from '../journalDrafts';
 import JournalDraftOutbox from '../journalDraftOutbox';
 import JournalSyncContext from '../JournalSyncContext';
@@ -20,9 +20,19 @@ import { journalSyncStatus } from '../useJournalSyncReceipt';
 import JournalRowActions from '../JournalRowActions';
 import useJournalArchive from '../useJournalArchive';
 
-vi.mock('../journalApi', () => ({ listJournalEntries: vi.fn(), deleteJournalEntry: vi.fn() }));
+vi.mock('../journalApi', () => ({
+  listJournalEntries: vi.fn(),
+  getDeletionPreview: vi.fn(),
+  deleteJournalEntry: vi.fn(),
+}));
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(getDeletionPreview).mockResolvedValue({
+    version: 2,
+    replyCount: 1,
+    practiceCount: 2,
+    revision: 'a'.repeat(64),
+  });
   localStorage.clear();
   HTMLDialogElement.prototype.showModal = function showModal() {
     this.open = true;
@@ -52,7 +62,9 @@ it('lists and deletes an offline draft without sending a server delete', async (
     result.current.refresh();
   });
   expect(result.current.entries[0].id).toBe(draft.id);
-  await act(() => result.current.remove(result.current.entries[0]));
+  await act(() =>
+    result.current.remove({ ...result.current.entries[0], revision: 'a'.repeat(64) })
+  );
   expect(result.current.entries).toHaveLength(0);
   expect(new JournalDraftStore('a').get(draft.id)).toBeNull();
   expect(deleteJournalEntry).not.toHaveBeenCalled();
@@ -73,7 +85,9 @@ it('binds the delete preview to the offline version even after a newer server re
   expect(result.current.entries).toHaveLength(1);
   expect(result.current.entries[0].title).toBe('Local title');
   vi.mocked(deleteJournalEntry).mockRejectedValue(new Error('Changed elsewhere'));
-  await act(() => result.current.remove(result.current.entries[0]));
+  await act(() =>
+    result.current.remove({ ...result.current.entries[0], revision: 'a'.repeat(64) })
+  );
   expect(deleteJournalEntry).toHaveBeenCalledWith(expect.objectContaining({ version: 1 }));
   expect(result.current.error).toContain('Could not delete');
   expect(new JournalDraftStore('a').get(draft.id)).not.toBeNull();
@@ -113,8 +127,13 @@ it('requires confirmation and preserves the row when deletion fails', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Keep entry' }));
   expect(screen.queryByText('Delete this entry?')).not.toBeInTheDocument();
   openDelete('Movie night');
+  await screen.findByText(/Replies: 1/);
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete entry' }));
-  await waitFor(() => expect(remove).toHaveBeenCalledWith(expect.objectContaining(entry)));
+  await waitFor(() =>
+    expect(remove).toHaveBeenCalledWith(
+      expect.objectContaining({ ...entry, revision: 'a'.repeat(64) })
+    )
+  );
   expect(onDeleted).not.toHaveBeenCalled();
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Could not finish deleting');
@@ -170,7 +189,9 @@ it('blocks duplicate deletion and dismissal until the request finishes', async (
   fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   await act(async () => finish(true));
-  expect(remove).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(entry));
+  expect(remove).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ ...entry, revision: undefined })
+  );
   expect(onDeleted).toHaveBeenCalledWith('draft');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
@@ -199,7 +220,9 @@ it('keeps writing added during the online delete for recovery under a new ID', a
   vi.mocked(deleteJournalEntry).mockImplementationOnce(async () => {
     store.put({ ...draft, body: 'まだ書いています。', editId: 'next' });
   });
-  await act(() => result.current.remove(result.current.entries[0]));
+  await act(() =>
+    result.current.remove({ ...result.current.entries[0], revision: 'a'.repeat(64) })
+  );
   expect(result.current.error).toContain('New writing was kept');
   expect(store.get(draft.id)?.body).toBe('まだ書いています。');
 });

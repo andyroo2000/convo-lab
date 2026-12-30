@@ -54,10 +54,10 @@ it('includes optimistic versions when submitting or deleting', async () => {
     method: 'POST',
     body: '{"expectedVersion":3}',
   });
-  await deleteJournalEntry({ id: 'entry', version: 4 });
+  await deleteJournalEntry({ id: 'entry', version: 4, revision: 'rev' });
   expect(requestJson).toHaveBeenLastCalledWith('/api/journal/entries/entry', {
     method: 'DELETE',
-    body: '{"expectedVersion":4}',
+    body: '{"expectedVersion":4,"expectedConversationRevision":"rev"}',
   });
 });
 

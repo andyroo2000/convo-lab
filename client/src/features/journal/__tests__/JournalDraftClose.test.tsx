@@ -15,7 +15,12 @@ import JournalSyncContext from '../JournalSyncContext';
 import JournalEditorForm from '../JournalEditorForm';
 import useJournalEditor from '../useJournalEditor';
 import { JournalDraftStore, newJournalDraft } from '../journalDrafts';
-import { deleteJournalEntry, saveJournalDraft, submitJournalEntry } from '../journalApi';
+import {
+  getDeletionPreview,
+  deleteJournalEntry,
+  saveJournalDraft,
+  submitJournalEntry,
+} from '../journalApi';
 import { startClarification } from '../journalClarification';
 import { JsonRequestError } from '../../../lib/apiClient';
 import type { JournalEntry } from '../types';
@@ -23,6 +28,7 @@ import type { JournalEntry } from '../types';
 vi.mock('../journalApi', () => ({
   getJournalEntry: vi.fn(),
   saveJournalDraft: vi.fn(),
+  getDeletionPreview: vi.fn(),
   deleteJournalEntry: vi.fn(),
   submitJournalEntry: vi.fn(),
 }));
@@ -69,6 +75,12 @@ const Harness = ({ entryId, close }: { entryId: string; close: () => void }) => 
 };
 
 function setup(expectedVersion = 0) {
+  vi.mocked(getDeletionPreview).mockResolvedValue({
+    version: expectedVersion,
+    replyCount: 1,
+    practiceCount: 2,
+    revision: 'a'.repeat(64),
+  });
   const draft = { ...newJournalDraft(), body: '今日は映画を見ました。', expectedVersion };
   const store = new JournalDraftStore('owner');
   store.put(draft);
@@ -147,6 +159,9 @@ it('deletes a device-only draft without requiring an online request', async () =
   const { close, store, draft } = setup();
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Confirm deletion' })).toBeEnabled()
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(store.get(draft.id)).toBeNull();
@@ -160,14 +175,24 @@ it('preserves a saved draft when deletion conflicts, then retries with the same 
     .mockResolvedValueOnce(undefined);
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Confirm deletion' })).toBeEnabled()
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await screen.findByRole('alert');
   expect(close).not.toHaveBeenCalled();
   expect(store.get(draft.id)).not.toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Confirm deletion' })).toBeEnabled()
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
-  expect(deleteJournalEntry).toHaveBeenLastCalledWith({ id: draft.id, version: 3 });
+  expect(deleteJournalEntry).toHaveBeenLastCalledWith({
+    id: draft.id,
+    version: 3,
+    revision: 'a'.repeat(64),
+  });
   expect(store.get(draft.id)).toBeNull();
 });
 
@@ -176,6 +201,9 @@ it('can finish device cleanup when the online draft is already deleted', async (
   vi.mocked(deleteJournalEntry).mockRejectedValue(new JsonRequestError('Not found', 404, {}));
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Confirm deletion' })).toBeEnabled()
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(store.get(draft.id)).toBeNull();
@@ -192,6 +220,9 @@ it('does not navigate away from a different entry when a deletion finishes late'
   );
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Confirm deletion' })).toBeEnabled()
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   unmount();
   await act(async () => finish());
@@ -284,6 +315,9 @@ it('protects an unsent reply during confirmation', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
   expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
   store.put({ ...newJournalDraft(), rootEntryId: draft.id, body: '返信' });
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Confirm deletion' })).toBeEnabled()
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('unsent reply');
   expect(deleteJournalEntry).not.toHaveBeenCalled();
@@ -295,6 +329,9 @@ it('keeps an edit made while the server processes deletion', async () => {
   });
   openDialog();
   fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Confirm deletion' })).toBeEnabled()
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
   await screen.findByRole('alert');
   expect(store.get(draft.id)?.body).toBe('変更');
@@ -311,6 +348,21 @@ it('keeps an edit made while the server processes deletion', async () => {
   expect(copy?.id).not.toEqual(draft.id);
   expect(copy?.expectedVersion).toBe(0);
   expect(copy && store.get(copy.id)?.body).toBe('変更');
+});
+
+it('blocks confirmation when the root changed before the preview arrived', async () => {
+  setup(1);
+  vi.mocked(getDeletionPreview).mockResolvedValue({
+    version: 2,
+    replyCount: 1,
+    practiceCount: 0,
+    revision: 'b'.repeat(64),
+  });
+  openDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+  await screen.findByText(/Could not verify/);
+  expect(screen.getByRole('button', { name: 'Confirm deletion' })).toBeDisabled();
+  expect(deleteJournalEntry).not.toHaveBeenCalled();
 });
 
 it('ignores the second click of a double click on Delete draft', () => {
