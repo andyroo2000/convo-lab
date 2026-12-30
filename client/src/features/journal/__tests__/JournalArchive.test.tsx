@@ -13,6 +13,8 @@ import type { ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { deleteJournalEntry, listJournalEntries } from '../journalApi';
 import { JournalDraftStore, newJournalDraft } from '../journalDrafts';
+import JournalDraftOutbox from '../journalDraftOutbox';
+import JournalSyncContext from '../JournalSyncContext';
 import JournalRowActions from '../JournalRowActions';
 import useJournalArchive from '../useJournalArchive';
 
@@ -28,10 +30,12 @@ beforeEach(() => {
   };
 });
 
-function setup(owner = 'a') {
+function setup(owner = 'a', outbox: JournalDraftOutbox | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    <QueryClientProvider client={client}>
+      <JournalSyncContext.Provider value={outbox}>{children}</JournalSyncContext.Provider>
+    </QueryClientProvider>
   );
   return renderHook(() => useJournalArchive(owner), { wrapper });
 }
@@ -48,6 +52,7 @@ it('lists and deletes an offline draft without sending a server delete', async (
   expect(result.current.entries[0].id).toBe(draft.id);
   await act(() => result.current.remove(result.current.entries[0]));
   expect(result.current.entries).toHaveLength(0);
+  expect(new JournalDraftStore('a').get(draft.id)).toBeNull();
   expect(deleteJournalEntry).not.toHaveBeenCalled();
 });
 
@@ -179,4 +184,38 @@ it('keeps edits made after opening the confirmation', async () => {
   await act(() => result.current.remove(preview));
   expect(deleteJournalEntry).not.toHaveBeenCalled();
   expect(store.get(draft.id)?.body).toBe('昨日の話');
+});
+
+it('keeps writing added during the online delete for recovery under a new ID', async () => {
+  const store = new JournalDraftStore('a');
+  const draft = { ...newJournalDraft(), body: '昨日', expectedVersion: 1 };
+  store.put(draft);
+  vi.mocked(listJournalEntries).mockResolvedValue({ data: [], nextCursor: null });
+  const { result } = setup();
+  await waitFor(() => expect(result.current.entries).toHaveLength(1));
+  vi.mocked(deleteJournalEntry).mockImplementationOnce(async () => {
+    store.put({ ...draft, body: 'まだ書いています。', editId: 'next' });
+  });
+  await act(() => result.current.remove(result.current.entries[0]));
+  expect(result.current.error).toContain('New writing was kept');
+  expect(store.get(draft.id)?.body).toBe('まだ書いています。');
+});
+
+it('does not upgrade a confirmation when a save finishes after preview', async () => {
+  const draft = { ...newJournalDraft(), body: '昨日', expectedVersion: 1 };
+  const outbox = new JournalDraftOutbox('a', localStorage, async () => ({
+    ...draft,
+    version: 2,
+    createdAt: 'now',
+    updatedAt: 'now',
+  }));
+  outbox.drafts.put(draft);
+  vi.mocked(listJournalEntries).mockResolvedValue({ data: [], nextCursor: null });
+  const { result } = setup('a', outbox);
+  await waitFor(() => expect(result.current.entries).toHaveLength(1));
+  const preview = result.current.snapshot(result.current.entries[0]);
+  await act(() => outbox.synchronize());
+  await act(() => result.current.remove(preview));
+  expect(result.current.error).toContain('draft changed');
+  expect(deleteJournalEntry).not.toHaveBeenCalled();
 });
