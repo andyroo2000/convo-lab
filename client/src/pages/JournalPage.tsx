@@ -99,14 +99,20 @@ const JournalWorkspace = ({ ownerId }: { ownerId: string }) => {
   );
   const contentsButton = useRef<HTMLButtonElement>(null);
   const deskValue = useMemo(
-    () => ({ target: null, contentsButton, editingChanged, textSize: typography.size }),
-    [editingChanged, typography.size]
+    () => ({
+      target: null,
+      contentsButton,
+      contentsDisabled: editingCount > 0,
+      editingChanged,
+      textSize: typography.size,
+    }),
+    [editingChanged, editingCount, typography.size]
   );
   const contents = (
     <JournalEntriesDrawer
       entryId={entryId ?? location.key}
       onOpen={archive.refresh}
-      disabled={editingCount > 0}
+      disabled={deskValue.contentsDisabled}
     >
       <JournalArchive
         archive={archive}

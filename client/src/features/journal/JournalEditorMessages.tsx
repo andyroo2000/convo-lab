@@ -8,7 +8,7 @@ import type { JournalAnalysis } from './types';
 type Editor = ReturnType<typeof useJournalEditor>;
 
 const ReturnToContents = ({ onClose }: { onClose: () => void }) => {
-  const { contentsButton } = useContext(JournalDeskContext);
+  const { contentsButton, contentsDisabled } = useContext(JournalDeskContext);
   if (!contentsButton)
     return (
       <button type="button" className="btn-secondary" onClick={onClose}>
@@ -16,7 +16,12 @@ const ReturnToContents = ({ onClose }: { onClose: () => void }) => {
       </button>
     );
   return (
-    <button type="button" className="btn-secondary" onClick={() => contentsButton.current?.click()}>
+    <button
+      type="button"
+      className="btn-secondary"
+      disabled={contentsDisabled}
+      onClick={() => contentsButton.current?.click()}
+    >
       Back to Contents
     </button>
   );

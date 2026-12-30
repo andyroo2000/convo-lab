@@ -26,3 +26,26 @@ it('opens the real Contents drawer without resetting the notebook after load fai
   expect(refresh).toHaveBeenCalledTimes(1);
   expect(reset).not.toHaveBeenCalled();
 });
+
+it('honors the editing lock and labels the standalone fallback accurately', () => {
+  const reset = vi.fn();
+  const editor = { loadFailed: true, draft: null, error: 'Unavailable' } as unknown as ReturnType<
+    typeof useJournalEditor
+  >;
+  const message = <EditorMessages editor={editor} writing onOpen={vi.fn()} onClose={reset} />;
+  const view = render(
+    <JournalDeskContext.Provider
+      value={{
+        target: null,
+        contentsDisabled: true,
+        contentsButton: createRef<HTMLButtonElement>(),
+      }}
+    >
+      {message}
+    </JournalDeskContext.Provider>
+  );
+  expect(screen.getByRole('button', { name: 'Back to Contents' })).toBeDisabled();
+  view.rerender(message);
+  fireEvent.click(screen.getByRole('button', { name: 'Open blank page' }));
+  expect(reset).toHaveBeenCalledTimes(1);
+});
