@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import JournalDeskContext from './JournalDeskContext';
 import JournalConflictActions from './JournalConflictActions';
 import type useJournalEditor from './useJournalEditor';
 import type useJournalAnalysis from './useJournalAnalysis';
@@ -5,17 +7,33 @@ import type { JournalAnalysis } from './types';
 
 type Editor = ReturnType<typeof useJournalEditor>;
 
+const ReturnToContents = ({ onClose }: { onClose: () => void }) => {
+  const { contentsButton, contentsDisabled } = useContext(JournalDeskContext);
+  if (!contentsButton)
+    return (
+      <button type="button" className="btn-secondary" onClick={onClose}>
+        Open blank page
+      </button>
+    );
+  return (
+    <button
+      type="button"
+      className="btn-secondary"
+      disabled={contentsDisabled}
+      onClick={() => contentsButton.current?.click()}
+    >
+      Back to Contents
+    </button>
+  );
+};
+
 const LoadActions = ({ editor, onClose }: { editor: Editor; onClose?: () => void }) =>
   !editor.draft && editor.loadFailed ? (
     <div className="flex flex-wrap gap-3">
       <button type="button" className="btn-secondary" onClick={editor.retryLoad}>
         Retry
       </button>
-      {onClose && (
-        <button type="button" className="btn-secondary" onClick={onClose}>
-          Back to Contents
-        </button>
-      )}
+      {onClose && <ReturnToContents onClose={onClose} />}
     </div>
   ) : null;
 export const EditorMessages = ({
