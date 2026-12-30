@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactNode } from 'react';
+import { markLogout } from '../pendingLogout';
 import { AuthProvider, useAuth } from '../AuthContext';
 import { CSRF_TOKEN_COOKIE_NAME, CSRF_TOKEN_HEADER_NAME } from '../../lib/csrf';
 import { AUTH_SESSION_EXPIRED_EVENT } from '../../lib/authSession';
@@ -34,6 +35,7 @@ describe('AuthContext', () => {
   });
 
   afterEach(() => {
+    markLogout(false);
     vi.restoreAllMocks();
   });
 
@@ -334,6 +336,24 @@ describe('AuthContext', () => {
         expect.any(Error)
       );
     });
+  });
+
+  it('retries a pending logout before loading a session and again on reconnect', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    markLogout(true);
+    mockFetch.mockRejectedValueOnce(new Error('offline'));
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.user).toBeNull();
+    expect(localStorage.getItem('convolab:logout-pending')).toBe('1');
+    mockFetch.mockResolvedValue({ ok: true, status: 204 });
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => expect(localStorage.getItem('convolab:logout-pending')).toBeNull());
+    expect(
+      mockFetch.mock.calls.every(
+        ([url]) => String(url).includes('logout') || String(url).includes('csrf')
+      )
+    ).toBe(true);
   });
 
   describe('signup', () => {

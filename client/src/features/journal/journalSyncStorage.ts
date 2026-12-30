@@ -12,8 +12,12 @@ export const journalSyncPrefix = (ownerId: string) =>
 export default class JournalSyncStorage {
   constructor(
     private readonly ownerId: string,
-    private readonly storage: Storage = localStorage
+    private readonly device?: Storage
   ) {}
+
+  private get storage(): Storage {
+    return this.device ?? localStorage;
+  }
 
   get(id: string): JournalSyncCheckpoint {
     const raw = this.storage.getItem(this.key(id));

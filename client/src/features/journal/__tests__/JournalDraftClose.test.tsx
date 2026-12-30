@@ -310,3 +310,25 @@ it('ignores the second click of a double click on Delete draft', () => {
   expect(close).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
 });
+it('dismisses a suggestion without entering prompt text or saving', () => {
+  const draft = newJournalDraft();
+  const Blank = () => {
+    const editor = useJournalEditor({
+      ownerId: 'owner',
+      entryId: draft.id,
+      initialDraft: draft,
+      onSaved: vi.fn(),
+    });
+    return <JournalEditorForm ownerId="owner" editor={editor} processing={false} />;
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Blank />
+    </QueryClientProvider>
+  );
+  expect(screen.getByText('What did you do this morning?')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByText('What did you do this morning?')).not.toBeInTheDocument();
+  expect(screen.getByPlaceholderText('今日は…')).toHaveValue('');
+  expect(saveJournalDraft).not.toHaveBeenCalled();
+});

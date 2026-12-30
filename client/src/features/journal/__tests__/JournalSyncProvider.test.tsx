@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import JournalSyncProvider from '../JournalSyncProvider';
@@ -27,7 +27,7 @@ function savedDraft(owner = 'owner') {
   new JournalDraftStore(owner).put(draft);
   return draft;
 }
-function screen(client: QueryClient, ownerId: string) {
+function providerTree(client: QueryClient, ownerId: string) {
   return (
     <QueryClientProvider client={client}>
       <JournalSyncProvider ownerId={ownerId}>
@@ -42,7 +42,7 @@ it('drains on mount, invalidates Contents after acknowledgement, and stops on un
   send.mockResolvedValue(response(draft));
   const client = new QueryClient();
   const invalidate = vi.spyOn(client, 'invalidateQueries');
-  const view = render(screen(client, 'owner'));
+  const view = render(providerTree(client, 'owner'));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
@@ -60,7 +60,7 @@ it('drains on mount, invalidates Contents after acknowledgement, and stops on un
 it('focus respects failure backoff while reconnect retries immediately', async () => {
   savedDraft();
   send.mockRejectedValue(new Error('offline'));
-  const view = render(screen(new QueryClient(), 'owner'));
+  const view = render(providerTree(new QueryClient(), 'owner'));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
@@ -92,12 +92,12 @@ it('switching accounts aborts the old request and never uploads its draft as the
     return new Promise(() => {});
   });
   const client = new QueryClient();
-  const view = render(screen(client, 'first'));
+  const view = render(providerTree(client, 'first'));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
   expect(signal?.aborted).toBe(false);
-  view.rerender(screen(client, 'second'));
+  view.rerender(providerTree(client, 'second'));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
@@ -106,4 +106,18 @@ it('switching accounts aborts the old request and never uploads its draft as the
   expect(send.mock.calls[0]?.[2]).toBe('first');
   expect(new JournalDraftStore('first').get(draft.id)).toEqual(draft);
   expect(new JournalDraftStore('second').list()).toEqual([]);
+});
+
+it('keeps the page available and warns when browser storage access is denied', async () => {
+  const getter = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+    throw new DOMException('Storage disabled', 'SecurityError');
+  });
+  try {
+    render(providerTree(new QueryClient(), 'owner'));
+    expect(screen.getByRole('alert')).toHaveTextContent('storage is unavailable');
+    expect(screen.getByText('Journal')).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    getter.mockRestore();
+  }
 });

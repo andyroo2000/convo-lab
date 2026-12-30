@@ -1,9 +1,23 @@
+import { useState } from 'react';
 import JournalDraftActions from './JournalDraftActions';
 import JournalWritingField from './JournalWritingField';
 import JournalPaper from './JournalPaper';
 import type useJournalEditor from './useJournalEditor';
 
 type Editor = ReturnType<typeof useJournalEditor>;
+
+const WritingPrompt = () => {
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm text-stone-700">
+      <span>What did you do this morning?</span>
+      <button type="button" className="p-3 underline" onClick={() => setDismissed(true)}>
+        Dismiss
+      </button>
+    </div>
+  );
+};
 
 const JournalEditorForm = ({
   editor,
@@ -22,6 +36,7 @@ const JournalEditorForm = ({
   if (!draft) return null;
   return (
     <>
+      {editor.pristine && <WritingPrompt key={draft.id} />}
       <JournalPaper
         heading={
           draft.title ? (

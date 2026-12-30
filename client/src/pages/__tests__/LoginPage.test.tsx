@@ -94,6 +94,7 @@ describe('LoginPage', () => {
 
     it('should use the configured Google OAuth start route', () => {
       renderWithRouter();
+      expect(screen.getByText(/password for the mobile apps/)).toBeVisible();
 
       expect(screen.getByTestId('auth-google-link')).toHaveAttribute(
         'href',
