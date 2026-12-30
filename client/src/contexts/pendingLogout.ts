@@ -23,7 +23,7 @@ export function markLogout(pending: boolean) {
   } catch {
     // Use the cookie below when storage is blocked or full.
   }
-  document.cookie = `${logoutKey}=1; Path=/; SameSite=Strict; Max-Age=${pending ? 31536000 : 0}`;
+  document.cookie = `${logoutKey}=1; Path=/; SameSite=Strict; Max-Age=${pending ? 31536000 : 0}${window.location.protocol === 'https:' ? '; Secure' : ''}`;
 }
 
 async function revoke() {

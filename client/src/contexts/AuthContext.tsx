@@ -1,11 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  logoutPending,
-  requireLogoutComplete,
-  sessionIsCurrent,
-  usePendingLogout,
-} from './pendingLogout';
+import { requireLogoutComplete, usePendingLogout } from './pendingLogout';
+import { checkBrowserSession, commitSession } from './browserSession';
 import { User } from '../types';
 import { fetchWithCsrf } from '../lib/csrf';
 import { clearAudioCache } from '../lib/audioCache';
@@ -83,6 +79,21 @@ const submitAuthCredentials = async ({
   return response.json();
 };
 
+const LogoutNotice = ({
+  pending,
+  finishLogout,
+}: Pick<ReturnType<typeof usePendingLogout>, 'pending' | 'finishLogout'>) => {
+  if (!pending) return null;
+  return (
+    <div role="alert" className="bg-amber-50 p-4 text-center text-amber-950">
+      Your writing is hidden. Sign-out is incomplete. Reconnect before leaving this device.
+      <button type="button" className="ml-3 font-semibold underline" onClick={finishLogout}>
+        Retry sign-out
+      </button>
+    </div>
+  );
+};
+
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const sessionEpoch = React.useRef(0);
@@ -101,22 +112,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const { pending, logout, finishLogout } = usePendingLogout(clearLocalSession);
 
   const checkAuth = useCallback(async () => {
-    const epoch = sessionEpoch.current;
     try {
-      if (logoutPending()) {
-        await finishLogout();
-        return;
-      }
-      const response = await fetch(accountApi.currentUser, {
-        credentials: 'include',
-      });
-
-      if (response.ok) {
-        const userData = await response.json();
-        if (sessionIsCurrent(epoch, sessionEpoch.current)) setUser(userData);
-      } else if (response.status === 401) {
-        await clearLocalSession();
-      }
+      await checkBrowserSession({ sessionEpoch, setUser, clearLocalSession, finishLogout });
     } catch (error) {
       console.error('Auth check failed:', error);
     } finally {
@@ -148,25 +145,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, [clearLocalSession]);
 
-  const login = async (email: string, password: string) => {
-    setUser(
-      await submitAuthCredentials({
-        endpoint: authApi.login,
-        credentials: { email, password },
-        getErrorMessage: getLoginErrorMessage,
-      })
-    );
-  };
+  const authenticate = (request: AuthCredentialRequest) =>
+    commitSession(sessionEpoch, setUser, submitAuthCredentials(request));
 
-  const signup = async (email: string, password: string, name: string, inviteCode: string) => {
-    setUser(
-      await submitAuthCredentials({
-        endpoint: authApi.signup,
-        credentials: { email, password, name, inviteCode },
-        getErrorMessage: getSignupErrorMessage,
-      })
-    );
-  };
+  const login = (email: string, password: string) =>
+    authenticate({
+      endpoint: authApi.login,
+      credentials: { email, password },
+      getErrorMessage: getLoginErrorMessage,
+    });
+
+  const signup = (email: string, password: string, name: string, inviteCode: string) =>
+    authenticate({
+      endpoint: authApi.signup,
+      credentials: { email, password, name, inviteCode },
+      getErrorMessage: getSignupErrorMessage,
+    });
 
   const updateUser = async (data: {
     displayName?: string;
@@ -179,6 +173,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     seenSampleContentGuide?: boolean;
     seenCustomContentGuide?: boolean;
   }) => {
+    const epoch = sessionEpoch.current;
     const response = await fetchWithCsrf(accountApi.currentUser, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -192,7 +187,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     const userData = await response.json();
-    setUser(userData);
+    await commitSession(sessionEpoch, setUser, Promise.resolve(userData), epoch);
   };
 
   const deleteAccount = async (currentPassword: string) => {
@@ -255,14 +250,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {pending && (
-        <div role="alert">
-          Your writing is hidden. Sign-out is incomplete. Reconnect before leaving this device.
-          <button type="button" onClick={finishLogout}>
-            Retry sign-out
-          </button>
-        </div>
-      )}
+      <LogoutNotice pending={pending} finishLogout={finishLogout} />
       {children}
     </AuthContext.Provider>
   );
