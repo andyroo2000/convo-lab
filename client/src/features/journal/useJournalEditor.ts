@@ -282,9 +282,7 @@ export default function useJournalEditor({
 
   return {
     clarification,
-    retryLoad: () => {
-      if (!draft && error) setAttempt((value) => value + 1);
-    },
+    retryLoad: () => setAttempt((value) => value + 1),
     requestingFeedback,
     draft,
     busy,
