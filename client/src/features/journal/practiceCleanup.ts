@@ -1,4 +1,8 @@
 const pendingPrefix = 'convolab:journal-account-deletion:';
+// A restored tab may have missed both storage events. Keep only the deleted
+// account ID until site data is cleared, never a draft or session identifier.
+export const deletedPrefix = 'convolab:journal-deleted:';
+
 export function clearPractice(ownerId: string) {
   const prefix = `convolab:journal-practice:${ownerId}:`;
   Object.keys(sessionStorage)
@@ -7,9 +11,7 @@ export function clearPractice(ownerId: string) {
 }
 
 export function observeAccountDeletion(ownerId: string | undefined, signOut: () => Promise<void>) {
-  const cleanup = (event: StorageEvent) => {
-    if (!event.key?.startsWith(pendingPrefix) || event.newValue !== 'pending') return;
-    const deleted = event.key.slice(pendingPrefix.length);
+  const cleanup = (deleted: string) => {
     if (ownerId === deleted)
       signOut().catch(() => console.warn('Could not finish local sign-out.'));
     try {
@@ -18,6 +20,24 @@ export function observeAccountDeletion(ownerId: string | undefined, signOut: () 
       console.warn('Practice storage unavailable. Close this tab to clear its session.');
     }
   };
-  window.addEventListener('storage', cleanup);
-  return () => window.removeEventListener('storage', cleanup);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key?.startsWith(pendingPrefix) && event.newValue === 'pending')
+      cleanup(event.key.slice(pendingPrefix.length));
+  };
+  const restore = () => {
+    try {
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith(deletedPrefix) && localStorage.getItem(key) === '1')
+        .forEach((key) => cleanup(key.slice(deletedPrefix.length)));
+    } catch {
+      console.warn('Could not check for account deletion. Close this tab to clear practice data.');
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  window.addEventListener('pageshow', restore);
+  restore();
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener('pageshow', restore);
+  };
 }
