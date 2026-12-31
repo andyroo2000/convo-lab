@@ -1,4 +1,4 @@
-import { clearPractice } from './practiceCleanup';
+import { clearPractice, deletedPrefix } from './practiceCleanup';
 import { journalSyncPrefix } from './journalSyncStorage';
 import { journalVersionPrefix } from './useJournalVersion';
 
@@ -58,6 +58,7 @@ export function removeDeletedAccountJournal(ownerId: string, storage = localStor
   }
   removeJournalDeviceData(ownerId, undefined, storage);
   clearPractice(ownerId);
+  storage.setItem(`${deletedPrefix}${ownerId}`, '1');
   storage.removeItem(marker);
 }
 
