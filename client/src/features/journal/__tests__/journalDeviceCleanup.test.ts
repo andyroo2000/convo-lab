@@ -114,3 +114,39 @@ it('rechecks a suspended page on return even when it missed the storage event', 
     stop();
   }
 });
+
+it('keeps the pending marker if recording a completed deletion fails', () => {
+  const key = 'convolab:journal-account-deletion:7';
+  const write = Storage.prototype.setItem;
+  const quota = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function writeWithQuota(
+    this: Storage,
+    name,
+    value
+  ) {
+    if (name === 'convolab:journal-deleted:7') throw new DOMException('Full', 'QuotaExceededError');
+    write.call(this, name, value);
+  });
+  try {
+    expect(() => removeDeletedAccountJournal('7')).toThrow('Full');
+    expect(localStorage.getItem(key)).toBe('pending');
+  } finally {
+    quota.mockRestore();
+  }
+  retryJournalDeviceCleanup();
+  expect(localStorage.getItem(key)).toBeNull();
+  expect(localStorage.getItem('convolab:journal-deleted:7')).toBe('1');
+});
+
+it('clears restored practice data before sign-in without calling sign-out', () => {
+  removeDeletedAccountJournal('7');
+  const key = 'convolab:journal-practice:7:session:pending';
+  sessionStorage.setItem(key, 'restored');
+  const logout = vi.fn().mockResolvedValue(undefined);
+  const stop = observeAccountDeletion(undefined, logout);
+  try {
+    expect(sessionStorage.getItem(key)).toBeNull();
+    expect(logout).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+});
